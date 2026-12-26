@@ -124,11 +124,12 @@ export class StoryTitleComponent {
 
   private fitCounts(): void {
     const foot = this.foot().nativeElement;
-    const isHidden = foot.clientWidth === 0;
+    const { width } = foot.getBoundingClientRect();
+    const isHidden = width === 0;
     if (isHidden) return;
     const { paddingLeft, paddingRight, columnGap } = getComputedStyle(foot);
     const taken = cssPixels(paddingLeft) + cssPixels(paddingRight) + cssPixels(columnGap);
-    const room = foot.clientWidth - taken - this.actions().measureWidth();
+    const room = width - taken - this.actions().measureWidth();
     this.countsForm.set(this.pickForm(room));
   }
 

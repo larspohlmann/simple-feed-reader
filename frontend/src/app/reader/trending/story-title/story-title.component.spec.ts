@@ -180,8 +180,10 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
   ];
   const ICON_WIDTH = 15;
   let inDigest: WritableSignal<boolean | null>;
+  let footWidth: number;
 
   function widthOf(element: Element): number {
+    if (element.matches('.story-foot')) return footWidth;
     if (element.matches('app-icon')) return ICON_WIDTH;
     if (element.matches('.story-actions')) return element.childElementCount * 32;
     if (element.textContent!.trim() === 'Last 7 days:') return 110;
@@ -191,7 +193,7 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
   /** The counts take 194px with the long label, 144px with the short one, 74px in numbers and 54px in bare ones, a
    *  rising story's 50px more each; two buttons take 64px, three 96px. */
   function mountOnLine(width: number, risingSources: number | null = null): HTMLElement {
-    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    footWidth = width;
     jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
@@ -275,9 +277,15 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
     );
   });
 
+  it('counts the fractions of the line, which ends before the long label does', () => {
+    const element = mountOnLine(257.6);
+
+    expect(formOf(element)).toBe('short-window');
+  });
+
   it('keeps its label while the list is hidden and nothing has a size', () => {
     const element = mountOnLine(300);
-    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0);
+    footWidth = 0;
 
     follow();
 
