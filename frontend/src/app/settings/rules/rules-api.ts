@@ -10,6 +10,7 @@ import { RuleFeeds } from './rule-feeds';
 /** All a client says about a rule; the server adds the rest. */
 export interface RuleDraft extends RuleCondition, RuleFeeds {
   action: RuleAction;
+  includeInDigest?: boolean;
 }
 
 export interface RuleDto extends RuleDraft {

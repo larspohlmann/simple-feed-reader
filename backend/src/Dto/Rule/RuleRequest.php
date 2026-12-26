@@ -28,6 +28,7 @@ final readonly class RuleRequest
         #[Assert\Count(max: SubscriptionService::MAX_BULK_REQUEST_IDS)]
         #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
         public array $subscriptionIds = [],
+        public ?bool $includeInDigest = null,
     ) {
     }
 

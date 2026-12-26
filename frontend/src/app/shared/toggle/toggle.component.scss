@@ -1,6 +1,10 @@
 // Track/thumb measurements mirror the sidebar's organise switch, the only
 // other on/off switch in the app: 32px track, 12px thumb, 2px inset,
 // 16px travel.
+:host {
+  display: inline-flex;
+}
+
 .toggle {
   display: inline-flex;
   align-items: center;

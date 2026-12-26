@@ -178,6 +178,11 @@ final class Rule
         return $this->includeInDigest;
     }
 
+    public function setIncludeInDigest(bool $includeInDigest): void
+    {
+        $this->includeInDigest = $includeInDigest;
+    }
+
     /** @return list<Subscription> empty for a rule on all feeds, and for one with no feed left */
     public function getSubscriptions(): array
     {

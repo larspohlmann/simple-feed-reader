@@ -221,10 +221,7 @@
   }
 
   app-digest-marker {
-    flex: none;
-    display: inline-flex;
     margin-left: auto;
-    color: var(--accent);
   }
 
   // The marker takes over the auto margin. The count keeps its width when empty or hidden (#3108), so the

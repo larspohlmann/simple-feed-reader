@@ -101,6 +101,33 @@ describe('RuleForm', () => {
     expect(form.draft()).toBeNull();
   });
 
+  describe('the digest switch', () => {
+    it('is off on a new label rule, until it is set', () => {
+      const form = formFor(null);
+      form.term.set('crypto');
+      form.actionType.set('label');
+      form.labelId.set(7);
+      expect(form.draft()?.includeInDigest).toBe(false);
+
+      form.includeInDigest.set(true);
+      expect(form.draft()?.includeInDigest).toBe(true);
+    });
+
+    it('is no part of a mute rule', () => {
+      const form = formFor(aRule({ includeInDigest: true }));
+
+      expect(form.draft()).not.toHaveProperty('includeInDigest');
+    });
+
+    it('keeps its value on the way through Mute and back', () => {
+      const form = formFor(aRule({ action: { type: 'label', labelId: 7 }, includeInDigest: true }));
+      form.actionType.set('mute');
+      form.actionType.set('label');
+
+      expect(form.draft()?.includeInDigest).toBe(true);
+    });
+  });
+
   describe('another kind', () => {
     it('keeps the term, the feeds and the action', () => {
       const form = formFor(aRule({ ...onlyFeeds(1), action: { type: 'label', labelId: 7 } }));
@@ -111,6 +138,7 @@ describe('RuleForm', () => {
         term: 'crypto',
         ...onlyFeeds(1),
         action: { type: 'label', labelId: 7 },
+        includeInDigest: false,
       });
     });
 
@@ -142,6 +170,8 @@ describe('RuleForm', () => {
     it.each<[string, Partial<RuleDto>]>([
       ['a mute rule for all feeds', {}],
       ['a label rule', { action: { type: 'label', labelId: 7 } }],
+      ['an included label rule', { action: { type: 'label', labelId: 7 }, includeInDigest: true }],
+      ['an included mute rule', { includeInDigest: true }],
       ['chosen feeds', onlyFeeds(2, 1)],
       ['a chosen feed that is no longer followed', onlyFeeds(1, 99)],
     ])('is not so for %s left as it was', (_case, over) => {
@@ -164,6 +194,7 @@ describe('RuleForm', () => {
       ['the scope', (form) => form.scope.set('all')],
       ['the action', (form) => form.actionType.set('mute')],
       ['the label', (form) => form.labelId.set(8)],
+      ['the digest switch', (form) => form.includeInDigest.set(true)],
     ])('is so once %s differs', (_part, change) => {
       labels.set([ENERGY, aLabelTally({ id: 8 })]);
       const form = formFor(aRule({ ...onlyFeeds(1), action: { type: 'label', labelId: 7 } }));

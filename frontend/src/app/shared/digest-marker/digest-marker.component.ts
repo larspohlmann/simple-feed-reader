@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { ActiveDictionary } from '../../../core/i18n/active-dictionary';
-import { IconComponent } from '../../../shared/icon/icon.component';
+import { ActiveDictionary } from '../../core/i18n/active-dictionary';
+import { IconComponent } from '../icon/icon.component';
 
 /** The envelope on a row whose articles go into the digest mail (#3200): a sign, not a button. */
 @Component({
   selector: 'app-digest-marker',
   imports: [IconComponent],
   template: '<app-icon name="mail" size="dense" />',
+  styleUrl: './digest-marker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'img',

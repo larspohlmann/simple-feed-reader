@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Observable, map } from 'rxjs';
+import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
 import { Problem, parseProblem, problemText } from '../../../core/problem';
 import { LABEL_NAME_MAX } from '../../../reader/labels/labels.models';
 import { LabelsStore } from '../../../reader/labels/labels.store';
@@ -21,6 +22,7 @@ import {
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
+import { ToggleComponent } from '../../../shared/toggle/toggle.component';
 import { injectNameCollator } from '../name-collator';
 import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
 import { UNKNOWN_FEED_PROBLEM } from '../rule-feeds';
@@ -47,6 +49,7 @@ export interface RuleDialogData {
     OverlayPanelComponent,
     PendingDotsComponent,
     SegmentedChoiceComponent,
+    ToggleComponent,
     TranslocoPipe,
   ],
   templateUrl: './rule-dialog.component.html',
@@ -61,6 +64,7 @@ export class RuleDialogComponent {
   private readonly i18n = inject(TranslocoService);
   protected readonly subscriptions = inject(SubscriptionsStore);
   protected readonly rule = inject<RuleDialogData>(DIALOG_DATA).rule;
+  protected readonly digestOn = inject(DigestAvailabilityService).digestOn;
 
   protected readonly form = new RuleForm(this.rule, {
     subscriptions: this.subscriptions.subscriptions,

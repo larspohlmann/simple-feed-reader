@@ -8,7 +8,7 @@ import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { STORY_LIST_QUERY_PARAMS, storyListLink, storyRootState } from '../../trending/story';
 import { digestList } from './digest-list';
-import { DigestMarkerComponent } from './digest-marker.component';
+import { DigestMarkerComponent } from '../../../shared/digest-marker/digest-marker.component';
 import { SidebarFollowedBellComponent } from './sidebar-followed-bell.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';

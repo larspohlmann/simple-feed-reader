@@ -118,6 +118,9 @@
             }
           }
         </span>
+        @if (action.type === 'label' && rule.includeInDigest && digestOn()) {
+          <app-digest-marker rowPill />
+        }
         @if (showsResult) {
           <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
             @if (label !== null) {

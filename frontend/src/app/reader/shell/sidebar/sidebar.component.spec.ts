@@ -180,8 +180,7 @@ function inputDefaults() {
     searchLoading: false,
     organising: false,
     savedSearches: [] as SavedSearchDto[],
-    mailEnabled: false,
-    digestEnabled: true,
+    digestOn: false,
   };
 }
 
@@ -234,8 +233,7 @@ function mount(
     sheetChoice?: string;
     searchLoading: boolean;
     savedSearches: SavedSearchDto[];
-    mailEnabled: boolean;
-    digestEnabled: boolean;
+    digestOn: boolean;
     offline: boolean;
   }> = {},
 ) {
@@ -2418,11 +2416,11 @@ describe('SidebarComponent', () => {
       fixture.debugElement.query(By.directive(SidebarFollowedStoriesComponent)).componentInstance;
 
     it('tells the followed stories whether the digest is on', () => {
-      const fixture = mount({ savedSearches: [], mailEnabled: true });
+      const fixture = mount({ savedSearches: [], digestOn: true });
 
       expect(followedStoriesOf(fixture).digestOn()).toBe(true);
 
-      fixture.componentRef.setInput('digestEnabled', false);
+      fixture.componentRef.setInput('digestOn', false);
       fixture.detectChanges();
 
       expect(followedStoriesOf(fixture).digestOn()).toBe(false);
@@ -2454,7 +2452,7 @@ describe('SidebarComponent', () => {
     };
 
     const mountRows = (over: Parameters<typeof mount>[0] = {}) => {
-      const fixture = mount({ savedSearches: [climate, space], mailEnabled: true, ...over });
+      const fixture = mount({ savedSearches: [climate, space], digestOn: true, ...over });
       press(fixture, SAVED_CHEVRON);
       return fixture;
     };
@@ -2532,19 +2530,16 @@ describe('SidebarComponent', () => {
       expect(rowOf(fixture, 'climate').querySelector('[role="menu"]')).not.toBeNull();
     });
 
-    it('shows neither switch nor marker while mail or the digest is off', () => {
-      for (const off of [{ mailEnabled: false }, { digestEnabled: false }]) {
-        TestBed.resetTestingModule();
-        const fixture = mountRows(off);
-        const menu = openMenu(fixture, 'space');
+    it('shows neither switch nor marker while the digest is off', () => {
+      const fixture = mountRows({ digestOn: false });
+      const menu = openMenu(fixture, 'space');
 
-        expect(digestSwitch(menu)).toBeNull();
-        expect(menu.querySelector('hr')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-digest-marker')).toBeNull();
-        expect(menu.querySelector('[role="menuitem"]')?.textContent?.trim()).toBe(
-          'Remove saved search',
-        );
-      }
+      expect(digestSwitch(menu)).toBeNull();
+      expect(menu.querySelector('hr')).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-digest-marker')).toBeNull();
+      expect(menu.querySelector('[role="menuitem"]')?.textContent?.trim()).toBe(
+        'Remove saved search',
+      );
     });
 
     it('asks the shell to remove the search', () => {

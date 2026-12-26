@@ -15,6 +15,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RecordsQueries;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\RequestsRules;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +27,7 @@ final class RuleControllerLabelTest extends ApiTestCase
     use MutesEntries;
     use NamesLabels;
     use RecordsQueries;
+    use ReloadsEntities;
     use RequestsRules;
 
     private KernelBrowser $client;
@@ -85,6 +87,41 @@ final class RuleControllerLabelTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         self::assertSame([], $this->findLabelRows($this->label));
         self::assertSame(['rules' => []], $this->listRules());
+    }
+
+    public function testANewRuleGoesIntoTheDigestWhenAsked(): void
+    {
+        $body = $this->buildLabelBody() + ['includeInDigest' => true];
+
+        $created = $this->send($this->client, 'POST', self::RULES, $this->headers, $body);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['rule']);
+        self::assertTrue($created['rule']['includeInDigest']);
+        self::assertSame(['rules' => [$created['rule']]], $this->listRules());
+    }
+
+    public function testAChangeOfTheSwitchAloneMatchesNothingAgain(): void
+    {
+        $created = $this->send($this->client, 'POST', self::RULES, $this->headers, $this->buildLabelBody());
+        self::assertIsArray($created['rule']);
+        $ruleId = $created['rule']['id'];
+        self::assertIsInt($ruleId);
+        $bounds = $this->readBackfillBounds($ruleId);
+        $labelRows = $this->findLabelRows($this->label);
+        $this->persistEntry($this->reload($this->feed), 'Election recount');
+
+        foreach ([true, false] as $includeInDigest) {
+            $body = $this->buildLabelBody() + ['includeInDigest' => $includeInDigest];
+            $changed = $this->send($this->client, 'PUT', self::buildRuleUri($ruleId), $this->headers, $body);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_OK);
+            self::assertIsArray($changed['rule']);
+            self::assertSame($includeInDigest, $changed['rule']['includeInDigest']);
+            self::assertSame(1, $changed['rule']['matchCount']);
+            self::assertSame($bounds, $this->readBackfillBounds($ruleId));
+            self::assertSame($labelRows, $this->findLabelRows($this->label));
+        }
     }
 
     public function testADeletedRuleLeavesItsLabelsWhenAsked(): void
@@ -286,6 +323,17 @@ final class RuleControllerLabelTest extends ApiTestCase
             'subscriptionIds' => [$this->subscriptionId],
             'action' => ['type' => 'label', 'labelId' => $this->label->requireId()],
         ]);
+    }
+
+    /** @return array{int, int} matched_up_to_entry_id and backfill_ceiling_entry_id */
+    private function readBackfillBounds(int $ruleId): array
+    {
+        $entityManager = $this->entityManager();
+        $entityManager->clear();
+        $rule = $entityManager->find(Rule::class, $ruleId);
+        self::assertInstanceOf(Rule::class, $rule);
+
+        return [$rule->getMatchedUpToEntryId(), $rule->getBackfillCeilingEntryId()];
     }
 
     private function deleteKeepingLabels(Rule $rule): void

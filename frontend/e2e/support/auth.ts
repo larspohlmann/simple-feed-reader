@@ -13,6 +13,7 @@ export const STUB_PROFILE = {
   roles: [] as string[],
   preferences: {},
   catalog: { hasEntries: false },
+  mail: { enabled: false },
 };
 
 /** Carries a `userId` claim: without one, the reader holds its first list load for `/api/me`. */
@@ -168,7 +169,6 @@ export async function stubAccountProfile(
             capabilities: null,
             summaries: { available: false, model: null },
           } satisfies CurrentUser['ai'],
-          mail: { enabled: false },
           emailVerified: true,
           ...profile,
           preferences: { ...ACCOUNT_PREFERENCES, ...profile.preferences, ...preferences },

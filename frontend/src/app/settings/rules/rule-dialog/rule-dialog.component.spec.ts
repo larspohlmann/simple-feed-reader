@@ -15,6 +15,7 @@ import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
+import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
 import { Problem } from '../../../core/problem';
 import { LabelPill, LabelTally } from '../../../reader/labels/labels.models';
 import { LabelsStore } from '../../../reader/labels/labels.store';
@@ -61,6 +62,7 @@ describe('RuleDialogComponent', () => {
     loadIfStale: jest.fn(),
     load: jest.fn(),
   };
+  const digest = { digestOn: signal(true) };
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -69,6 +71,7 @@ describe('RuleDialogComponent', () => {
     subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
     labels.error.set(null);
+    digest.digestOn.set(true);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -77,6 +80,7 @@ describe('RuleDialogComponent', () => {
         { provide: API_BASE_URL, useValue: '' },
         { provide: LabelsStore, useValue: labels },
         { provide: SubscriptionsStore, useValue: subscriptions },
+        { provide: DigestAvailabilityService, useValue: digest },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -550,6 +554,60 @@ describe('RuleDialogComponent', () => {
     });
   });
 
+  describe('the digest switch', () => {
+    const LABELLED: RuleDraft = { ...MUTE_CRYPTO, action: { type: 'label', labelId: 7 } };
+    const line = (): HTMLElement | null => find('rule-digest');
+    const toggle = (): HTMLInputElement => line()!.querySelector<HTMLInputElement>('input')!;
+
+    it('shows for Add label only', () => {
+      open(null);
+      expect(line()).toBeNull();
+
+      pick('rule-action', 'Add label');
+      expect(line()!.querySelector('label[for]')!.textContent!.trim()).toBe('Include in digest');
+      expect(line()!.querySelector('label[for]')!.getAttribute('for')).toBe(toggle().id);
+      expect(toggle().checked).toBe(false);
+
+      pick('rule-action', 'Mute');
+      expect(line()).toBeNull();
+    });
+
+    it("shows the rule's value and saves a flipped one", () => {
+      open(aRule({ action: { type: 'label', labelId: 7 } }));
+      expect(toggle().checked).toBe(false);
+
+      click(toggle());
+      click(saveButton());
+
+      expectSaved('PUT', { ...LABELLED, includeInDigest: true });
+    });
+
+    it('shows an included rule as on', () => {
+      open(aRule({ action: { type: 'label', labelId: 7 }, includeInDigest: true }));
+
+      expect(toggle().checked).toBe(true);
+    });
+
+    it('sends nothing on Cancel', () => {
+      open(aRule({ action: { type: 'label', labelId: 7 } }));
+      click(toggle());
+      click(cancelButton());
+
+      expect(results).toStrictEqual([undefined]);
+    });
+
+    it('is hidden while the digest is off, and the rule keeps its value', () => {
+      digest.digestOn.set(false);
+      open(aRule({ action: { type: 'label', labelId: 7 }, includeInDigest: true }));
+      expect(line()).toBeNull();
+
+      typeInto(termField(), 'bitcoin');
+      click(saveButton());
+
+      expectSaved('PUT', { ...LABELLED, term: 'bitcoin', includeInDigest: true });
+    });
+  });
+
   describe('the label', () => {
     it('is needed for Add label', () => {
       open(null);
@@ -561,7 +619,11 @@ describe('RuleDialogComponent', () => {
       pick('rule-label', 'Energy');
       click(saveButton());
 
-      expectSaved('POST', { ...MUTE_CRYPTO, action: { type: 'label', labelId: 7 } });
+      expectSaved('POST', {
+        ...MUTE_CRYPTO,
+        action: { type: 'label', labelId: 7 },
+        includeInDigest: false,
+      });
     });
 
     it('stays a placeholder until the labels have loaded', () => {
