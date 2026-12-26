@@ -14,7 +14,8 @@
 
 - No new dependency, no migration, no change to `RISING_SOURCES`, `RISING_SECONDS`, source counting or the ranking.
 - Only Trending is `ranked`. For you, Related articles and every feed list plan exactly as before.
-- "+N in 2 h" shows on rising stories only, coloured `var(--warning)`; stories that are not rising render as today.
+- "+N in 2 h" shows on rising stories only, coloured `var(--warning)`.
+- Every story's counts and buttons share one line, also once a follow adds the envelope.
 - MariaDB rejects an aggregate's alias in an ORDER BY expression: keep ordering in the outer query over `visible`.
 - Default to no comment. Names reveal intent; no truncated words. HTTP statuses, tokens and spacing by constant.
 - Commits: `type(#3287): lower-case summary`, no Claude attribution.
@@ -111,7 +112,7 @@ measureLine(): Record<CountsForm, number>;
   - `risingSourcesOf`: 4 for a rising story with 4, null for one that is not rising with 2.
   - Source count: with `risingSources` 4 the parts read `7 sources`, `+4 in 2 h`, `2 shares` in that order; the new part has title and clipped text `4 new sources in the last 2 hours`, and its short text is `aria-hidden`; with null there is no such part; with no shares it is the last part.
   - Story title: `risingSources` 4 shows the flame and the part, null shows neither.
-  - Fitting (extend `mountOnLine`): a rising story takes the first of `long`, `short-window`, `numbers` that fits beside the buttons, provided `numbers` with the envelope fits; otherwise today's rule. Cover: room for long; for short only; for numbers only; a follow that moves it from short to numbers; and the existing four rows unchanged for a story that is not rising, which never gets `numbers`.
+  - Fitting (extend `mountOnLine`): every story, rising or not, takes the first of `long`, `short-window`, `numbers` that fits beside the buttons shown, else `numbers`. Cover room for each form, a follow that moves the row on by one form, and an unfollow that moves it back.
 - [ ] **Step 2: Run them, see them fail**
 
   Run: `docker compose exec -T frontend npx jest src/app/reader/trending src/app/reader/list/magazine/magazine-block.component.spec.ts`

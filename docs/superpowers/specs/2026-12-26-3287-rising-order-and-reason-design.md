@@ -39,15 +39,19 @@ not rising:  Last 24 h: ↗ 13 sources · < 6 shares              [Hide] [Follow
 
 ## One line on a phone
 
-Since #3279 "Last 24 h:" shortens to "24h" where the counts and buttons need the room. The new part is about as wide
-as that saves, so a rising story gets one more step: where the short label is not enough, sources and shares drop
-their words and keep glyph and number, as narrow columns already show them.
+Lars: "Lines shouldn't break when the envelope appears." The counts and the buttons share one line, before and after a
+follow, on rising stories and all others. The row takes the first form that fits beside the buttons it shows:
 
 ```
-24h ↗ 7 · +4 in 2 h · < 3   [Hide] [Follow] [envelope]
+long:          Last 24 h: ↗ 7 sources · +4 in 2 h · < 3 shares   [Hide] [Follow]
+short-window:  24h ↗ 7 sources · +4 in 2 h · < 3 shares          [Hide] [Follow]
+numbers:       24h ↗ 7 · +4 in 2 h · < 3                         [Hide] [Follow] [envelope]
 ```
 
-"+4 in 2 h" always keeps its words. Stories that are not rising behave exactly as today.
+- "+4 in 2 h" always keeps its words.
+- This replaces the rule of #3279 that a row too long for the short label breaks from the start. Measured before the
+  change: at 360 px and 120 % text size stories with 15 sources and 19 shares stood on two lines.
+- Where not even `numbers` fits, the row shows `numbers` and wraps. Only three-digit counts on a rising story reach that.
 
 ## Headline size
 
