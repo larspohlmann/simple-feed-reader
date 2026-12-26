@@ -107,6 +107,9 @@ final class RuleControllerLabelTest extends ApiTestCase
         self::assertIsInt($ruleId);
         $bounds = $this->readBackfillBounds($ruleId);
         $labelRows = $this->findLabelRows($this->label);
+        $feed = $this->entityManager->find(Feed::class, $this->feed->requireId());
+        self::assertInstanceOf(Feed::class, $feed);
+        $this->persistEntry($feed, 'Election recount');
 
         foreach ([true, false] as $includeInDigest) {
             $body = $this->buildLabelBody() + ['includeInDigest' => $includeInDigest];
