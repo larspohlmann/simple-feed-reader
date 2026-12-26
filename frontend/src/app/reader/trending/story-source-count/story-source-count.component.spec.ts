@@ -4,17 +4,12 @@ import { aStory } from '../../../../testing/entry-testing';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { StorySourceCountComponent } from './story-source-count.component';
 
-function mount(
-  story: TrendingStoryDto,
-  rising = false,
-  window: TrendingWindow | null = null,
-): HTMLElement {
+function mount(story: TrendingStoryDto, window: TrendingWindow | null = null): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StorySourceCountComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StorySourceCountComponent);
   fixture.componentRef.setInput('story', story);
-  fixture.componentRef.setInput('rising', rising);
   fixture.componentRef.setInput('window', window);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -70,38 +65,30 @@ it('carries each count as a number hidden from assistive tech, its words as the 
   ]);
 });
 
-it('names a rising story after its counts, readable by assistive tech', () => {
-  const element = mount(storyWith(2), true);
-
-  const label = element.querySelector('.rising-label')!;
-  expect(label.textContent!.trim()).toBe('Rising');
-  expect(label.hasAttribute('aria-hidden')).toBe(false);
-  const icon = element.querySelector('.rising-icon')!;
-  expect(icon.textContent!.trim()).toBe('north_east');
-  expect(icon.getAttribute('aria-hidden')).toBe('true');
-});
-
-it('names the rising arrow in its title, for a container too narrow for the label', () => {
-  const icon = mount(storyWith(2), true).querySelector('.rising-icon')!;
-
-  expect(icon.getAttribute('title')).toBe('Rising');
-});
-
-it('shows no rising label on a story that is not rising', () => {
-  expect(mount(storyWith(2)).querySelector('.rising-icon, .rising-label')).toBeNull();
-});
-
 describe('the window the counts cover (#3104)', () => {
   const windowLabel = (element: HTMLElement) =>
     element.querySelector('.window')?.textContent?.trim() ?? null;
 
   it('leads with the last 24 hours on the day tab', () => {
-    expect(windowLabel(mount(storyWith(2), false, 'day'))).toBe('Last 24 h:');
+    expect(windowLabel(mount(storyWith(2), 'day'))).toBe('Last 24 h:');
   });
 
   it('leads with the last 7 days on the week tab', () => {
-    expect(windowLabel(mount(storyWith(2), false, 'week'))).toBe('Last 7 days:');
+    expect(windowLabel(mount(storyWith(2), 'week'))).toBe('Last 7 days:');
   });
+
+  it.each([
+    ['day', '24h'],
+    ['week', '7 days'],
+  ] as const)(
+    'carries a short label for the %s, hidden from assistive tech (#3279)',
+    (window, text) => {
+      const shortLabel = mount(storyWith(2), window).querySelector('.window-short')!;
+
+      expect(shortLabel.textContent!.trim()).toBe(text);
+      expect(shortLabel.getAttribute('aria-hidden')).toBe('true');
+    },
+  );
 
   it('names no window for counts over the whole story', () => {
     expect(windowLabel(mount(storyWith(2)))).toBeNull();

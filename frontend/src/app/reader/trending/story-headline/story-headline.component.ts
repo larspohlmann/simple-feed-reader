@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { STORY_ICON, storySynopsisId, storyTitleId } from '../story';
+import { STORY_ICON, storyRisingId, storySynopsisId, storyTitleId } from '../story';
 
 /** A Trending story's glyph, event headline, optional `storyMeta` line and synopsis: the Trending card's face, and the story page's lead. */
 @Component({
@@ -16,7 +16,9 @@ export class StoryHeadlineComponent {
   readonly title = input.required<string>();
   readonly synopsis = input<string | null>(null);
   readonly unreadCount = input(0);
+  readonly rising = input(false);
   protected readonly storyIcon = STORY_ICON;
   protected readonly titleId = computed(() => storyTitleId(this.storyId()));
+  protected readonly risingId = computed(() => storyRisingId(this.storyId()));
   protected readonly synopsisId = computed(() => storySynopsisId(this.storyId()));
 }
