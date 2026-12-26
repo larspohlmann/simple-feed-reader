@@ -10,7 +10,7 @@ use App\Enum\ReadingWidth;
 use App\Enum\SidebarStyle;
 use App\Enum\Theme;
 
-/** Which reading settings to change; a null one stays as it is. */
+/** Which reading settings to change; a null one, or an unnamed trait, stays as it is. */
 final readonly class ReadingSettingsChange
 {
     public function __construct(
@@ -23,7 +23,7 @@ final readonly class ReadingSettingsChange
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
         public ?bool $articleLinkMenu = null,
-        public ?bool $hideShorts = null,
+        public EntryTraitsChange $hiddenTraits = new EntryTraitsChange(),
     ) {
     }
 
@@ -38,6 +38,6 @@ final readonly class ReadingSettingsChange
             && null === $this->trendingEnabled
             && null === $this->confirmMarkRead
             && null === $this->articleLinkMenu
-            && null === $this->hideShorts;
+            && $this->hiddenTraits->isEmpty();
     }
 }

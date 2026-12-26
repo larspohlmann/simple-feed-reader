@@ -15,12 +15,12 @@ trait HidesShorts
 {
     private function hideShorts(User $user): void
     {
-        $this->storeHidingShorts($user, true);
+        $this->storeHiddenTraits($user, EntryTraits::fromTraits(EntryTrait::YouTubeShort));
     }
 
     private function showShorts(User $user): void
     {
-        $this->storeHidingShorts($user, false);
+        $this->storeHiddenTraits($user, new EntryTraits());
     }
 
     /** Two Shorts with one $videoId, in different feeds, are copies of each other. */
@@ -42,9 +42,9 @@ trait HidesShorts
         $entry->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
     }
 
-    private function storeHidingShorts(User $user, bool $hiding): void
+    private function storeHiddenTraits(User $user, EntryTraits $traits): void
     {
-        StoredUserSettings::reading($this->entityManager, $user)->setHidingShorts($hiding);
+        StoredUserSettings::reading($this->entityManager, $user)->setHiddenTraits($traits);
         $this->entityManager->flush();
     }
 }

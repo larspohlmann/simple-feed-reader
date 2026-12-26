@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Subscription;
 
 use App\Entity\Entry;
+use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ReadingSettings;
@@ -12,6 +13,7 @@ use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Enum\EntryTrait;
 use App\Enum\SourceFormat;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\ReadingSettingsRepository;
@@ -218,7 +220,8 @@ final class SubscriptionServiceTest extends DbTestCase
     public function testANewChannelsUnreadCountFollowsTheShortsPreference(bool $hidesShorts, int $unreadCount): void
     {
         $user = $this->factory()->create('new-channel@example.com');
-        StoredUserSettings::reading($this->entityManager, $user)->setHidingShorts($hidesShorts);
+        $hidden = $hidesShorts ? EntryTraits::fromTraits(EntryTrait::YouTubeShort) : new EntryTraits();
+        StoredUserSettings::reading($this->entityManager, $user)->setHiddenTraits($hidden);
         $this->entityManager->flush();
         $url = 'https://example.com/channel.xml';
         $service = $this->service($this->discoveryReturning(FeedDiscoveryResultModel::directFeed(

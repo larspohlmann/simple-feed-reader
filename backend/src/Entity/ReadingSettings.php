@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
@@ -68,7 +67,7 @@ final class ReadingSettings
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
         $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
         $this->articleLinkMenuEnabled = $change->articleLinkMenu ?? $this->articleLinkMenuEnabled;
-        $this->setHidingShorts($change->hideShorts ?? $this->isHidingShorts());
+        $this->hiddenTraits = $this->hiddenTraits->changedBy($change->hiddenTraits);
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -159,19 +158,6 @@ final class ReadingSettings
     public function setArticleLinkMenuEnabled(bool $enabled): void
     {
         $this->articleLinkMenuEnabled = $enabled;
-    }
-
-    public function isHidingShorts(): bool
-    {
-        return $this->hiddenTraits->has(EntryTrait::YouTubeShort);
-    }
-
-    public function setHidingShorts(bool $hiding): void
-    {
-        $shorts = EntryTraits::fromTraits(EntryTrait::YouTubeShort);
-        $this->hiddenTraits = $this->hiddenTraits->changedBy(
-            $hiding ? new EntryTraitsChange(added: $shorts) : new EntryTraitsChange(removed: $shorts),
-        );
     }
 
     public function getHiddenTraits(): EntryTraits

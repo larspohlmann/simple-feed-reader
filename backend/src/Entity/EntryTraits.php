@@ -26,6 +26,12 @@ final readonly class EntryTraits
         ));
     }
 
+    /** A name no case of this version knows is dropped. */
+    public static function fromNames(string ...$names): self
+    {
+        return self::fromTraits(...array_filter(array_map(EntryTrait::tryFrom(...), $names)));
+    }
+
     public function has(EntryTrait $trait): bool
     {
         return ($this->bits & $trait->bit()) !== 0;
@@ -36,6 +42,12 @@ final readonly class EntryTraits
     public function changedBy(EntryTraitsChange $change): self
     {
         return new self(($this->bits | $change->added->bits) & ~$change->removed->bits);
+    }
+
+    /** @return list<string> */
+    public function toNames(): array
+    {
+        return array_column(array_filter(EntryTrait::cases(), $this->has(...)), 'value');
     }
 
     public function toBits(): int

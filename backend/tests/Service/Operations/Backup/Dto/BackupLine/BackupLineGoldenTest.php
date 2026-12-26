@@ -6,10 +6,12 @@ namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryMedium;
 use App\Entity\EntryOrigin;
+use App\Entity\EntryTraits;
 use App\Entity\InclusionSwitches;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
+use App\Enum\EntryTrait;
 use App\Enum\FeedLanguage;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
@@ -263,7 +265,7 @@ final class BackupLineGoldenTest extends KernelTestCase
                     false,
                     false,
                     true,
-                    true,
+                    EntryTraits::fromTraits(EntryTrait::YouTubeShort),
                 ),
                 false,
                 ['mastodon', 'email'],
@@ -301,7 +303,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide",'
             . '"sharingEnabled":false,"hiddenShareTargets":["mastodon","email"],'
             . '"rememberShares":false,"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,'
-            . '"hideShorts":true,'
+            . '"hiddenTraits":["youtube_short"],'
             . '"feedDirectoryScope":{"countries":["DE","FR"],"languages":["de","fr"]},'
             . '"savedSearchIncludedNetworks":["bluesky","lemmy"],'
             . '"forYouExcludedNetworks":["mastodon"],"allItemsExcludedNetworks":["lemmy","bluesky"],'
@@ -324,7 +326,7 @@ final class BackupLineGoldenTest extends KernelTestCase
                     true,
                     true,
                     false,
-                    false,
+                    new EntryTraits(),
                 ),
                 true,
                 [],
@@ -337,7 +339,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"sidebarStyle":"boxed","theme":"graphite","handedness":"right",'
             . '"readingWidth":"standard","sharingEnabled":true,"hiddenShareTargets":[],'
             . '"rememberShares":true,"trendingEnabled":true,"confirmMarkRead":true,"articleLinkMenu":false,'
-            . '"hideShorts":false,'
+            . '"hiddenTraits":[],'
             . '"feedDirectoryScope":{"countries":[],"languages":[]},'
             . '"savedSearchIncludedNetworks":[],"forYouExcludedNetworks":[],'
             . '"allItemsExcludedNetworks":[],"trendingExcludedNetworks":[],'

@@ -223,7 +223,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $this->showListSources();
         self::assertFalse($this->findIsHidden($this->fetchUnreadPage($client), $short));
 
-        $this->changePreferences($client, ['hideShorts' => true]);
+        $this->changePreferences($client, ['hiddenTraits' => ['youtube_short' => true]]);
         $page = $this->fetchUnreadPage($client);
 
         self::assertNull($this->findIsHidden($page, $short));
@@ -238,7 +238,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $this->subscribeWithShort($reader, 'hide-shorts-token');
         $this->forgetContentChanges();
 
-        $this->changePreferences($client, ['hideShorts' => true]);
+        $this->changePreferences($client, ['hiddenTraits' => ['youtube_short' => true]]);
 
         self::assertNull($this->marks()->findUnseenContentToken());
     }
@@ -250,7 +250,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
 
     public function testRepeatingTheStoredChoiceIsServedFromTheCache(): void
     {
-        $this->assertPreferencesLeaveTheListCached(['hideShorts' => false]);
+        $this->assertPreferencesLeaveTheListCached(['hiddenTraits' => ['youtube_short' => false]]);
     }
 
     public function testAfterAnAdminSettingsSaveTheListIsServedFromTheCache(): void

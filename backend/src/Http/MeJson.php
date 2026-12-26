@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Entity\EntryTraits;
 use App\Entity\User;
+use App\Enum\EntryTrait;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 
 /**
@@ -52,7 +54,7 @@ final class MeJson
             'trendingEnabled' => $settings->reading->isTrendingEnabled(),
             'confirmMarkRead' => $settings->reading->isConfirmingMarkRead(),
             'articleLinkMenu' => $settings->reading->isArticleLinkMenuEnabled(),
-            'hideShorts' => $settings->reading->isHidingShorts(),
+            'hiddenTraits' => self::formatHiddenTraits($settings->reading->getHiddenTraits()),
             'feedDirectoryScope' => [
                 'countries' => $settings->feedDirectoryScope->getCountries(),
                 'languages' => $settings->feedDirectoryScope->getLanguages(),
@@ -74,5 +76,16 @@ final class MeJson
                 'timezone' => $instanceTimezone,
             ],
         ];
+    }
+
+    /** @return array<string, bool> */
+    private static function formatHiddenTraits(EntryTraits $hidden): array
+    {
+        $traits = [];
+        foreach (EntryTrait::cases() as $trait) {
+            $traits[$trait->value] = $hidden->has($trait);
+        }
+
+        return $traits;
     }
 }

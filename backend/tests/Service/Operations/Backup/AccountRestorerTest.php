@@ -1011,7 +1011,7 @@ final class AccountRestorerTest extends DbTestCase
         $oldLine = '{"kind":"account","locale":"de","scrapeFallbackEnabled":true,"magazineStyle":"airy",'
             . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide","sharingEnabled":true,'
             . '"hiddenShareTargets":["mastodon","email"],"rememberShares":false,"trendingEnabled":false,'
-            . '"confirmMarkRead":false,"articleLinkMenu":true,"hideShorts":true,'
+            . '"confirmMarkRead":false,"articleLinkMenu":true,"hiddenTraits":["youtube_short"],'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"savedSearchIncludedNetworks":["bluesky"],"forYouExcludedNetworks":["mastodon"],'
             . '"allItemsExcludedNetworks":["bluesky"],"trendingExcludedNetworks":["mastodon"],'

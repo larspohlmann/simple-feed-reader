@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Model;
 
+use App\Entity\EntryTraits;
 use App\Entity\ReadingSettings;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
@@ -23,7 +24,7 @@ final readonly class ReadingSettingsLineModel
         public bool $trendingEnabled,
         public bool $confirmMarkRead,
         public bool $articleLinkMenu,
-        public bool $hideShorts,
+        public EntryTraits $hiddenTraits,
     ) {
     }
 
@@ -39,7 +40,7 @@ final readonly class ReadingSettingsLineModel
             trendingEnabled: $settings->isTrendingEnabled(),
             confirmMarkRead: $settings->isConfirmingMarkRead(),
             articleLinkMenu: $settings->isArticleLinkMenuEnabled(),
-            hideShorts: $settings->isHidingShorts(),
+            hiddenTraits: $settings->getHiddenTraits(),
         );
     }
 }

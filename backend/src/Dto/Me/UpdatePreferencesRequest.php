@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Dto\Me;
 
+use App\Entity\EntryTraits;
+use App\Entity\EntryTraitsChange;
 use App\Entity\ReadingSettingsChange;
+use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
@@ -14,6 +17,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class UpdatePreferencesRequest
 {
+    /** @param array<string, bool>|null $hiddenTraits */
     public function __construct(
         public ?bool $scrapeFallbackEnabled = null,
         public ?MagazineStyle $magazineStyle = null,
@@ -24,7 +28,8 @@ final readonly class UpdatePreferencesRequest
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
         public ?bool $articleLinkMenu = null,
-        public ?bool $hideShorts = null,
+        #[Assert\All([new Assert\Type('bool')])]
+        public ?array $hiddenTraits = null,
     ) {
     }
 
@@ -32,6 +37,12 @@ final readonly class UpdatePreferencesRequest
     public function hasSettingToChange(): bool
     {
         return !$this->toChange()->isEmpty();
+    }
+
+    #[Assert\IsTrue(message: 'Name only traits that can be hidden.')]
+    public function hasOnlyKnownTraits(): bool
+    {
+        return [] === array_diff(array_keys($this->hiddenTraits ?? []), array_column(EntryTrait::cases(), 'value'));
     }
 
     public function toChange(): ReadingSettingsChange
@@ -46,7 +57,18 @@ final readonly class UpdatePreferencesRequest
             trendingEnabled: $this->trendingEnabled,
             confirmMarkRead: $this->confirmMarkRead,
             articleLinkMenu: $this->articleLinkMenu,
-            hideShorts: $this->hideShorts,
+            hiddenTraits: new EntryTraitsChange(
+                added: $this->collectTraitsSetTo(true),
+                removed: $this->collectTraitsSetTo(false),
+            ),
         );
+    }
+
+    private function collectTraitsSetTo(bool $hidden): EntryTraits
+    {
+        return EntryTraits::fromTraits(...array_filter(
+            EntryTrait::cases(),
+            fn (EntryTrait $trait): bool => $hidden === ($this->hiddenTraits[$trait->value] ?? null),
+        ));
     }
 }

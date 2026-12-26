@@ -50,7 +50,7 @@ the caller's pages with `#[ListCacheEffect]`; a router test fails until a new ro
 | Effect | Recorded by | Records |
 |---|---|---|
 | `ReadState` | the listener, from the request (batch mark-read) | the entries' `isHidden`/`isViewed`; a body it cannot read records `ReaderWide` |
-| `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels, `AccountPreferencesWriter`) | read states, or `ReaderWide` where a write can lift a mute or show a hidden Short, and for a changed `hideShorts` |
+| `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels, `AccountPreferencesWriter`) | read states, or `ReaderWide` where a write can lift a mute or show an entry hidden for a trait, and for a changed `hiddenTraits` |
 | `ReaderWide` | the listener | one change stored as `unclassified`, and the reader is marked dirty |
 | `Refresh` | the listener | `ReaderWide` without a rebuild when the slice fetched or pruned anything, so the list the app reloads at once misses instead of serving the old page (#3028); a slice that completes then warms the reader's views, any other slice only marks the reader dirty |
 | `None` | nobody | nothing |

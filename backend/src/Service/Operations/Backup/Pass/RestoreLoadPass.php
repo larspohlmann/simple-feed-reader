@@ -132,7 +132,7 @@ final class RestoreLoadPass
         $this->accountSettings->reading->setTrendingEnabled($line->reading->trendingEnabled);
         $this->accountSettings->reading->setConfirmingMarkRead($line->reading->confirmMarkRead);
         $this->accountSettings->reading->setArticleLinkMenuEnabled($line->reading->articleLinkMenu);
-        $this->accountSettings->reading->setHidingShorts($line->reading->hideShorts);
+        $this->accountSettings->reading->setHiddenTraits($line->reading->hiddenTraits);
         $this->accountSettings->feedDirectoryScope->change(
             $line->feedDirectoryScope->countries,
             $line->feedDirectoryScope->languages,

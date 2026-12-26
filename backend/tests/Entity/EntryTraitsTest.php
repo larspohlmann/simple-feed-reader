@@ -57,4 +57,16 @@ final class EntryTraitsTest extends TestCase
         self::assertFalse(new EntryTraitsChange(added: $short)->isEmpty());
         self::assertFalse(new EntryTraitsChange(removed: $short)->isEmpty());
     }
+
+    public function testItNamesTheTraitsItHas(): void
+    {
+        self::assertSame(['youtube_short'], new EntryTraits(7)->toNames());
+        self::assertSame([], new EntryTraits()->toNames());
+    }
+
+    public function testItIsBuiltFromTheNamesItKnows(): void
+    {
+        self::assertSame(1, EntryTraits::fromNames('podcast', 'youtube_short', 'youtube_short')->toBits());
+        self::assertSame(0, EntryTraits::fromNames()->toBits());
+    }
 }

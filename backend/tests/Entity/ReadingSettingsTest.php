@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Entity;
 
+use App\Entity\EntryTraits;
+use App\Entity\EntryTraitsChange;
 use App\Entity\ReadingSettings;
 use App\Entity\ReadingSettingsChange;
 use App\Entity\User;
@@ -28,7 +30,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
         self::assertFalse($settings->isArticleLinkMenuEnabled());
-        self::assertFalse($settings->isHidingShorts());
+        self::assertSame(0, $settings->getHiddenTraits()->toBits());
     }
 
     public function testApplyingASidebarStyleLeavesTheMagazineStyleAlone(): void
@@ -145,14 +147,24 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isConfirmingMarkRead());
     }
 
-    public function testApplyHidesShorts(): void
+    public function testApplyChangesEveryNamedTraitAndNoOther(): void
     {
         $settings = UnsavedUserSettings::reading();
+        $settings->setHiddenTraits(new EntryTraits(9));
 
-        $settings->apply(new ReadingSettingsChange(hideShorts: true));
+        $settings->apply(new ReadingSettingsChange(
+            hiddenTraits: new EntryTraitsChange(added: new EntryTraits(6), removed: new EntryTraits(1)),
+        ));
 
-        self::assertTrue($settings->isHidingShorts());
+        self::assertSame(14, $settings->getHiddenTraits()->toBits());
         self::assertFalse($settings->isArticleLinkMenuEnabled());
+    }
+
+    public function testAChangeNamingOnlyATraitIsNotEmpty(): void
+    {
+        $change = new EntryTraitsChange(removed: new EntryTraits(1));
+
+        self::assertFalse((new ReadingSettingsChange(hiddenTraits: $change))->isEmpty());
     }
 
     public function testApplyChangesOnlyTheGivenSettings(): void
@@ -184,7 +196,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
         self::assertFalse($settings->isArticleLinkMenuEnabled());
-        self::assertFalse($settings->isHidingShorts());
+        self::assertSame(0, $settings->getHiddenTraits()->toBits());
     }
 
     public function testItBelongsToTheUserItWasBuiltWith(): void
