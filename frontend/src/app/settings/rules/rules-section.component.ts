@@ -13,10 +13,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { map } from 'rxjs';
+import { ActiveDictionary } from '../../core/i18n/active-dictionary';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { problemText } from '../../core/problem';
 import { LabelTally } from '../../reader/labels/labels.models';
@@ -74,6 +73,7 @@ export class RulesSectionComponent implements OnInit {
   private readonly store = inject(RulesStore);
   private readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
+  private readonly dictionary = inject(ActiveDictionary);
   private readonly dialog = inject(Dialog);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -95,16 +95,13 @@ export class RulesSectionComponent implements OnInit {
   });
   protected readonly pickedFilter = signal<RulesFilter>('all');
   protected readonly order = signal<RulesOrder>(DEFAULT_ORDER);
-  protected readonly sortOptions = toSignal(
-    this.i18n
-      .selectTranslateObject<Record<RulesOrder, string>>('settings.rules.sort')
-      .pipe(
-        map((texts): MenuSelectOption<RulesOrder>[] =>
-          RULES_ORDERS.map((order) => ({ value: order, label: texts[order] })),
-        ),
-      ),
-    { initialValue: [] },
-  );
+  protected readonly sortOptions = computed<MenuSelectOption<RulesOrder>[]>(() => {
+    this.dictionary.loaded();
+    return RULES_ORDERS.map((order) => ({
+      value: order,
+      label: this.i18n.translate(`settings.rules.sort.${order}`),
+    }));
+  });
 
   protected readonly showsBar = computed(() => this.rules().length > 1);
   /** Without the bar nothing could lift a filter, so none applies. */

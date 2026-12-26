@@ -1,9 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { OverlayContainer } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { aLabelTally, heldLabels } from '../../../testing/label-testing';
@@ -24,6 +25,7 @@ import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
+import { TOOLBAR_MENU_POSITIONS } from '../../shared/menu-keys';
 import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
 import { RuleChange, RuleDto } from './rules-api';
 import { RulesSectionComponent } from './rules-section.component';
@@ -421,6 +423,12 @@ describe('RulesSectionComponent', () => {
       expect(group?.getAttribute('aria-label')).toBe('Filter rules');
     });
 
+    it('gives the switch its larger look', () => {
+      mount([aRule(), aLabelRule()]);
+
+      expect(find('rules-filter')!.querySelector('.seg')!.classList).toContain('md');
+    });
+
     it('lists the last rule even when the filter left without its bar would hide it', () => {
       mount([aRule(), aLabelRule()]);
       pickFilter('label');
@@ -440,6 +448,13 @@ describe('RulesSectionComponent', () => {
       expect(sortedBy()).toBe('Name A–Z');
       expect(sortLabels()).toEqual(['Name A–Z', 'Name Z–A', 'Most matches', 'Fewest matches']);
       expect(terms()).toEqual(['Ai', 'crypto']);
+    });
+
+    it('opens the menu flush with the end edge of its field', () => {
+      mount([aRule(), aLabelRule()]);
+
+      const [overlay] = fixture.debugElement.queryAllNodes(By.directive(CdkConnectedOverlay));
+      expect(overlay.injector.get(CdkConnectedOverlay).positions).toBe(TOOLBAR_MENU_POSITIONS);
     });
 
     it.each([
