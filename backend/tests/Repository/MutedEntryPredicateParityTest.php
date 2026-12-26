@@ -116,6 +116,16 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         self::assertSame($visible, $this->readSql());
     }
 
+    public function testAMutedShortStaysMutedWhetherItsReaderHidesShortsOrNot(): void
+    {
+        $short = $this->persistShort($this->feed, 'Election short');
+        $this->muteEntry($this->user, $short, $this->rule);
+
+        $this->assertLeftOutAsMuted($short->requireId());
+        $this->hideShorts($this->user);
+        $this->assertLeftOutAsMuted($short->requireId());
+    }
+
     public function testARuleLabelDoesNotExemptFromAMute(): void
     {
         $byRule = $this->entryIds['labelled by a rule'];
@@ -125,6 +135,13 @@ final class MutedEntryPredicateParityTest extends DbTestCase
             self::assertNotContains($byRule, $visible);
             self::assertContains($byRuleAndByHand, $visible);
         }
+    }
+
+    private function assertLeftOutAsMuted(int $entryId): void
+    {
+        self::assertNotContains($entryId, $this->readDql(MutedEntryDql::buildNotMuted('e')));
+        self::assertNotContains($entryId, $this->readSql());
+        self::assertContains($entryId, $this->readDql(MutedEntryDql::buildMutedOnly('e')));
     }
 
     /** @return list<int> */

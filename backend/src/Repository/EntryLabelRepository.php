@@ -37,6 +37,22 @@ final class EntryLabelRepository extends ServiceEntityRepository
         $this->storeByHand(self::buildInsertRows($labeledAtByEntryId));
     }
 
+    public function hasShortLabeledByHand(int $labelId): bool
+    {
+        $rows = $this->createQueryBuilder('entryLabel')
+            ->select('IDENTITY(entryLabel.entry) AS entryId')
+            ->join('entryLabel.entry', 'entry')
+            ->where('entryLabel.label = :label')
+            ->andWhere('entryLabel.byHand = true')
+            ->andWhere('entry.location.isShort = true')
+            ->setParameter('label', $labelId)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getScalarResult();
+
+        return [] !== $rows;
+    }
+
     /**
      * Takes the label off the entry, and off those of its copies where a rule set it. Runs in a transaction: the rows
      * are read as they are now, not as the transaction first saw them.
