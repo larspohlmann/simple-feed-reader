@@ -20,9 +20,6 @@ final class DigestDealing
     /** @var array<int, list<int>> by section position */
     private array $shownIds = [];
 
-    /** @var array<int, int> by section position, the index of the next entry it has not looked at */
-    private array $nextIndexes = [];
-
     /**
      * @param list<DigestSectionModel> $sections
      * @param array<int, int>          $articleByEntry by entry id; an entry that is gone is absent
@@ -66,16 +63,19 @@ final class DigestDealing
 
     private function takeNextArticle(int $position): void
     {
-        $entryIds = $this->sections[$position]->entryIds;
-        for ($index = $this->nextIndexes[$position] ?? 0; $index < \count($entryIds); ++$index) {
-            $article = $this->articleByEntry[$entryIds[$index]] ?? null;
-            if ($article !== null && !isset($this->takerByArticle[$article])) {
-                $this->takerByArticle[$article] = $position;
-                $this->shownIds[$position][] = $entryIds[$index];
-                break;
-            }
+        $entryId = array_find($this->sections[$position]->entryIds, $this->isFreeToTake(...));
+        if ($entryId === null) {
+            return;
         }
-        $this->nextIndexes[$position] = $index + 1;
+        $this->takerByArticle[$this->articleByEntry[$entryId]] = $position;
+        $this->shownIds[$position][] = $entryId;
+    }
+
+    private function isFreeToTake(int $entryId): bool
+    {
+        $article = $this->articleByEntry[$entryId] ?? null;
+
+        return $article !== null && !isset($this->takerByArticle[$article]);
     }
 
     /** Counts the section's different articles that no other section shows. */

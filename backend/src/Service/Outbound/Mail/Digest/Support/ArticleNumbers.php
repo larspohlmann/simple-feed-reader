@@ -38,10 +38,9 @@ final class ArticleNumbers
     }
 
     /** @param array<int, int> $lowerIds by entry id, a lower id of the same article, or its own for the lowest */
-    private static function findLowestId(array &$lowerIds, int $entryId): int
+    private static function findLowestId(array $lowerIds, int $entryId): int
     {
         while ($lowerIds[$entryId] !== $entryId) {
-            $lowerIds[$entryId] = $lowerIds[$lowerIds[$entryId]];
             $entryId = $lowerIds[$entryId];
         }
 

@@ -38,26 +38,32 @@ final readonly class DigestComposer
 
     public function compose(User $user, \DateTimeImmutable $since): ?DigestModel
     {
-        $sections = [];
-        foreach ($this->sources as $source) {
-            array_push($sections, ...$source->findSections($user->requireId(), $since));
-        }
+        $userId = $user->requireId();
+        $sections = $this->collectSections($userId, $since);
         $articleByEntry = $this->numberArticles($sections);
         $dealtSections = new DigestDealing($sections, $articleByEntry)->deal();
-        $groups = $this->buildGroups($user->requireId(), $dealtSections);
-        if ($groups === []) {
+        $entriesById = $this->findShownEntries($userId, $dealtSections);
+        $listedSections = self::pickListedSections($dealtSections, $entriesById);
+        if ($listedSections === []) {
             return null;
         }
-        $overview = array_find(
-            array_intersect_key($dealtSections, $groups),
-            static fn (DealtSectionModel $dealt): bool => $dealt->section->overviewPath !== null,
-        );
 
         return new DigestModel(
-            self::buildParts($dealtSections, $groups),
+            $this->buildParts($listedSections, $entriesById),
             \count(array_unique($articleByEntry)),
-            $this->links->pageUrl($overview->section->overviewPath ?? ''),
+            $this->links->pageUrl(self::findOverviewPath($listedSections) ?? ''),
         );
+    }
+
+    /** @return list<DigestSectionModel> */
+    private function collectSections(int $userId, \DateTimeImmutable $since): array
+    {
+        $sections = [];
+        foreach ($this->sources as $source) {
+            array_push($sections, ...$source->findSections($userId, $since));
+        }
+
+        return $sections;
     }
 
     /**
@@ -78,59 +84,69 @@ final readonly class DigestComposer
     /**
      * @param list<DealtSectionModel> $dealtSections
      *
-     * @return array<int, DigestGroupModel> by the section's position; one whose shown posts are all gone has no key
+     * @return array<int, DigestEntryModel> by entry id
      */
-    private function buildGroups(int $userId, array $dealtSections): array
+    private function findShownEntries(int $userId, array $dealtSections): array
     {
         $shownIds = array_merge(...array_map(
             static fn (DealtSectionModel $dealt): array => $dealt->shownIds,
             $dealtSections,
         ));
-        $entriesById = $this->findEntriesById($userId, $shownIds);
-        $groups = [];
-        foreach ($dealtSections as $position => $dealt) {
-            $entries = self::pickInOrder($dealt->shownIds, $entriesById);
-            if ($entries !== [] || $dealt->shownIds === []) {
-                $groups[$position] = $this->buildGroup($dealt, $entries);
-            }
-        }
-
-        return $groups;
-    }
-
-    /**
-     * @param list<DealtSectionModel>      $dealtSections
-     * @param array<int, DigestGroupModel> $groups        by the section's position
-     *
-     * @return list<DigestPartModel> in the order in which their first sections stand
-     */
-    private static function buildParts(array $dealtSections, array $groups): array
-    {
-        $groupsByKey = [];
-        foreach ($groups as $position => $group) {
-            $groupsByKey[$dealtSections[$position]->section->partTitleKey][] = $group;
-        }
-        $parts = [];
-        foreach ($groupsByKey as $titleKey => $partGroups) {
-            $parts[] = new DigestPartModel($titleKey, $partGroups);
-        }
-
-        return $parts;
-    }
-
-    /**
-     * @param list<int> $entryIds
-     *
-     * @return array<int, DigestEntryModel>
-     */
-    private function findEntriesById(int $userId, array $entryIds): array
-    {
         $entriesById = [];
-        foreach ($this->entries->findCompletionRowsForUser($userId, $entryIds) as $row) {
+        foreach ($this->entries->findCompletionRowsForUser($userId, $shownIds) as $row) {
             $entriesById[$row->entry->requireId()] = $this->buildEntry($row);
         }
 
         return $entriesById;
+    }
+
+    /**
+     * @param list<DealtSectionModel>      $dealtSections
+     * @param array<int, DigestEntryModel> $entriesById
+     *
+     * @return list<DealtSectionModel> without those whose shown posts are all gone
+     */
+    private static function pickListedSections(array $dealtSections, array $entriesById): array
+    {
+        return array_values(array_filter(
+            $dealtSections,
+            static fn (DealtSectionModel $dealt): bool => $dealt->shownIds === []
+                || self::pickInOrder($dealt->shownIds, $entriesById) !== [],
+        ));
+    }
+
+    /** @param list<DealtSectionModel> $listedSections */
+    private static function findOverviewPath(array $listedSections): ?string
+    {
+        $naming = array_find(
+            $listedSections,
+            static fn (DealtSectionModel $dealt): bool => $dealt->section->overviewPath !== null,
+        );
+
+        return $naming?->section->overviewPath;
+    }
+
+    /**
+     * @param list<DealtSectionModel>      $listedSections
+     * @param array<int, DigestEntryModel> $entriesById
+     *
+     * @return list<DigestPartModel> in the order in which their first sections stand
+     */
+    private function buildParts(array $listedSections, array $entriesById): array
+    {
+        $groupsByKey = [];
+        foreach ($listedSections as $dealt) {
+            $groupsByKey[$dealt->section->partTitleKey][] = $this->buildGroup(
+                $dealt,
+                self::pickInOrder($dealt->shownIds, $entriesById),
+            );
+        }
+        $parts = [];
+        foreach ($groupsByKey as $titleKey => $groups) {
+            $parts[] = new DigestPartModel($titleKey, $groups);
+        }
+
+        return $parts;
     }
 
     /**
