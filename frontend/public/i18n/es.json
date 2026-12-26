@@ -348,16 +348,10 @@
       },
       "sort": {
         "label": "Ordenar",
-        "name": "Nombre",
-        "matches": "Coincidencias",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
-        "matchesAscending": "↑",
-        "matchesDescending": "↓",
-        "nameAscendingSpoken": ", de A a Z",
-        "nameDescendingSpoken": ", de Z a A",
-        "matchesAscendingSpoken": ", de menos a más",
-        "matchesDescendingSpoken": ", de más a menos"
+        "nameAscending": "Nombre A–Z",
+        "nameDescending": "Nombre Z–A",
+        "matchesDescending": "Más coincidencias",
+        "matchesAscending": "Menos coincidencias"
       },
       "count": {
         "mute": "Ocultos: {{count}}",

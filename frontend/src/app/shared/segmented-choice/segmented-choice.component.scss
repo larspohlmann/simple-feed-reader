@@ -51,6 +51,25 @@
   border-left: 1px solid var(--border-strong);
 }
 
+.seg.md {
+  height: var(--control-h);
+}
+
+.seg.md .option {
+  align-content: center;
+  padding-block: 0;
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.seg.md .count {
+  margin-left: var(--space-0);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
 .seg .option.on {
   background: var(--accent-soft);
   color: var(--accent);

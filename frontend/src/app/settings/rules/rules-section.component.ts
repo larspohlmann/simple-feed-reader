@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { ActiveDictionary } from '../../core/i18n/active-dictionary';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { problemText } from '../../core/problem';
 import { LabelTally } from '../../reader/labels/labels.models';
@@ -25,8 +26,13 @@ import { DigestMarkerComponent } from '../../shared/digest-marker/digest-marker.
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.component';
+import {
+  MenuSelectComponent,
+  MenuSelectOption,
+} from '../../shared/menu-select/menu-select.component';
 import { PendingDotsComponent } from '../../shared/pending-dots/pending-dots.component';
 import { PillDirective } from '../../shared/pill/pill.directive';
+import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
@@ -35,7 +41,7 @@ import { RuleDialogComponent, RuleDialogData } from './rule-dialog/rule-dialog.c
 import { RuleFeedLines } from './rule-feed-lines';
 import { hasNoFeedLeft } from './rule-feeds';
 import { RuleChange, RuleDto } from './rules-api';
-import { DEFAULT_ORDER, RulesOrder, RulesSortKey, nextOrder, sortRules } from './rules-order';
+import { DEFAULT_ORDER, RULES_ORDERS, RulesOrder, sortRules } from './rules-order';
 import { RulesStore } from './rules.store';
 
 type RulesFilter = 'all' | RuleActionType;
@@ -48,9 +54,11 @@ type RulesFilter = 'all' | RuleActionType;
     ErrorBannerComponent,
     IconComponent,
     LabelGlyphComponent,
+    MenuSelectComponent,
     PendingDotsComponent,
     PillDirective,
     RouterLink,
+    SegmentedChoiceComponent,
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsStackComponent,
@@ -65,6 +73,7 @@ export class RulesSectionComponent implements OnInit {
   private readonly store = inject(RulesStore);
   private readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
+  private readonly dictionary = inject(ActiveDictionary);
   private readonly dialog = inject(Dialog);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -77,7 +86,6 @@ export class RulesSectionComponent implements OnInit {
   protected readonly actionTypes = RULE_ACTION_TYPES;
   protected readonly actionSymbols = ACTION_SYMBOLS;
   protected readonly filters: readonly RulesFilter[] = ['all', ...RULE_ACTION_TYPES];
-  protected readonly sortKeys: readonly RulesSortKey[] = ['name', 'matches'];
 
   private readonly rules = this.store.rules;
   protected readonly hasLoaded = this.store.hasLoaded;
@@ -85,8 +93,15 @@ export class RulesSectionComponent implements OnInit {
     const problem = this.store.loadError();
     return problem === null ? null : problemText(problem, this.i18n);
   });
-  private readonly pickedFilter = signal<RulesFilter>('all');
+  protected readonly pickedFilter = signal<RulesFilter>('all');
   protected readonly order = signal<RulesOrder>(DEFAULT_ORDER);
+  protected readonly sortOptions = computed<MenuSelectOption<RulesOrder>[]>(() => {
+    this.dictionary.loaded();
+    return RULES_ORDERS.map((order) => ({
+      value: order,
+      label: this.i18n.translate(`settings.rules.sort.${order}`),
+    }));
+  });
 
   protected readonly showsBar = computed(() => this.rules().length > 1);
   /** Without the bar nothing could lift a filter, so none applies. */
@@ -111,14 +126,6 @@ export class RulesSectionComponent implements OnInit {
     this.feedLines.loadSubscriptionsIfStale();
     this.labels.reloadIfStale();
     this.store.watch(this.destroyRef);
-  }
-
-  protected pickFilter(filter: RulesFilter): void {
-    this.pickedFilter.set(filter);
-  }
-
-  protected pickSort(by: RulesSortKey): void {
-    this.order.update((current) => nextOrder(current, by));
   }
 
   /** The label a rule sets; null for a mute rule, until the labels have loaded, and for a label that is gone. */

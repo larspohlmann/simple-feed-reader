@@ -348,16 +348,10 @@
       },
       "sort": {
         "label": "Sort",
-        "name": "Name",
-        "matches": "Matches",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
-        "matchesAscending": "↑",
-        "matchesDescending": "↓",
-        "nameAscendingSpoken": ", A to Z",
-        "nameDescendingSpoken": ", Z to A",
-        "matchesAscendingSpoken": ", fewest first",
-        "matchesDescendingSpoken": ", most first"
+        "nameAscending": "Name A–Z",
+        "nameDescending": "Name Z–A",
+        "matchesDescending": "Most matches",
+        "matchesAscending": "Fewest matches"
       },
       "count": {
         "mute": "{{count}} hidden",

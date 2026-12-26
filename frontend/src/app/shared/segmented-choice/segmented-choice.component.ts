@@ -28,6 +28,7 @@ export class SegmentedChoiceComponent<T extends string> {
   readonly counts = input<Partial<Record<T, number>>>({});
   readonly links = input<Readonly<Record<T, Params>> | null>(null);
   readonly compact = input(false);
+  readonly size = input<'sm' | 'md'>('sm');
   readonly pick = output<T>();
 
   protected countOf(option: T): number | undefined {
