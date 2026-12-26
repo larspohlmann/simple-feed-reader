@@ -13,22 +13,20 @@ const LINE_HEIGHT = 30;
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FitTitleDirective],
-  template: `
-    <h3 class="title" [appFitTitle]="smallerSizes()" [appFitTitleText]="title()">
-      {{ title() }}
-    </h3>
-  `,
+  template: ` <h3 class="title" [appFitTitle]="title()">{{ title() }}</h3> `,
 })
 class CardComponent {
   readonly title = signal('A long event headline');
-  readonly smallerSizes = signal(3);
 }
 
 /** The lines the title would take at each step. */
 let linesAtStep: readonly number[];
 let columnWidth: number;
 let lineHeight: string;
+/** The title's `--title-steps`, empty where its stylesheet names no smaller sizes. */
+let titleSteps: string;
 let heightReads: jest.SpyInstance;
+let styleReads: jest.SpyInstance;
 let fixture: ComponentFixture<CardComponent>;
 let fonts: EventTarget;
 
@@ -39,10 +37,9 @@ function stepWornBy(element: Element): number {
   return [1, 2, 3].find((step) => element.classList.contains(`step-${step}`)) ?? 0;
 }
 
-function mount(lines: readonly number[], setUp?: (card: CardComponent) => void): void {
+function mount(lines: readonly number[]): void {
   linesAtStep = lines;
   fixture = TestBed.createComponent(CardComponent);
-  setUp?.(fixture.componentInstance);
   TestBed.tick();
 }
 
@@ -64,13 +61,15 @@ function loadFont(): void {
 beforeEach(() => {
   columnWidth = 345;
   lineHeight = `${LINE_HEIGHT}px`;
+  titleSteps = '3';
   installMockResizeObserver();
   localStorage.clear();
   fonts = new EventTarget();
   Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
-  jest
-    .spyOn(window, 'getComputedStyle')
-    .mockImplementation(() => ({ lineHeight }) as CSSStyleDeclaration);
+  styleReads = jest.spyOn(window, 'getComputedStyle').mockImplementation(() => {
+    const getPropertyValue = (name: string) => (name === '--title-steps' ? titleSteps : '');
+    return { lineHeight, getPropertyValue } as CSSStyleDeclaration;
+  });
   jest.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => columnWidth);
   heightReads = jest.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (
     this: Element,
@@ -99,16 +98,14 @@ describe('FitTitleDirective (#3287)', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it('takes a title of four lines down to the step it fits', () => {
-    mount([4, 3, 3, 3]);
+  it.each([
+    { lines: [4, 3, 3, 3], step: 'step-1' },
+    { lines: [5, 4, 3, 3], step: 'step-2' },
+    { lines: [5, 4, 4, 3], step: 'step-3' },
+  ])('takes a title of $lines lines down to $step, the first that fits', ({ lines, step }) => {
+    mount(lines);
 
-    expect(stepClasses()).toEqual(['step-1']);
-  });
-
-  it('takes the smallest step for a title that only fits there', () => {
-    mount([5, 4, 4, 3]);
-
-    expect(stepClasses()).toEqual(['step-3']);
+    expect(stepClasses()).toEqual([step]);
   });
 
   it('keeps the smallest step for a title that never fits', () => {
@@ -117,17 +114,42 @@ describe('FitTitleDirective (#3287)', () => {
     expect(stepClasses()).toEqual(['step-3']);
   });
 
+  it('counts no smaller step once one fits', () => {
+    const steps: number[] = [];
+    heightReads.mockImplementation(function (this: Element) {
+      const step = stepWornBy(this);
+      steps.push(step);
+      return linesAtStep[step] * LINE_HEIGHT;
+    });
+
+    mount([4, 3, 3, 3]);
+
+    expect(Math.max(...steps)).toBe(1);
+  });
+
   it('stops at the last of its smaller sizes', () => {
-    mount([6, 5, 4, 3], (card) => card.smallerSizes.set(2));
+    titleSteps = '2';
+
+    mount([6, 5, 4, 3]);
 
     expect(stepClasses()).toEqual(['step-2']);
   });
 
+  it.each(['', '0'])('leaves a title with "%s" smaller sizes uncounted', (steps) => {
+    titleSteps = steps;
+
+    mount([6, 5, 4, 3]);
+
+    expect(stepClasses()).toEqual([]);
+    expect(styleReads).toHaveBeenCalledTimes(1);
+    expect(heightReads).not.toHaveBeenCalled();
+  });
+
   it('drops its step once its title has no smaller size', () => {
     mount([4, 3, 3, 3]);
+    titleSteps = '0';
 
-    fixture.componentInstance.smallerSizes.set(0);
-    TestBed.tick();
+    resize();
 
     expect(stepClasses()).toEqual([]);
   });

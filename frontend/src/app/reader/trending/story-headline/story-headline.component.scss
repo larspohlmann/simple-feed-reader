@@ -96,11 +96,11 @@
     font-size: var(--fs-2xl);
     text-wrap: balance;
 
+    @include type.title-steps(var(--fs-xl), var(--fs-title), var(--fs-title-sm));
+
     @media (width <= bp.$bp-sm) {
       font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
     }
-
-    @include type.title-steps(var(--fs-xl), var(--fs-title), var(--fs-title-sm));
   }
 }
 

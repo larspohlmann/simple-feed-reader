@@ -1851,16 +1851,17 @@ the end. Used by the running update's log in Settings → About.
 
 ### `[appFitTitle]` (`shared/fit-title/`, #3287)
 
-Steps a title down until it fits three lines: `<h3 [appFitTitle]="2" [appFitTitleText]="headline()">`. Its value is
-how many smaller sizes the title has; it wears `step-1` … `step-n`, and the last one wraps on, uncut. The sizes
-stand in the title's own rule, the biggest first: `@include type.title-steps(var(--fs-title), var(--fs-title-sm))`.
+Steps a title down until it fits three lines: `<h3 [appFitTitle]="headline()">`, its value the title's text. The
+title wears `step-1` … `step-n`, and the last one wraps on, uncut. The smaller sizes stand in the title's own rule,
+the biggest first: `@include type.title-steps(var(--fs-title), var(--fs-title-sm))`, which also tells the directive
+their number as `--title-steps`. A title without them keeps its size.
 
 | Title | Sizes |
 |---|---|
 | hero, backdrop, link cover | `--fs-xl`, `--fs-title`, `--fs-title-sm` |
 | trending story header, in the magazine and on the story page | `--fs-2xl` (midway to `--fs-xl` on a phone), `--fs-xl`, `--fs-title`, `--fs-title-sm` |
 
-A hero showing a post's text passes `0`: that text has a size of its own.
+A hero showing a post's text has none: `post-text` gives that text a size of its own and sets `--title-steps: 0`.
 
 It counts the lines the title really takes, and counts again when the text, the width, a loaded font or the theme
 changes. A title's `max-width` must not follow the step (no `ch` or `em`): every step would then hold the same

@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../../../testing/transloco-testing';
 import { EntryBackdropComponent } from './entry-backdrop.component';
@@ -8,11 +7,11 @@ import { backdropSizes } from '../../../rendition-sizes';
 import { EntryDto, ImageRenditionDto } from '../../../../models';
 import { EntryActionHandler } from '../../../../entry/entry-actions/entry-action-handler';
 import { ImageProxyService } from '../../../../../shared/proxied-image/image-proxy.service';
-import { FitTitleDirective } from '../../../../../shared/fit-title/fit-title.directive';
 import { neverRecoveringImageProxy } from '../../../../../../testing/image-proxy-testing';
 import { anEntry } from '../../../../../../testing/entry-testing';
 import { provideAccountIdentity } from '../../../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../../../testing/entry-actions-testing';
+import { fittedTextOf } from '../../../../../../testing/fit-title-testing';
 import { compileScssFile, declarationsMatching } from '../../../../../theme/sass-testing';
 import { provideSocialAccounts } from '../../../../../../testing/social-accounts-testing';
 
@@ -74,11 +73,8 @@ describe('EntryBackdropComponent', () => {
     expect(element.textContent).not.toContain('A meaningful summary.');
   });
 
-  it('fits its headline in two smaller sizes (#3287)', () => {
-    const title = mount(entry()).debugElement.query(By.css('.title'));
-    const fitTitle = title.injector.get(FitTitleDirective);
-    expect(fitTitle.appFitTitle()).toBe(2);
-    expect(fitTitle.appFitTitleText()).toBe('A medium headline');
+  it('fits its headline (#3287)', () => {
+    expect(fittedTextOf(mount(entry()), '.title')).toBe('A medium headline');
   });
 
   it('shrinks to its text when the image fails, until it shows another entry', () => {

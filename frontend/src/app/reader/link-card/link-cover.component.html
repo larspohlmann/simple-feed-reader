@@ -12,7 +12,7 @@
   }
   <span class="body">
     <small>{{ card().siteName }}</small>
-    <strong [appFitTitle]="2" [appFitTitleText]="card().title">{{ card().title }}</strong>
+    <strong [appFitTitle]="card().title">{{ card().title }}</strong>
     @if (card().description) {
       <span class="description">{{ card().description }}</span>
     }

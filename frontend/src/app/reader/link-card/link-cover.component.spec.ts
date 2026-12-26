@@ -1,9 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { aLinkCard } from '../../../testing/entry-testing';
 import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
+import { fittedTextOf } from '../../../testing/fit-title-testing';
 import { provideSocialAccounts } from '../../../testing/social-accounts-testing';
-import { FitTitleDirective } from '../../shared/fit-title/fit-title.directive';
 import { LinkCardDto } from './link-card';
 import { LinkCoverComponent } from './link-cover.component';
 
@@ -26,11 +25,8 @@ const mount = (over: Partial<LinkCardDto> = {}): HTMLElement =>
   mountFixture(over).nativeElement as HTMLElement;
 
 describe('LinkCoverComponent', () => {
-  it('fits its headline in two smaller sizes (#3287)', () => {
-    const title = mountFixture().debugElement.query(By.css('strong'));
-    const fitTitle = title.injector.get(FitTitleDirective);
-    expect(fitTitle.appFitTitle()).toBe(2);
-    expect(fitTitle.appFitTitleText()).toBe('A shared story');
+  it('fits its headline (#3287)', () => {
+    expect(fittedTextOf(mountFixture(), 'strong')).toBe('A shared story');
   });
 
   it('lays the site, headline and description over the picture', () => {

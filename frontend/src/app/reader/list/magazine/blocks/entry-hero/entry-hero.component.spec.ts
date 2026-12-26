@@ -1,6 +1,6 @@
+import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../../../testing/transloco-testing';
 import { EntryHeroComponent } from './entry-hero.component';
@@ -8,13 +8,14 @@ import { EntryDto, ImageRenditionDto } from '../../../../models';
 import { ListItem, leadOf, storyOf } from '../../../../state/list-item';
 import { EntryActionHandler } from '../../../../entry/entry-actions/entry-action-handler';
 import { ImageProxyService } from '../../../../../shared/proxied-image/image-proxy.service';
-import { FitTitleDirective } from '../../../../../shared/fit-title/fit-title.directive';
 import { neverRecoveringImageProxy } from '../../../../../../testing/image-proxy-testing';
 import { anEntry, aStory, aStoryArticle } from '../../../../../../testing/entry-testing';
 import { provideAccountIdentity } from '../../../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../../../testing/entry-actions-testing';
+import { fittedTextOf } from '../../../../../../testing/fit-title-testing';
 import { provideStoryContext } from '../../../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../../../testing/social-accounts-testing';
+import { compileScssFile, declarationsMatching } from '../../../../../theme/sass-testing';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -116,14 +117,13 @@ describe('EntryHeroComponent', () => {
   });
 
   it('fits its headline in two smaller sizes, and leaves the text of a post at its own (#3287)', () => {
-    const fixture = mount(entry());
-    const fitTitle = fixture.debugElement.query(By.css('.title')).injector.get(FitTitleDirective);
-    expect(fitTitle.appFitTitle()).toBe(2);
-    expect(fitTitle.appFitTitleText()).toBe('Big headline');
+    const css = compileScssFile(join(__dirname, 'entry-hero.component.scss'));
+    const stepsOf = (selector: string) =>
+      declarationsMatching(css, selector).map((rule) => rule['--title-steps']);
 
-    fixture.componentRef.setInput('entry', entry({ titleDerived: true, excerpt: 'A post' }));
-    fixture.detectChanges();
-    expect(fitTitle.appFitTitle()).toBe(0);
+    expect(fittedTextOf(mount(entry()), '.title')).toBe('Big headline');
+    expect(stepsOf('.title')).toContain('2');
+    expect(stepsOf('.hero .title.post')).toEqual(['0']);
   });
 
   it('emits open on click', () => {
