@@ -100,6 +100,7 @@
         </div>
       }
       <app-list-empty-state [selection]="selection()" [savedSearchCount]="savedSearchCount()" />
+      <ng-container [ngTemplateOutlet]="loadMoreFoot" />
     </div>
   } @else if (layout() === 'magazine') {
     <div
@@ -150,18 +151,7 @@
           </div>
         }
       }
-      @if (hasMore()) {
-        <div class="foot" #sentinel>
-          <button
-            class="load-more"
-            type="button"
-            [disabled]="loadingMore() || !canPage()"
-            (click)="loadMore.emit()"
-          >
-            {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
-          </button>
-        </div>
-      }
+      <ng-container [ngTemplateOutlet]="loadMoreFoot" />
     </div>
   } @else {
     <div
@@ -224,18 +214,7 @@
           </div>
         }
       }
-      @if (hasMore()) {
-        <div class="foot" #sentinel>
-          <button
-            class="load-more"
-            type="button"
-            [disabled]="loadingMore() || !canPage()"
-            (click)="loadMore.emit()"
-          >
-            {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
-          </button>
-        </div>
-      }
+      <ng-container [ngTemplateOutlet]="loadMoreFoot" />
     </div>
   }
 
@@ -294,6 +273,21 @@
       [class.leaving]="offer.expired"
     >
       <div class="row-slot-inner"><app-hidden-story-placeholder [offer]="offer" /></div>
+    </div>
+  }
+</ng-template>
+
+<ng-template #loadMoreFoot>
+  @if (hasMore()) {
+    <div class="foot" #sentinel>
+      <button
+        class="load-more"
+        type="button"
+        [disabled]="loadingMore() || !canPage()"
+        (click)="loadMore.emit()"
+      >
+        {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
+      </button>
     </div>
   }
 </ng-template>

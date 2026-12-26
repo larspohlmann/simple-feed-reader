@@ -1342,6 +1342,21 @@ describe('EntryListComponent', () => {
     expect([more, mar]).toEqual([1, 1]);
   });
 
+  it.each(['list', 'magazine'])('offers to load more below an empty %s (#3283)', (layout) => {
+    const fixture = mount({ items: [], hasMore: true, layout });
+    const loads = jest.fn();
+    fixture.componentInstance.loadMore.subscribe(loads);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-list-empty-state')).not.toBeNull();
+    element.querySelector<HTMLButtonElement>('app-list-empty-state ~ .foot .load-more')!.click();
+    expect(loads).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('hasMore', false);
+    fixture.detectChanges();
+    expect(element.querySelector('.load-more')).toBeNull();
+  });
+
   describe('offline (#2830)', () => {
     const OFFLINE_COPY = "This list isn't available offline.";
 
