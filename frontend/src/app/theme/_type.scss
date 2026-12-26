@@ -10,7 +10,7 @@
   line-height: var(--summary-lh, $line-height);
 }
 
-// The sizes a title fitted by [appFitTitle] steps down through, the biggest first; it reads their number.
+// The sizes a title fitted by [appFitTitle] steps down through, the biggest first, and their number, which it reads.
 @mixin title-steps($sizes...) {
   --title-steps: #{list.length($sizes)};
 
