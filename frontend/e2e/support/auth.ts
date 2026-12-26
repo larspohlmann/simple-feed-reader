@@ -169,7 +169,6 @@ export async function stubAccountProfile(
             capabilities: null,
             summaries: { available: false, model: null },
           } satisfies CurrentUser['ai'],
-          mail: { enabled: false },
           emailVerified: true,
           ...profile,
           preferences: { ...ACCOUNT_PREFERENCES, ...profile.preferences, ...preferences },
