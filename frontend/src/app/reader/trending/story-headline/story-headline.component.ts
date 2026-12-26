@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ThemeNameService } from '../../../core/preferences/theme-name.service';
 import { cssPixels } from '../../../shared/css-pixels';
 import { observeResize } from '../../../shared/observe-resize';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -27,6 +28,8 @@ import { pickTitleStep, TitleStep } from './title-step';
 })
 export class StoryHeadlineComponent {
   private readonly zone = inject(NgZone);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly themeName = inject(ThemeNameService).name;
 
   readonly storyId = input.required<number>();
   readonly title = input.required<string>();
@@ -39,24 +42,42 @@ export class StoryHeadlineComponent {
   protected readonly synopsisId = computed(() => storySynopsisId(this.storyId()));
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly column = viewChild.required<ElementRef<HTMLElement>>('column');
+  private pendingFrame: number | null = null;
 
   constructor() {
     afterRenderEffect({
       mixedReadWrite: () => {
         this.title();
+        this.themeName();
         this.fitTitle();
       },
     });
     effect((onCleanup) => {
-      const resizing = [this.heading().nativeElement, this.column().nativeElement];
-      onCleanup(observeResize(this.zone, resizing, () => this.fitTitleNextFrame()));
+      // The host too: it widens while the title and its column stay at the title's max-width.
+      const resizing = [this.heading().nativeElement, this.host.nativeElement];
+      const refit = () => this.fitTitleNextFrame();
+      const stopObserving = observeResize(this.zone, resizing, refit);
+      const stopAwaitingFonts = onFontsLoaded(this.zone, refit);
+      onCleanup(() => {
+        stopObserving();
+        stopAwaitingFonts();
+        this.cancelPendingFrame();
+      });
     });
   }
 
   /** Resizing the observed title within its own callback raises a ResizeObserver loop error. */
   private fitTitleNextFrame(): void {
-    requestAnimationFrame(() => this.fitTitle());
+    this.pendingFrame ??= requestAnimationFrame(() => {
+      this.pendingFrame = null;
+      this.fitTitle();
+    });
+  }
+
+  private cancelPendingFrame(): void {
+    if (this.pendingFrame === null) return;
+    cancelAnimationFrame(this.pendingFrame);
+    this.pendingFrame = null;
   }
 
   private fitTitle(): void {
@@ -69,6 +90,14 @@ export class StoryHeadlineComponent {
     });
     wearStep(heading, picked);
   }
+}
+
+/** A font swap can leave the worn step's box unchanged, so no resize tells of it. */
+function onFontsLoaded(zone: NgZone, callback: () => void): () => void {
+  const fonts = 'fonts' in document ? document.fonts : null;
+  if (!fonts) return () => undefined;
+  zone.runOutsideAngular(() => fonts.addEventListener('loadingdone', callback));
+  return () => fonts.removeEventListener('loadingdone', callback);
 }
 
 /** 0 where the computed line height is `normal`. */

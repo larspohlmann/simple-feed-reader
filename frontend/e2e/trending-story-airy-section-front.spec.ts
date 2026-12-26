@@ -504,6 +504,35 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     });
   });
 
+  test.describe('a long headline on a widening card (#3287)', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('gets its size back once the card is wider than the title ever was', async ({ page }) => {
+      // Three lines in the 680px column, four where the second step's 36ch ends.
+      const long = `${LONG_TITLE} to thousands of homes across the cap`;
+      await openTrending(page, { otherTitles: [long] });
+      const title = airyTitles(page).nth(1).locator('.title');
+      await expect(title).toHaveText(long);
+      const fullSize = await fontSizeOf(title);
+      const card = airyTitles(page).nth(1);
+      const widenTo = (width: number) =>
+        card.evaluate(async (element, maxWidth) => {
+          element.style.maxWidth = `${maxWidth}px`;
+          for (let frame = 0; frame < 3; frame++) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+        }, width);
+      const { width: fullWidth } = await boxOf(card);
+
+      await widenTo(320);
+      await expect.poll(() => fontSizeOf(title)).toBeLessThan(fullSize);
+      for (let width = 340; width < fullWidth; width += 20) await widenTo(width);
+      await widenTo(fullWidth);
+
+      await expect.poll(() => fontSizeOf(title)).toBe(fullSize);
+    });
+  });
+
   test.describe('narrow phone', () => {
     test.use({ viewport: { width: 360, height: 780 } });
 

@@ -558,7 +558,8 @@ above the hero) and dates, a synopsis centred like the story page's when
 expanded (#3106), and the counts and actions on one centred line. A title that
 would take more than three lines steps down to `--fs-xl`, then to `--fs-title`,
 where it wraps on, uncut; it is judged by the lines it really takes, and again
-when it or its column changes size (#3287). A rising
+when it or the headline changes size, a font has loaded or the theme changes
+(#3287). A rising
 story wears a filled `--warning` flame in place of its glyph, in the list
 layout too, with "Rising" as its tooltip (#3279), and says why right after its
 sources: "+4 in 2 h" in the flame's `--warning`, the sources first seen in the last

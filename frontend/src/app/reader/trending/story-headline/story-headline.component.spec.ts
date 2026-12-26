@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ThemeNameService } from '../../../core/preferences/theme-name.service';
 import {
   installMockResizeObserver,
   MockResizeObserver,
@@ -14,6 +15,7 @@ let columnWidth: number;
 let lineHeight: string;
 let fixture: ComponentFixture<StoryHeadlineComponent>;
 let frames: FrameRequestCallback[];
+let fonts: EventTarget;
 
 const heading = () => (fixture.nativeElement as HTMLElement).querySelector('h3.title')!;
 const stepClasses = () => [...heading().classList].filter((name) => name.startsWith('step-'));
@@ -30,6 +32,8 @@ function mount(lines: readonly [number, number, number]): void {
   fixture.componentRef.setInput('title', 'A long event headline');
   fixture.detectChanges();
   TestBed.tick();
+  // Angular's own scheduler asked for a frame too.
+  frames.length = 0;
 }
 
 function retitle(title: string, lines: readonly [number, number, number]): void {
@@ -38,15 +42,26 @@ function retitle(title: string, lines: readonly [number, number, number]): void 
   TestBed.tick();
 }
 
-function resize(): void {
+function fireObservers(): void {
   for (const observer of MockResizeObserver.instances) observer.fire();
+}
+
+function runFrames(): void {
   for (const frame of frames.splice(0)) frame(0);
+}
+
+function resize(): void {
+  fireObservers();
+  runFrames();
 }
 
 beforeEach(() => {
   columnWidth = 345;
   lineHeight = `${LINE_HEIGHT}px`;
   installMockResizeObserver();
+  localStorage.clear();
+  fonts = new EventTarget();
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
   frames = [];
   jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
   TestBed.configureTestingModule({
@@ -61,7 +76,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  Reflect.deleteProperty(document, 'fonts');
+});
 
 describe("the headline's step down to three lines (#3287)", () => {
   it('leaves a title of three lines as it is', () => {
@@ -99,11 +117,59 @@ describe("the headline's step down to three lines (#3287)", () => {
     expect(stepClasses()).toEqual(['step-2']);
   });
 
-  it('watches its column too, which can widen while the title stays at its max-width', () => {
+  it('watches its host too, which widens past the max-width that holds the title', () => {
     mount([3, 3, 3]);
     const watched = MockResizeObserver.instances.flatMap((observer) => [...observer.targets]);
 
-    expect(watched).toEqual([heading(), heading().parentElement]);
+    expect(watched).toEqual([heading(), fixture.nativeElement]);
+  });
+
+  it('is judged again once a font has loaded, though the worn step looks the same', () => {
+    mount([4, 3, 3]);
+    linesAtStep = [3, 3, 3];
+
+    fonts.dispatchEvent(new Event('loadingdone'));
+    runFrames();
+
+    expect(stepClasses()).toEqual([]);
+  });
+
+  it('is judged again for another theme, though the worn step looks the same', () => {
+    mount([4, 3, 3]);
+    linesAtStep = [3, 3, 3];
+
+    TestBed.inject(ThemeNameService).set('classic');
+    TestBed.tick();
+
+    expect(stepClasses()).toEqual([]);
+  });
+
+  it('judges once for several changes before a frame', () => {
+    mount([3, 3, 3]);
+
+    fireObservers();
+    fireObservers();
+    fonts.dispatchEvent(new Event('loadingdone'));
+
+    expect(frames).toHaveLength(1);
+
+    runFrames();
+    fireObservers();
+
+    expect(frames).toHaveLength(1);
+  });
+
+  it('drops its pending frame and its font listener once destroyed', () => {
+    mount([3, 3, 3]);
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame');
+    fireObservers();
+    const pending = frames.length;
+
+    fixture.destroy();
+    fonts.dispatchEvent(new Event('loadingdone'));
+
+    expect(cancel).toHaveBeenCalledWith(pending);
+    expect(frames).toHaveLength(pending);
   });
 
   it('settles: the same size picks the same step again', () => {
