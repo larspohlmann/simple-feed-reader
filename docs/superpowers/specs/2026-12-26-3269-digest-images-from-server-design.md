@@ -12,11 +12,11 @@ setting to load the images from the app server instead, with the pros and cons o
 - They are stored in a Symfony cache pool.
 - The settings page describes both choices; the texts are below.
 - The Email digest page has a public address used only for these images (added 2026-12-26, during the build).
+- Entering that address runs a check whether it will work (added 2026-12-26, during the build).
 
 ## Non-goals
 
 - Any change to the text format, or to which articles and images a digest holds.
-- Checking whether the server can be reached from outside.
 - Recording who opened a mail.
 
 ## The setting
@@ -68,7 +68,7 @@ Tailscale while only the images are reachable from the internet. Empty means the
 shows as its placeholder; a wrong one such as `http://localhost:3333` is visible there.
 
 It takes a full `http` or `https` address of at most 255 characters, with a path if the app runs in one, and saves when the
-field is left. Anything else shows the error and is not saved. The server never calls the address.
+field is left. Anything else shows the error and is not saved.
 
 | | Label | Description | Error |
 |---|---|---|---|
@@ -76,6 +76,24 @@ field is left. Anything else shows the error and is not saved. The server never 
 | de | Adresse für Bilder | Die Adresse, von der deine Mail-App die Bilder lädt. Sie muss aus dem Internet erreichbar sein. Leer lassen, um die angezeigte zu verwenden. | Gib eine vollständige Adresse ein, zum Beispiel https://reader.example.com. |
 | fr | Adresse des images | L'adresse depuis laquelle votre application de messagerie charge les images. Elle doit être accessible depuis Internet. Laissez vide pour utiliser celle affichée. | Saisissez une adresse complète, par exemple https://reader.example.com. |
 | es | Dirección de las imágenes | La dirección desde la que tu aplicación de correo carga las imágenes. Debe ser accesible desde internet. Déjala vacía para usar la que se muestra. | Introduce una dirección completa, por ejemplo https://reader.example.com. |
+
+**The check.** It runs when a new address is saved and when "From the server" is chosen, so an empty field checks the
+address it shows. The server stores a one-off test picture and downloads it through the address, over the guarded client
+every outbound fetch uses. That is the way a mail service takes. The result stands under the field and never blocks saving:
+
+- The guard refuses private, loopback and Tailscale addresses, which is exactly "not reachable from the internet".
+- The test picture is different every time, so another install of this app cannot pass for this one.
+- A server that cannot reach its own public address through its router gets "no answer" although mail services may reach
+  it. The text therefore points to the test email.
+
+| | en | de | fr | es |
+|---|---|---|---|---|
+| running | Checking the address… | Adresse wird geprüft … | Vérification de l'adresse… | Comprobando la dirección… |
+| works | The address works: images load from it. | Die Adresse funktioniert: Bilder werden von dort geladen. | L'adresse fonctionne : les images se chargent depuis celle-ci. | La dirección funciona: las imágenes se cargan desde ella. |
+| not public | This address is not reachable from the internet. Images will be missing in Gmail and often elsewhere. | Diese Adresse ist nicht aus dem Internet erreichbar. In Gmail fehlen die Bilder, in anderen Apps oft auch. | Cette adresse n'est pas accessible depuis Internet. Les images manqueront dans Gmail et souvent ailleurs. | Esta dirección no es accesible desde internet. Faltarán las imágenes en Gmail y a menudo en otras aplicaciones. |
+| no answer | The server got no answer from this address. Check the spelling, or send a test email to be sure. | Der Server hat von dieser Adresse keine Antwort bekommen. Prüfe die Schreibweise oder sende zur Sicherheit eine Test-E-Mail. | Le serveur n'a reçu aucune réponse de cette adresse. Vérifiez l'orthographe ou envoyez un e-mail de test pour en être sûr. | El servidor no ha recibido respuesta de esta dirección. Comprueba que esté bien escrita o envía un correo de prueba para asegurarte. |
+| wrong answer | Something answers at this address, but it is not this reader. | Unter dieser Adresse antwortet etwas, aber nicht dieser Reader. | Quelque chose répond à cette adresse, mais ce n'est pas ce lecteur. | Algo responde en esta dirección, pero no es este lector. |
+| not checked | The address could not be checked. Try again later. | Die Adresse konnte nicht geprüft werden. Versuche es später erneut. | L'adresse n'a pas pu être vérifiée. Réessayez plus tard. | No se pudo comprobar la dirección. Inténtalo más tarde. |
 
 ## How it works
 
@@ -96,7 +114,7 @@ images also go after the last user switches the digest off.
 **API.** The digest settings in `/api/me` and `PATCH /api/me/digest` gain `imageDelivery`: `embedded` or `linked`. Required in
 the `PATCH`, like the other fields. A migration adds the column with the default `embedded`, on both engines.
 The image address adds `imageBaseUrl` (a string or null, also required in the `PATCH`) and the read-only
-`imageBaseUrlDefault`, with a nullable column of its own.
+`imageBaseUrlDefault`, with a nullable column of its own. `POST /api/me/digest/image-check` with `{"imageBaseUrl": …}` answers `{"result": …}`.
 
 My calls:
 

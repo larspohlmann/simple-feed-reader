@@ -24,7 +24,7 @@ reads the pool, and a daily planned task prunes it.
 - The brand logo stays embedded in both modes. The text format is unchanged.
 - Texts in en, de, fr and es exactly as in the spec's tables.
 - No PHPStan rule changes or ignores, no new dependency. `composer cs`, `stan` and `md` clean on touched files.
-- Per task: only the covering tests plus cs/stan on the changed files. The full gates run once, in Task 7.
+- Per task: only the covering tests plus cs/stan on the changed files. The full gates run once, in Task 8.
 - Commits: `type(#3269): lower-case summary`, no attribution lines.
 
 ## Review Focus
@@ -34,7 +34,9 @@ reads the pool, and a daily planned task prunes it.
 3. A plain-text digest with `linked` chosen neither downloads nor stores images (Task 4).
 4. A damaged or foreign cache entry answers `404`, never `500` (Task 2).
 5. The last user switches the digest off: stored images still expire and are removed (Task 5).
-6. The image address with a path, a trailing slash or nothing in it still gives working links (Task 3).
+6. The check must not be a way to probe the server's own network, and must not call the address wrong when the user has
+   already typed another one (Tasks 6 and 7).
+7. The image address with a path, a trailing slash or nothing in it still gives working links (Task 3).
 
 ---
 
@@ -239,7 +241,45 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   resumen"; `'digest_image_prune'` joins `PlannedTaskNameDto`.
 - [ ] **Step 4: Run again, expect green, and commit** `feat(#3269): expired digest images are removed once a day`
 
-### Task 6: The rows and the explanation
+### Task 6: The check of the image address
+
+**Files:**
+- Create in `backend/src/Service/Outbound/Mail/Digest/`: `DigestImageAddressCheck.php`, `Model/DigestImageAddressVerdict.php`
+- Create: `backend/src/Controller/Api/DigestImageCheckController.php`, `backend/src/Dto/Me/CheckDigestImageAddressRequest.php`
+- Modify: `backend/config/packages/rate_limiter.yaml`
+- Test: `backend/tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php`,
+  `backend/tests/Controller/Api/DigestImageCheckControllerTest.php`
+
+**Interfaces:**
+- Consumes: `DigestImageStore::saveImage()`, `DigestImageModel` (Task 2); `DigestLinkBuilder::imageUrl()` and the address rules
+  (Task 3); `DigestBrandLogo`; `GuardedImageDownloaderInterface::download()`.
+- Produces:
+  - `enum DigestImageAddressVerdict: string { Works = 'works'; NotPublic = 'not_public'; NoAnswer = 'no_answer'; WrongAnswer = 'wrong_answer' }`
+  - `DigestImageAddressCheck::checkAddress(?string $imageBaseUrl): DigestImageAddressVerdict`
+  - `POST /api/me/digest/image-check`, body `{"imageBaseUrl": string|null}` under the rules of the `PATCH`, answer
+    `{"result": "<verdict>"}`; limiter `digest_image_check`: `sliding_window`, 20 per 15 minutes, per user.
+
+The test picture is the brand logo followed by 16 random bytes: still a PNG, with a new name on every check. Any image that
+comes back from its address counts as `Works`; the name alone proves it is this install, and a CDN may recompress it. A
+failed download is read from the exception chain: `SsrfBlockedException` → `NotPublic`, except
+`UnresolvableHostException` → `NoAnswer`; `RedirectChainException` → `WrongAnswer`; any other cause → `NoAnswer`; no cause
+(a status or a type that is no image) → `WrongAnswer`. No verdict, body or address of the target goes to the client.
+
+- [ ] **Step 1: Write the failing service tests** over the real `GuardedImageDownloader` with a `MockHttpClient` and a stubbed DNS
+  resolver, as the downloader's own test builds it
+  - an image answer → `Works`, and the requested URL is the address + `/api/digest-images/` + the name of a stored image
+  - two checks request two different names
+  - `null` checks the public base URL
+  - `http://localhost:3333`, a host resolving to `192.168.1.5` and one resolving to `100.100.1.1` → `NotPublic`, no request
+  - an unresolvable host and a transport error → `NoAnswer`
+  - `404`, `403`, `502` and a `200` with `text/html` → `WrongAnswer`
+- [ ] **Step 2: Write the failing HTTP tests**: `200` with `{"result": "not_public"}` for `http://localhost:3333`; `422` for
+  `images.example.com` and for a missing key; `401` without a token; `429` on the 21st call.
+- [ ] **Step 3: Run both, expect failures.**
+- [ ] **Step 4: Implement**, run again, expect green.
+- [ ] **Step 5: Commit** `feat(#3269): the server checks whether digest images load from an address`
+
+### Task 7: The rows and the explanation
 
 **Files:**
 - Create in `frontend/src/app/settings/email-digest/`: `digest-image-explanation.component.{ts,html,scss,spec.ts}`
@@ -248,13 +288,17 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   `frontend/public/i18n/{en,de,fr,es}.json`, every spec fixture `tsc` names, `docs/features.md`
 
 **Interfaces:**
-- Consumes: `preferences.digest.imageDelivery` (Task 1), `imageBaseUrl` and `imageBaseUrlDefault` (Task 3).
+- Consumes: `preferences.digest.imageDelivery` (Task 1), `imageBaseUrl` and `imageBaseUrlDefault` (Task 3);
+  `POST /api/me/digest/image-check` (Task 6).
 - Produces: `DigestConfig.imageDelivery: 'embedded' | 'linked'` and `imageBaseUrl: string | null`; read-only
   `UserDigestPreferences.imageBaseUrlDefault: string`, handled like `timezone`; `DigestService.imageDelivery` (signal, default `'embedded'`) and
   `setImageDelivery(imageDelivery)`; signals `imageBaseUrl`, `imageBaseUrlDefault` and `setImageBaseUrl(imageBaseUrl)`;
+  `DigestWriter.checkImageAddress(imageBaseUrl: string | null): Observable<DigestImageCheckResult>`, which never errors, with
+  `DigestImageCheckResult = 'works' | 'not_public' | 'no_answer' | 'wrong_answer' | 'failed'` (`failed`: 429 or any error);
   `<app-digest-image-explanation />`.
 - Dictionary keys under `settings.emailDigest`: `images`, `imagesEmbedded`, `imagesLinked`, `explainImagesEmbedded`,
-  `explainImagesLinked`, `imageAddress`, `imageAddressHint`, `imageAddressInvalid`, with the spec's texts verbatim.
+  `explainImagesLinked`, `imageAddress`, `imageAddressHint`, `imageAddressInvalid`, and
+  `imageCheck.{running,works,not_public,no_answer,wrong_answer,failed}`, with the spec's texts verbatim.
 
 - [ ] **Step 1: Write the failing tests**
   - `digest.service.spec.ts`: the default is `embedded`; `setImageDelivery('linked')` writes the whole configuration with
@@ -266,12 +310,17 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
     `linked`; its placeholder is the default address. Leaving the field with `https://images.example.com` writes it, leaving it
     empty writes `null`, an unchanged value writes nothing. `images.example.com` and `ftp://example.com` show the error on the
     row and write nothing; correcting the value clears the error.
+  - `digest-schedule.component.spec.ts`, the check: saving a new address and choosing "From the server" each run it once with
+    the current address (`null` when empty); opening the page, an invalid and an unchanged value run none. While it runs the
+    row shows `running`, then the text of each result (`it.each` over the five). A result that arrives after a newer check
+    has started is dropped. Choosing "In the email" removes the result.
   - `email-digest-section.component.spec.ts`: the explanation is the last group of the page for HTML, and absent for `text` and
     while mail is disabled.
   - `digest-image-explanation.component.spec.ts`: two `dt` and two `dd` with the English texts.
 - [ ] **Step 2: Run, expect failures.** `docker compose exec -T frontend npm test -- email-digest digest.service`
 - [ ] **Step 3: Implement.** The row is a stackable `app-settings-row` with a `select`, like Format; the
-  address is a stackable row with a text input that saves on `change`. The explanation is a
+  address is a stackable row with a text input that saves on `change`, with the check's
+  status below it (`role="status"`; a check mark for `works`, the info callout for the others). The explanation is a
   `dl` in `<app-settings-group headless>` at the end of the section, styled with `theme/_explanation.scss` like
   `offline-explanation.component.scss`. `docs/features.md` adds one sentence to the email digest item: images travel in the
   mail or load from the server, which keeps them for 90 days, at an address of their own if you set one.
@@ -279,12 +328,13 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   `typecheck:e2e` in the container**
 - [ ] **Step 5: Commit** `feat(#3269): settings choose and explain where digest images come from`
 
-### Task 7: Check the real thing, then the gates
+### Task 8: Check the real thing, then the gates
 
 - [ ] **Step 1: Send both mails for real.** With the dev stack, send one test digest per choice to Mailpit only (one-off
   process with `MAILER_FORCE_FALLBACK=1`), and restore the account's digest settings afterwards. Check: the linked mail shows
   its images; its source has one inline part, the logo; every image address answers `200` without a login.
-  Repeat the linked one with an image address set: only the image links use it. Quote the raw size
+  Repeat the linked one with an image address set: only the image links use it. Run the check
+  against `http://localhost:4200` (not reachable) and a public address that is not this install (wrong answer). Quote the raw size
   of both mails.
 - [ ] **Step 2: Compare the two mails by eye**, desktop and 375 px wide. The trimmed markup must look like the mail before
   this branch.
