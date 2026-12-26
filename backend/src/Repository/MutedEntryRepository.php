@@ -143,33 +143,26 @@ final class MutedEntryRepository extends ServiceEntityRepository
         return $reasons;
     }
 
-    public function hasMutedEntryOrItemCopy(int $userId, int $entryId, ?int $canonicalItemId): bool
+    public function hasUnwantedEntryOrItemCopy(int $userId, int $entryId, ?int $canonicalItemId): bool
     {
-        if (null === $canonicalItemId) {
-            return $this->hasMutedEntryAmong($userId, 'IDENTITY(mutedEntry.entry) = :target', $entryId);
-        }
+        $entries = $this->getEntityManager()->createQueryBuilder()
+            ->from(Entry::class, 'e')
+            ->where(null === $canonicalItemId ? 'e.id = :target' : 'e.canonicalItem = :target')
+            ->setParameter('target', $canonicalItemId ?? $entryId);
 
-        return $this->hasMutedEntryAmong(
-            $userId,
-            \sprintf(
-                'mutedEntry.entry IN (SELECT copy.id FROM %s copy WHERE copy.canonicalItem = :target)',
-                Entry::class,
-            ),
-            $canonicalItemId,
-        );
+        return self::hasUnwantedAmong($entries, $userId);
     }
 
-    public function hasMutedWithLabel(int $userId, int $labelId): bool
+    public function hasUnwantedLabeledByHand(int $userId, int $labelId): bool
     {
-        return $this->hasMutedEntryAmong(
-            $userId,
-            \sprintf(
-                'mutedEntry.entry IN (SELECT IDENTITY(labelled.entry) FROM %s labelled'
-                . ' WHERE labelled.label = :target AND labelled.byHand = true)',
-                EntryLabel::class,
-            ),
-            $labelId,
-        );
+        $entries = $this->getEntityManager()->createQueryBuilder()
+            ->from(EntryLabel::class, 'entryLabel')
+            ->join('entryLabel.entry', 'e')
+            ->where('entryLabel.label = :label')
+            ->andWhere('entryLabel.byHand = true')
+            ->setParameter('label', $labelId);
+
+        return self::hasUnwantedAmong($entries, $userId);
     }
 
     /** @return array<int, int> rule id => the entries it hides in feeds the user follows, exempt ones left out */
@@ -227,14 +220,13 @@ final class MutedEntryRepository extends ServiceEntityRepository
         }
     }
 
-    private function hasMutedEntryAmong(int $userId, string $entryCondition, int $target): bool
+    /** @param QueryBuilder $entries selects from entries under the alias `e` */
+    private static function hasUnwantedAmong(QueryBuilder $entries, int $userId): bool
     {
-        $rows = $this->createQueryBuilder('mutedEntry')
-            ->select('IDENTITY(mutedEntry.entry) AS entryId')
-            ->where('IDENTITY(mutedEntry.user) = :user')
-            ->andWhere($entryCondition)
+        $rows = $entries
+            ->select('e.id')
+            ->andWhere(MutedEntryDql::buildUnwanted('e'))
             ->setParameter('user', $userId)
-            ->setParameter('target', $target)
             ->setMaxResults(1)
             ->getQuery()
             ->getScalarResult();

@@ -15,7 +15,7 @@ final readonly class SubscriptionEntryCountRepository
     }
 
     /**
-     * @return array<int, int> subscription id => thread roots in its feed that no rule hides, read or not
+     * @return array<int, int> subscription id => thread roots in its feed that the lists show, read or not
      */
     public function forUser(int $userId): array
     {

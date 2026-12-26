@@ -10,8 +10,11 @@ final class EntryRows
     public const array COLUMNS = [
         'id', 'guid', 'guid_hash', 'url', 'url_hash', 'title', 'title_derived', 'author', 'summary', 'content_html',
         'published_at', 'created_at', 'effective_date', 'feed_id', 'image_url', 'image_url_hash', 'canonical_item_id',
-        'article_hash', 'parent_id', 'language', 'comment_count',
+        'article_hash', 'parent_id', 'language', 'comment_count', 'is_short',
     ];
+
+    /** Every nth entry of a feed on no network is a YouTube Short: about 2 % of the dataset. */
+    private const int SHORT_EVERY = 50;
 
     private const array TOPICS = [
         'Climate', 'Elections', 'Open source', 'Space', 'Football', 'Cooking', 'Jazz', 'Databases', 'Cycling',
@@ -79,7 +82,8 @@ final class EntryRows
         $random = $this->context->random;
         $feed = $this->context->feedsById[$draft->feedId];
         $guid = (new EntryLink($feed, $draft->ordinal))->url() . '#guid';
-        $url = $draft->link?->url();
+        $isShort = !$feed->isOnNetwork() && $entryId % self::SHORT_EVERY === 0;
+        $url = $isShort ? \sprintf('https://www.youtube.com/shorts/%011d', $entryId) : $draft->link?->url();
         $imageUrl = !$draft->isReply() && $random->isChance(0.55)
             ? \sprintf('https://img.example/%d/%d.jpg', $feed->id, $draft->ordinal)
             : null;
@@ -110,6 +114,7 @@ final class EntryRows
             $draft->parentOrdinal === null ? null : $this->idsByFeedOrdinal[$feed->id][$draft->parentOrdinal],
             $random->isChance(0.08) ? $random->pickFrom(['en', 'de']) : null,
             $feed->isOnNetwork() ? $random->pickInt(0, 30) : null,
+            (int) $isShort,
         ];
     }
 

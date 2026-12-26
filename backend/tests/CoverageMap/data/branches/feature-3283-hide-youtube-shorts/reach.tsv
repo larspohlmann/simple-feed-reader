@@ -1,0 +1,646 @@
+src/Controller/Api/ReaderPreferencesController.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Doctrine/BulkInsert.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/ReaderPreferencesControllerTest.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Doctrine/ContentWrite/ContentWriteConnection.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/ContentWrite/ContentWriteDriver.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/ContentWrite/ContentWriteMiddleware.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/ContentWrite/ContentWriteStatement.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/ContentWrite/WrittenTables.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/EntryPlanHint.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/EntryPlanHintWalker.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/SearchIndexMatchFunction.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/SearchIndexQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/SqliteConnectionSetupDriver.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/SqliteConnectionSetupMiddleware.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/UserDefaultLabelListener.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/UserSettingsRowsListener.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Doctrine/ViewedImpliesHiddenListener.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Dto/Me/UpdatePreferencesRequest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Entity/DigestSettings.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Entity/Entry.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryAuthor.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryDates.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryGuid.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryHeadline.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryImage.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryLabel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/EntryLabelRule.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+src/Entity/EntryLocation.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryMarks.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/EntryMedia.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntrySharedContent.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/EntryState.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/EntryText.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/Feed.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/FeedDirectoryScope.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Entity/FeedTraits.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/Headline.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Entity/InclusionSwitches.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/InstanceSetting.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/KeyedByUser.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/Label.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/MutedEntry.php
+	tests/Repository/StateCountsTest.php
+src/Entity/PersistedId.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/ReadingSettings.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryPredicateParityTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+	tests/Service/Library/Search/EntrySearch/IndexedEntrySearchTest.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Entity/ReadingSettingsChange.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Entity/RecommendationItem.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/RecommendationRun.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/RecommendationRunProgress.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/Rule.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/StateCountsTest.php
+src/Entity/RunBatchProgress.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/RunCallAttempts.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/RunThrottle.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/SavedSearch.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/SavedSearchEntry.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/SharingSettings.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Entity/Subscription.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/SubscriptionTag.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/Tag.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/TrendingStory.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/TrendingStoryEntry.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/User.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Entity/YourStreamEntry.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/EntryView.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/InclusionSurface.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/ListOrder.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/RecommendationEngineKind.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/SourceFormat.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Enum/Support/BackedValues.php
+	tests/Service/Content/LinkResolution/LinkResolutionSweepTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Http/ActiveAiJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Http/MeJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Http/MeProfileJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Http/RecommendationCapabilitiesJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Http/SummarySettingsJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Http/TrialEndJson.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Kernel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Pagination/EntryCursor.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Repository/AiProviderSettingsRepository.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Repository/CatalogFeedRepository.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Repository/CollapseScope.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/DatabasePlatform.php
+	tests/Migrations/Version20261231090000Test.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/DateOrderedPage.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/DateOrderedQueries.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/DigestSettingsRepository.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Repository/DuplicateCollapseDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EffectiveReadState.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryAliases.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/EntryDuplicateAttacher.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryLabelDql.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/EntryLikeDql.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/EntryListOrdering.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListPage.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRow.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRowEnrichment.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRowGroupings.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRowHydrator.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRowMarks.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListRowSubscription.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListScope.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryListSort.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryProjection.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryScopePredicates.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Identity/Account/AccountDeleterTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Library/Opml/OpmlExporterTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PrivateFeedSyncTickSweepTest.php
+	tests/Service/Operations/Worker/SyncPrivateFeedsTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSubscribeRouteTest.php
+	tests/Service/Social/Social/ImportCandidatesTest.php
+	tests/Service/Social/Social/PrivateFeedSyncSweepTest.php
+	tests/Service/Social/Social/PrivateFeedsTest.php
+	tests/Service/Social/Social/SearchFeedEditorTest.php
+	tests/Service/Social/Social/SocialAccountConnectorTest.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Repository/EntrySearchQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/EntryShareDql.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/EntryStateRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/FeedDirectoryScopeRepository.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Repository/ForYouFeedQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/InclusionScopeDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/IndexSearchPredicates.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/InstanceSettingRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/LabelRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/LabelScope.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/LinkCardRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/MutedEntryDql.php
+	tests/Controller/Api/EntryRepostControllerTest.php
+	tests/Controller/Api/EntryVoteControllerTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryRepositoryTest.php
+	tests/Repository/RuleLabelRepositoryTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/Label/EntryLabelingTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+	tests/Service/Library/Reading/EntrySharesTest.php
+	tests/Service/Library/Reading/EntryStateUpdaterTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Social/Publishing/SocialResponsesTest.php
+	tests/Service/Social/Social/DiscussionVotesTest.php
+	tests/Service/Social/Social/EntryLikingTest.php
+	tests/Service/Social/Social/SocialLikesTest.php
+	tests/Service/Social/Social/SocialRepostsTest.php
+src/Repository/MutedEntrySql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/NaiveUtc.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/NetworkExclusionDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/QuotedLinkJoin.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/ReadingHistoryRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/ReadingSettingsRepository.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryPredicateParityTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+	tests/Service/Library/Search/EntrySearch/IndexedEntrySearchTest.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Repository/RecommendationFeedRow.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RecommendationItemRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RelatedStoryEntryListRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RelatedStoryExclusion.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RelatedStoryListQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RowIds.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/RuleDigestRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SavedSearchEntryRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SavedSearchListQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SavedSearchMemberDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SavedSearchNetworkDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SavedSearchRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SearchTermsPredicateBuilder.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Identity/Account/AccountDeleterTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Library/Opml/OpmlExporterTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PrivateFeedSyncTickSweepTest.php
+	tests/Service/Operations/Worker/SyncPrivateFeedsTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSubscribeRouteTest.php
+	tests/Service/Social/Social/ImportCandidatesTest.php
+	tests/Service/Social/Social/PrivateFeedSyncSweepTest.php
+	tests/Service/Social/Social/PrivateFeedsTest.php
+	tests/Service/Social/Social/SearchFeedEditorTest.php
+	tests/Service/Social/Social/SocialAccountConnectorTest.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Repository/SubscriptionDisplayTitle.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SubscriptionEntryCountRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SubscriptionRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/SubscriptionScopeRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Identity/Account/AccountDeleterTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+	tests/Service/Library/Opml/OpmlExporterTest.php
+	tests/Service/Library/SavedPosts/SavedPostRescueTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Operations/Backup/AccountBackupExporterTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/HiddenProfilesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PrivateFeedSyncTickSweepTest.php
+	tests/Service/Operations/Worker/SwitchHiddenProfileFeedsTest.php
+	tests/Service/Operations/Worker/SyncPrivateFeedsTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSubscribeRouteTest.php
+	tests/Service/Social/Social/ImportCandidatesTest.php
+	tests/Service/Social/Social/PrivateFeedSyncSweepTest.php
+	tests/Service/Social/Social/PrivateFeedSyncTest.php
+	tests/Service/Social/Social/PrivateFeedsTest.php
+	tests/Service/Social/Social/SearchFeedEditorTest.php
+	tests/Service/Social/Social/SocialAccountConnectorTest.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Repository/SummarySettingsRepository.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Repository/TagExclusionDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TagLineageDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TagScopeDql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/ThreadRootDql.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/ThreadRootSql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TitledEntry.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TrendingSourcesSql.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TrendingStoryEntryListRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TrendingStoryListQuery.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/UnreadCountRepository.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/SocialAccountControllerTest.php
+	tests/Controller/Api/SocialImportControllerTest.php
+	tests/Controller/Api/SocialSearchControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Identity/Account/AccountDeleterTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+	tests/Service/Library/Opml/OpmlExporterTest.php
+	tests/Service/Library/SavedPosts/SavedPostRescueTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Operations/Backup/AccountBackupExporterTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/HiddenProfilesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PrivateFeedSyncTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/SwitchHiddenProfileFeedsTest.php
+	tests/Service/Operations/Worker/SyncPrivateFeedsTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSubscribeRouteTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSwitchSweepTest.php
+	tests/Service/Social/Social/ImportCandidatesTest.php
+	tests/Service/Social/Social/PrivateFeedSyncSweepTest.php
+	tests/Service/Social/Social/PrivateFeedSyncTest.php
+	tests/Service/Social/Social/PrivateFeedsTest.php
+	tests/Service/Social/Social/SearchFeedEditorTest.php
+	tests/Service/Social/Social/SocialAccountConnectorTest.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Repository/UnreadDql.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Repository/UserChangeRepository.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Repository/UserSettingsRowLookup.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryPredicateParityTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+	tests/Service/Library/Search/EntrySearch/IndexedEntrySearchTest.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Repository/YourStreamEntryRepository.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Content/ArticleSite/Model/ArticleSiteModel.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+src/Service/Content/ArticleSite/SiteIcon/PageSiteIcon.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+src/Service/Content/Reader/Model/ExtractionResultModel.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Curation/Ai/AiConfigurationForUser.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Ai/ConnectionPicks.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Ai/Support/AiReadiness.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Recommendation/Engine/RecommendationEngineResolver.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Summary/SummaryConnections.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Summary/SummarySettingsProvider.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Curation/Trending/Model/StorySourcesModel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Curation/YourStream/Model/YourStreamTallyModel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Foundation/Clock/NaiveUtcClock.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Text/Support/EntryPlainText.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Text/Support/PlainText.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Text/Support/Whitespace.php
+	tests/Repository/StateCountsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Text/Support/WordBoundary.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Url/Model/YouTubeVideoModel.php
+	tests/Repository/EntryBatchInserterTest.php
+	tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Service/Foundation/Url/Pass/TrackedUrl.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Url/Support/AbsoluteHttpUrl.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Foundation/Url/Support/FeedWebsite.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+src/Service/Foundation/Url/Support/TrackingFreeUrl.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/Url/Support/UrlOrigin.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Foundation/Url/Support/YouTubeUrl.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Repository/EntryBatchInserterTest.php
+	tests/Service/Ingestion/Ingest/EntryIngestorCategoriesTest.php
+	tests/Service/Ingestion/Ingest/EntryIngestorTest.php
+	tests/Service/Ingestion/Ingest/EntryTranscriptWriterTest.php
+	tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php
+	tests/Service/Ingestion/Ingest/LemmyPostWriterTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+	tests/Service/Operations/Backup/CanonicalItemRestoreTest.php
+	tests/Service/Operations/Backup/EntryMediaBackupRoundTripTest.php
+	tests/Service/Operations/Backup/EntryPartRestorerTest.php
+	tests/Service/Operations/Backup/GoldenBackupRestoreTest.php
+	tests/Service/Operations/Backup/Pass/RestoreEntryLoaderTest.php
+	tests/Service/Operations/Backup/SavedFeedBackupTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Foundation/Url/UrlNormalizer.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Foundation/UserChanges/Model/UserChangeLogModel.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Service/Foundation/UserChanges/Model/UserChangeModel.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Service/Foundation/UserChanges/UserChanges.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Service/Identity/Account/AccountPreferencesWriter.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Identity/Account/AccountSettings.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Identity/Account/Model/AccountSettingsModel.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Identity/Passkey/PasskeyOffer.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Ingestion/Ingest/EntryImageWriter.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Ingestion/Ingest/Support/BodySiteLink.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Service/Ingestion/Ingest/Support/EntrySnippet.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Service/Content/LinkResolution/LinkResolutionSweepTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Ingestion/Language/LanguageGuess.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Library/Label/DigestSource/LabelDigestSource.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/DeclaredWrites.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ListCacheKeys.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ListCacheMarks.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ListCachePool.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ListCacheStores.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ListContentWrites.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/Model/ListCacheWriteEffect.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/ListCache/ReaderWrites.php
+	tests/Service/Identity/Account/AccountPreferencesWriterTest.php
+src/Service/Library/Rule/Support/RuleText.php
+	tests/Repository/StateCountsTest.php
+src/Service/Library/SavedPage/Factory/SavedPageFactory.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Library/Search/DigestSource/SavedSearchDigestSource.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Library/Search/EntrySearch/IndexedEntrySearch.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Service/Library/Search/Index/Model/IndexMatchesModel.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Service/Library/Search/Index/Model/IndexSearchModel.php
+	tests/Service/Library/Search/Membership/SavedSearchResultFillTest.php
+src/Service/Library/Search/Model/SearchTermsModel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Doctrine/LatestInstantRenderingTest.php
+	tests/Dto/Feed/DiscoverFeedsRequestTest.php
+	tests/Entity/IdentityTokenTest.php
+	tests/EventListener/ApiExceptionIsAnsweredBeforeSymfonyLogsItTest.php
+	tests/PhpStan/NoToArrayInServicesRuleTest.php
+	tests/Repository/FeedRepositoryTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/ReadCountsByFeedTest.php
+	tests/Repository/SavedSearchExclusionReadsTest.php
+	tests/Repository/SocialFeedRepositoryTest.php
+	tests/Repository/SubscriptionScopeRepositoryTest.php
+	tests/Service/Curation/Summary/SummarySettingsProviderTest.php
+	tests/Service/Identity/OAuth/Factory/OAuthUserFactoryTest.php
+	tests/Service/Identity/Passkey/AssertionVerifierTest.php
+	tests/Service/Identity/Passkey/PasskeySignInAvailabilityTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/ListCache/ListCacheUpkeepTest.php
+	tests/Service/Library/ListCache/MuteExemptionWritesTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/HiddenProfilesTickSweepTest.php
+	tests/Service/Operations/Settings/InstanceSettingsTest.php
+	tests/Service/Social/Bluesky/FeatureUse/HiddenProfilesInUseTest.php
+src/Service/Operations/Logging/RequestIdProvider.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Operations/Logging/RequestLogProcessor.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Migrations/Version20261231090000Test.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Service/Library/SavedPage/Factory/SavedPageFactoryTest.php
+src/Service/Operations/Settings/InstanceSettings.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Outbound/Fetch/Support/FeedSiteHost.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+src/Service/Outbound/Fetch/Support/HostKey.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+src/Service/Outbound/Mail/Digest/DigestEnablement.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestSectionModel.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Bluesky/BlueskyProfileFeedRule.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Bluesky/Support/BlueskyProfileFeed.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Lemmy/LemmyProfileFeedRule.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Lemmy/Support/LemmyProfileFeed.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Mastodon/MastodonProfileFeedRule.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Mastodon/Support/MastodonProfileFeed.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Social/FeedNetworkListener.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Social/ProfileFeeds.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Social/Support/SocialFeedClassifier.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Social/Social/Support/SocialFeedUrl.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Service/Sourcing/FeedDirectory/FeedDirectoryFiles.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php

@@ -134,6 +134,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $entry->recordText($entry->getText()->withSummary('Summary'));
         $entry->recordText($entry->getText()->withContentHtml('<p>Body</p>'));
         $entry->setAuthor(new EntryAuthor('Jane', 'https://jane.example', null));
+        $entry->getLocation()->markShort();
         $this->entityManager->flush();
 
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
@@ -147,6 +148,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame($saved->requireId(), $copy->getFeed()->requireId());
         self::assertSame('guid-1', $copy->getGuid());
         self::assertSame('https://copied.example/1', $copy->getUrl());
+        self::assertTrue($copy->getLocation()->isShort());
         self::assertSame('Summary', $copy->getText()->getSummary());
         self::assertSame('<p>Body</p>', $copy->getText()->getContentHtml());
         self::assertSame('Jane', $copy->getAuthor()->getName());

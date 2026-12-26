@@ -52,6 +52,7 @@ final class MeJson
             'trendingEnabled' => $settings->reading->isTrendingEnabled(),
             'confirmMarkRead' => $settings->reading->isConfirmingMarkRead(),
             'articleLinkMenu' => $settings->reading->isArticleLinkMenuEnabled(),
+            'hideShorts' => $settings->reading->isHidingShorts(),
             'feedDirectoryScope' => [
                 'countries' => $settings->feedDirectoryScope->getCountries(),
                 'languages' => $settings->feedDirectoryScope->getLanguages(),

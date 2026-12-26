@@ -19,6 +19,8 @@ use App\Repository\PendingImageVerificationRepository;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Tests\DbTestCase;
 use App\Tests\Support\PostEnrichers;
+use App\Tests\Support\ShortAddresses;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 
 final class EntryBatchInserterTest extends DbTestCase
 {
@@ -251,6 +253,19 @@ final class EntryBatchInserterTest extends DbTestCase
             'A decorated URL must hash to its normalised form, exactly as ingest hashes it.',
         );
         self::assertNull($rows[1]['url_hash'], 'A url-less entry dedupes on guid alone.');
+    }
+
+    #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
+    public function testMarksARestoredShort(string $url, bool $isShort): void
+    {
+        $feedId = $this->createFeed('https://batch.example/feed.xml');
+
+        $this->inserter()->insert($feedId, [$this->entryLine('one-guid', url: $url)], []);
+
+        $this->entityManager->clear();
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feedId]);
+        self::assertInstanceOf(Entry::class, $entry);
+        self::assertSame($isShort, $entry->getLocation()->isShort());
     }
 
     public function testRecomputesTheImageUrlHashForEveryInsertedRow(): void

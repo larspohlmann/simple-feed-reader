@@ -50,7 +50,7 @@ the caller's pages with `#[ListCacheEffect]`; a router test fails until a new ro
 | Effect | Recorded by | Records |
 |---|---|---|
 | `ReadState` | the listener, from the request (batch mark-read) | the entries' `isHidden`/`isViewed`; a body it cannot read records `ReaderWide` |
-| `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels) | read states, or `ReaderWide` where a write can lift a mute |
+| `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels, `AccountPreferencesWriter`) | read states, or `ReaderWide` where a write can lift a mute or show a hidden Short, and for a changed `hideShorts` |
 | `ReaderWide` | the listener | one change stored as `unclassified`, and the reader is marked dirty |
 | `Refresh` | the listener | `ReaderWide` without a rebuild when the slice fetched or pruned anything, so the list the app reloads at once misses instead of serving the old page (#3028); a slice that completes then warms the reader's views, any other slice only marks the reader dirty |
 | `None` | nobody | nothing |
@@ -64,10 +64,11 @@ reader dirty too.
   concurrent upsert can leave a copy unrecorded; the cache accepts this gap.
 - **Large batches:** a call that changes more than 500 entry states (`ReaderWrites::MAX_PATCHED_STATES`) records
   `ReaderWide`, and a page with more than 500 state changes since its stamp is a miss, which bounds the patch cost.
-- **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute, so it records
-  `ReaderWide` only when the entry, or a copy of its item, is muted (`MuteExemptionWrites`, one muted-entry lookup per write).
-  Deleting a label does so when a muted entry carries it, and discarding an unprotected saved post records
-  `ReaderWide`.
+- **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute and shows a hidden
+  YouTube Short, so it records `ReaderWide` only when the entry, or a copy of its item, is muted or is a Short while
+  the reader hides Shorts (`MuteExemptionWrites`, one lookup per write through `MutedEntryDql::buildUnwanted()`).
+  Deleting a label does so when a muted entry, or such a Short, carries it by hand, and discarding an unprotected
+  saved post records `ReaderWide`.
 - **Failed writes:** in a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), a
   non-2xx response after a write to a reader table records `ReaderWide`, since the service may have committed rows
   it never recorded. A failed request that touched no reader table records nothing.
@@ -134,8 +135,8 @@ A hit costs one indexed `user_change` read (`idx_user_change_user`); a fill cost
 open rewrites the reader's opens at most hourly per view, and the `users` item at most hourly per reader, since a
 repeat inside the hour changes nothing. A rebuild of N dirty readers costs one read per opened page and two builds
 per view that missed, all views after a content write, and stops at its deadline: 50 s in the worker, the tick's
-own deadline on Strato. A mute-exemption write adds one muted-entry lookup, and a read-state spread one copy-id
-select.
+own deadline on Strato. A mute-exemption write adds one lookup of the entry and its copies, and a read-state spread
+one copy-id select.
 
 ## Clearing and warming
 

@@ -24,6 +24,7 @@ final readonly class UpdatePreferencesRequest
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
         public ?bool $articleLinkMenu = null,
+        public ?bool $hideShorts = null,
     ) {
     }
 
@@ -45,6 +46,7 @@ final readonly class UpdatePreferencesRequest
             trendingEnabled: $this->trendingEnabled,
             confirmMarkRead: $this->confirmMarkRead,
             articleLinkMenu: $this->articleLinkMenu,
+            hideShorts: $this->hideShorts,
         );
     }
 }

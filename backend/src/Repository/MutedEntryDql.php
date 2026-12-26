@@ -6,13 +6,15 @@ namespace App\Repository;
 
 use App\Entity\EntryState;
 use App\Entity\MutedEntry;
+use App\Entity\ReadingSettings;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * The one DQL definition of "a rule hides it": a muted_entry row of :user, unless the entry is starred, kept,
- * liked, shared or labelled by hand by :user. The caller binds :user; every alias carries the entry alias, so the
- * fragment sits beside EntryLikeDql, EntryShareDql and EntryLabelDql on the same entry and once per entry alias in one
- * query. Its native twin is MutedEntrySql: change the exemptions in both.
+ * The one DQL definition of "the lists leave it out": a muted_entry row of :user, or a YouTube Short while :user's
+ * preference hides those, unless the entry is starred, kept, liked, shared or labelled by hand by :user. The caller
+ * binds :user; every alias carries the entry alias, so the fragment sits beside EntryLikeDql, EntryShareDql and
+ * EntryLabelDql on the same entry and once per entry alias in one query. buildMutedOnly() and buildMutedByRule() ask
+ * about rules alone. Its native twin is MutedEntrySql: change the conditions in both.
  */
 final class MutedEntryDql
 {
@@ -31,9 +33,19 @@ final class MutedEntryDql
     public static function buildNotMuted(string $entryAlias): string
     {
         return \sprintf(
-            '(NOT EXISTS (%s) OR %s)',
-            self::buildMutedRowQuery($entryAlias),
+            '(NOT %s OR %s)',
+            self::buildUnwanted($entryAlias),
             self::buildExemptCondition($entryAlias),
+        );
+    }
+
+    /** A rule mutes it, or it is a Short and :user hides those; whether an exemption brings it back is not asked. */
+    public static function buildUnwanted(string $entryAlias): string
+    {
+        return \sprintf(
+            '(EXISTS (%s) OR %s)',
+            self::buildMutedRowQuery($entryAlias),
+            self::buildUnwantedShortCondition($entryAlias),
         );
     }
 
@@ -68,6 +80,19 @@ final class MutedEntryDql
             'SELECT 1 FROM %1$s %2$s WHERE %2$s.user = :user AND %2$s.entry = %3$s',
             MutedEntry::class,
             $mutedRow,
+            $entryAlias,
+        );
+    }
+
+    private static function buildUnwantedShortCondition(string $entryAlias): string
+    {
+        $settings = 'shortsSettings' . ucfirst($entryAlias);
+
+        return \sprintf(
+            '(%3$s.location.isShort = true AND EXISTS (SELECT 1 FROM %1$s %2$s'
+            . ' WHERE %2$s.user = :user AND %2$s.hidingShorts = true))',
+            ReadingSettings::class,
+            $settings,
             $entryAlias,
         );
     }

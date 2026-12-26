@@ -57,9 +57,8 @@ final class ArrivedEntriesTest extends DbTestCase
         $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
         $muted = $this->persistEntry($this->copies->all->getFeed(), '(g+) Neues');
 
-        $settled = $this->arrived->settle([$this->copies->allCopy, $muted]);
+        $this->arrived->settle([$this->copies->allCopy, $muted]);
 
-        self::assertSame(2, $settled);
         self::assertSame(
             [$this->copies->allCopy->requireId(), $muted->requireId()],
             array_map(static fn (IndexedEntryModel $indexed): int => $indexed->id, $this->indexWriter->upserted()),
@@ -113,43 +112,23 @@ final class ArrivedEntriesTest extends DbTestCase
         self::assertSame(1, $indexWriter->mutedRowsAtUpsert);
     }
 
-    public function testSettleCountsMutedEntriesAsNotUnread(): void
-    {
-        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
-
-        $feed = $this->copies->all->getFeed();
-
-        self::assertSame(
-            1,
-            $this->arrived->settle([$this->persistEntry($feed, '(g+) x'), $this->persistEntry($feed, 'Other')]),
-        );
-    }
-
-    public function testALabelledPostCountsAsUnread(): void
+    public function testAnArrivedPostGetsItsRulesLabel(): void
     {
         $label = $this->labelNamed($this->reader, 'Work');
         $rule = $this->persistLabelingRule($label, 'neues');
         $labelled = $this->persistEntry($this->copies->all->getFeed(), 'Neues');
 
-        self::assertSame(0, $this->arrived->settle([$labelled]));
+        $this->arrived->settle([$labelled]);
+
         self::assertSame([[$labelled->requireId(), $rule->requireId()]], $this->findLabelRows($label));
     }
 
-    public function testAPostHiddenByTwoRulesCountsOnceAsNotUnread(): void
-    {
-        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
-        $this->persistRule($this->reader, RuleConditionKind::Words, 'tablet');
-        $hidden = $this->persistEntry($this->copies->all->getFeed(), '(g+) tablet');
-
-        self::assertSame(1, $this->arrived->settle([$hidden]));
-        self::assertSame([$hidden->requireId()], $this->findMutedEntryIds());
-    }
-
-    public function testAMutedCopyStillInheritsTheReadAndCountsOnce(): void
+    public function testAMutedCopyStillInheritsTheRead(): void
     {
         $this->persistRule($this->reader, RuleConditionKind::Words, 'post title');
 
-        self::assertSame(1, $this->arrived->settle([$this->copies->allCopy]));
+        $this->arrived->settle([$this->copies->allCopy]);
+
         self::assertTrue($this->isReadByReader($this->copies->allCopy));
         self::assertSame([$this->copies->allCopy->requireId()], $this->findMutedEntryIds());
     }

@@ -90,6 +90,20 @@ final class UnreadCountRepositoryTest extends DbTestCase
         self::assertArrayNotHasKey($subscription->requireId(), $counts);
     }
 
+    public function testCountsOneSubscriptionAlone(): void
+    {
+        $user = $this->user();
+        [$counted, $countedFeed] = $this->subscribedFeed($user, 'https://example.com/counted.xml');
+        [, $siblingFeed] = $this->subscribedFeed($user, 'https://example.com/sibling.xml');
+        [$empty] = $this->subscribedFeed($user, 'https://example.com/empty.xml');
+        $this->unreadEntry($countedFeed, 'first', null);
+        $this->unreadEntry($countedFeed, 'second', null);
+        $this->unreadEntry($siblingFeed, 'elsewhere', null);
+
+        self::assertSame(2, $this->repository()->countForSubscription($user->requireId(), $counted->requireId()));
+        self::assertSame(0, $this->repository()->countForSubscription($user->requireId(), $empty->requireId()));
+    }
+
     public function testReadingOneCopyLeavesItsSiblingUnread(): void
     {
         $user = $this->user();

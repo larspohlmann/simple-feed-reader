@@ -23,7 +23,7 @@ final class CountsScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $tallies->countTallies($user),
-            new PlanPin('UnreadCountRepository::perSubscription', 'entry', 'idx_entry_feed_root'),
+            new PlanPin('UnreadCountRepository::readCounts', 'entry', 'idx_entry_feed_root'),
             new PlanPin('SubscriptionEntryCountRepository::forUser', 'entry', 'idx_entry_feed_root'),
         );
     }

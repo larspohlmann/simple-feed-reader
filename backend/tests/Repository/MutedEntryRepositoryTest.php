@@ -248,10 +248,10 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $unmuted = $this->entryNamed('unmuted');
 
         self::assertTrue(
-            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
+            $this->mutedEntries()->hasUnwantedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
         );
         self::assertFalse(
-            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $unmuted->requireId(), null),
+            $this->mutedEntries()->hasUnwantedEntryOrItemCopy($this->user->requireId(), $unmuted->requireId(), null),
         );
     }
 
@@ -266,12 +266,12 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $this->muteEntry($this->user, $copy, $this->persistRule($this->user, RuleConditionKind::Words, 'x'));
 
-        self::assertTrue($this->mutedEntries()->hasMutedEntryOrItemCopy(
+        self::assertTrue($this->mutedEntries()->hasUnwantedEntryOrItemCopy(
             $this->user->requireId(),
             $entry->requireId(),
             $item->requireId(),
         ));
-        self::assertFalse($this->mutedEntries()->hasMutedEntryOrItemCopy(
+        self::assertFalse($this->mutedEntries()->hasUnwantedEntryOrItemCopy(
             $this->user->requireId(),
             $this->entryNamed('elsewhere')->requireId(),
             null,
@@ -287,13 +287,13 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $this->muteEntry($this->other, $entry, $this->persistRule($this->other, RuleConditionKind::Words, 'x'));
 
-        self::assertFalse($this->mutedEntries()->hasMutedEntryOrItemCopy(
+        self::assertFalse($this->mutedEntries()->hasUnwantedEntryOrItemCopy(
             $this->user->requireId(),
             $entry->requireId(),
             $item->requireId(),
         ));
         self::assertFalse(
-            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
+            $this->mutedEntries()->hasUnwantedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
         );
     }
 
@@ -305,8 +305,12 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->attachLabel($label, $muted);
         $this->muteEntry($this->user, $muted, $this->persistRule($this->user, RuleConditionKind::Words, 'x'));
 
-        self::assertTrue($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
-        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->other->requireId(), $label->requireId()));
+        self::assertTrue(
+            $this->mutedEntries()->hasUnwantedLabeledByHand($this->user->requireId(), $label->requireId()),
+        );
+        self::assertFalse(
+            $this->mutedEntries()->hasUnwantedLabeledByHand($this->other->requireId(), $label->requireId()),
+        );
     }
 
     public function testAMutedEntryThatOnlyARuleLabelledIsNotFound(): void
@@ -317,7 +321,9 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->attachLabelByRule($label, $muted, $rule);
         $this->muteEntry($this->user, $muted, $rule);
 
-        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
+        self::assertFalse(
+            $this->mutedEntries()->hasUnwantedLabeledByHand($this->user->requireId(), $label->requireId()),
+        );
     }
 
     public function testALabelOnUnmutedEntriesFindsNothing(): void
@@ -330,7 +336,9 @@ final class MutedEntryRepositoryTest extends DbTestCase
             $this->persistRule($this->user, RuleConditionKind::Words, 'x'),
         );
 
-        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
+        self::assertFalse(
+            $this->mutedEntries()->hasUnwantedLabeledByHand($this->user->requireId(), $label->requireId()),
+        );
     }
 
     private static function row(Entry $entry, Rule $rule): RuleMatchModel

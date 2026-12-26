@@ -68,6 +68,22 @@
     </app-settings-row>
 
     <app-settings-row
+      [title]="'settings.hideShorts' | transloco"
+      [description]="'settings.hideShortsHint' | transloco"
+      labelFor="hide-shorts-toggle"
+    >
+      <app-toggle
+        inputId="hide-shorts-toggle"
+        [checked]="preferences.hideShorts()"
+        [label]="'settings.hideShorts' | transloco"
+        (toggled)="setHideShorts($event)"
+      />
+    </app-settings-row>
+    @if (preferences.hideShortsSaveFailed()) {
+      <app-error-banner class="state" [message]="'settings.hideShortsSaveFailed' | transloco" />
+    }
+
+    <app-settings-row
       [title]="'settings.scraping' | transloco"
       [description]="'settings.scrapingHint' | transloco"
       labelFor="scrape-fallback-toggle"

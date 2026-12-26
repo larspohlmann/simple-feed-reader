@@ -8,11 +8,9 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\RecommendationItem;
-use App\Entity\RecommendationRun;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\RecommendationEngineKind;
 use App\Enum\RuleConditionKind;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\ReadingHistoryRepository;
@@ -23,12 +21,14 @@ use App\Repository\TitledEntry;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\RecommendsEntries;
 use App\Tests\Support\StateMarks;
 
 final class MutedEntryCurationReadsTest extends DbTestCase
 {
     use MutesEntries;
     use NamesLabels;
+    use RecommendsEntries;
 
     private const string AT = '2026-11-29 12:00:00';
 
@@ -43,8 +43,6 @@ final class MutedEntryCurationReadsTest extends DbTestCase
     private Entry $starred;
 
     private Entry $plain;
-
-    private int $nextPosition = 1;
 
     protected function setUp(): void
     {
@@ -66,7 +64,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
     public function testForYouHidesAMutedRecommendationButKeepsAStarredOne(): void
     {
         $this->star($this->starred);
-        $this->recommend([$this->muted, $this->starred, $this->plain]);
+        $this->recommend($this->user, $this->muted, $this->starred, $this->plain);
         $userId = $this->user->requireId();
         $expected = $this->sorted([$this->starred, $this->plain]);
 
@@ -84,7 +82,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
     public function testForYouMarkAllReadLeavesAMutedRecommendationUnreadAndMarksAnExemptOne(): void
     {
         $this->star($this->starred);
-        $this->recommend([$this->muted, $this->starred, $this->plain]);
+        $this->recommend($this->user, $this->muted, $this->starred, $this->plain);
 
         $ids = $this->items()->unreadEntryIdsForYou(
             $this->user->requireId(),
@@ -146,19 +144,6 @@ final class MutedEntryCurationReadsTest extends DbTestCase
         $viewed = (new ReadingHistoryRepository($this->entityManager))->viewed($this->user->requireId(), 10);
 
         self::assertSame([$this->plain->requireId()], $this->sortedIds($viewed));
-    }
-
-    /** @param list<Entry> $entries */
-    private function recommend(array $entries): void
-    {
-        $run = new RecommendationRun($this->user, new \DateTimeImmutable('2026-11-29 09:00:00'));
-        $run->snapshot(RecommendationEngineKind::Llm, [[1]]);
-        $run->complete(new \DateTimeImmutable('2026-11-29 09:05:00'));
-        $this->entityManager->persist($run);
-        foreach ($entries as $entry) {
-            $this->entityManager->persist(new RecommendationItem($run, $entry, $this->nextPosition++, 'reason'));
-        }
-        $this->entityManager->flush();
     }
 
     private function star(Entry $entry): void

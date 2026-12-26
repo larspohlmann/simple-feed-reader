@@ -99,18 +99,23 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
         )));
     }
 
-    /** The rows UserSettingsRowsListener creates with every account; the columns not named keep their defaults. */
+    /**
+     * The rows UserSettingsRowsListener creates with every account; the columns not named keep their defaults.
+     * The main user hides YouTube Shorts, so every list and count is explained with that condition at work.
+     */
     private function seedSettingsRows(SeedContext $context): void
     {
         $userRows = [];
+        $readingRows = [];
         $sharingRows = [];
         $directoryScopeRows = [];
         foreach (array_keys(self::SUBSCRIPTIONS_PER_USER) as $userId) {
             $userRows[] = [$userId];
+            $readingRows[] = [$userId, (int) ($userId === $context->mainUserId())];
             $sharingRows[] = [$userId, '[]'];
             $directoryScopeRows[] = [$userId, '[]', '[]'];
         }
-        $context->inserter->insertRows('user_reading_settings', ['user_id'], $userRows);
+        $context->inserter->insertRows('user_reading_settings', ['user_id', 'hide_shorts'], $readingRows);
         $context->inserter->insertRows('user_digest_settings', ['user_id'], $userRows);
         $context->inserter->insertRows('user_sharing_settings', ['user_id', 'hidden_targets'], $sharingRows);
         $context->inserter->insertRows(

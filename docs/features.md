@@ -104,7 +104,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - Paste a YouTube channel link (`https://www.youtube.com/@ScreenCrush`) into
   "Add feed" to subscribe to the channel. New videos play in the reader with
   their description; Shorts play in a portrait player and are marked in the
-  list.
+  list. A switch in the preferences hides Shorts in every list, search and
+  count; favorites, kept, liked, shared and labelled ones stay.
 - A playlist link (`https://www.youtube.com/playlist?list=…`, or a video
   watched inside a playlist) subscribes to the playlist; a video link
   (`https://youtu.be/…`, `…/watch?v=…`, `…/shorts/…`) subscribes to the

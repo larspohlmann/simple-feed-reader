@@ -94,7 +94,7 @@ final readonly class SubscriptionService
         $discovered = $this->requireFeed($url);
 
         $subscription = $this->creator->create($user, $discovered->url, SourceFormat::XML, $tags);
-        $unread = $this->firstFetch->record($subscription->getFeed(), $discovered);
+        $unread = $this->firstFetch->record($subscription, $discovered);
 
         return SubscribeOutcomeModel::subscribed($subscription, $unread);
     }

@@ -59,24 +59,41 @@ export class PreferencesService {
   readonly articleLinkMenu = this.linkMenuEnabled.asReadonly();
   readonly articleLinkMenuSaveFailed = signal(false);
 
+  private readonly hidingShorts = signal(false);
+  readonly hideShorts = this.hidingShorts.asReadonly();
+  readonly hideShortsSaveFailed = signal(false);
+
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
-    writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, this.saveFailed);
+    writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, { failed: this.saveFailed });
   }
 
   setTrendingEnabled(enabled: boolean): void {
     this.applyTrending(enabled);
-    writeTracked(this.writer, { trendingEnabled: enabled }, this.trendingSaveFailed);
+    writeTracked(this.writer, { trendingEnabled: enabled }, { failed: this.trendingSaveFailed });
   }
 
   setConfirmMarkRead(confirm: boolean): void {
     this.confirmingMarkRead.set(confirm);
-    writeTracked(this.writer, { confirmMarkRead: confirm }, this.confirmMarkReadSaveFailed);
+    writeTracked(
+      this.writer,
+      { confirmMarkRead: confirm },
+      { failed: this.confirmMarkReadSaveFailed },
+    );
   }
 
   setArticleLinkMenu(enabled: boolean): void {
     this.linkMenuEnabled.set(enabled);
-    writeTracked(this.writer, { articleLinkMenu: enabled }, this.articleLinkMenuSaveFailed);
+    writeTracked(
+      this.writer,
+      { articleLinkMenu: enabled },
+      { failed: this.articleLinkMenuSaveFailed },
+    );
+  }
+
+  setHideShorts(hide: boolean, onSaved: () => void): void {
+    this.hidingShorts.set(hide);
+    writeTracked(this.writer, { hideShorts: hide }, { failed: this.hideShortsSaveFailed, onSaved });
   }
 
   /**
@@ -89,6 +106,7 @@ export class PreferencesService {
     this.applyTrending(user.preferences.trendingEnabled ?? true);
     this.confirmingMarkRead.set(user.preferences.confirmMarkRead ?? true);
     this.linkMenuEnabled.set(user.preferences.articleLinkMenu ?? false);
+    this.hidingShorts.set(user.preferences.hideShorts ?? false);
   }
 
   /**
@@ -108,6 +126,8 @@ export class PreferencesService {
     this.confirmMarkReadSaveFailed.set(false);
     this.linkMenuEnabled.set(false);
     this.articleLinkMenuSaveFailed.set(false);
+    this.hidingShorts.set(false);
+    this.hideShortsSaveFailed.set(false);
   }
 
   private applyTrending(enabled: boolean): void {

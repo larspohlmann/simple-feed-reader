@@ -55,6 +55,7 @@ final class BackupFieldDeclarations
             'trendingEnabled' => 'trendingEnabled',
             'confirmingMarkRead' => 'confirmMarkRead',
             'articleLinkMenuEnabled' => 'articleLinkMenu',
+            'hidingShorts' => 'hideShorts',
         ],
         FeedDirectoryScope::class => [
             'countries' => ['feedDirectoryScope', 'feedDirectoryScope.countries'],

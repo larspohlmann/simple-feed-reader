@@ -123,7 +123,7 @@ and read like this (`CountsScenarioTest`):
 $this->assertScenario(
     ScenarioKind::Request,
     static fn () => $tallies->countTallies($user),
-    new PlanPin('UnreadCountRepository::perSubscription', 'entry', 'idx_entry_feed_root'),
+    new PlanPin('UnreadCountRepository::readCounts', 'entry', 'idx_entry_feed_root'),
 );
 ```
 

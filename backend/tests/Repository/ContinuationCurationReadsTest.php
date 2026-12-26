@@ -8,13 +8,11 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\RecommendationItem;
-use App\Entity\RecommendationRun;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Enum\CanonicalItemKind;
 use App\Enum\InclusionSurface;
-use App\Enum\RecommendationEngineKind;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRow;
 use App\Repository\EntryRepository;
@@ -32,12 +30,14 @@ use App\Service\Curation\YourStream\Model\StreamEntryModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\LikedPostFixtures;
+use App\Tests\Support\RecommendsEntries;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoresThreads;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ContinuationCurationReadsTest extends DbTestCase
 {
+    use RecommendsEntries;
     use StoresThreads;
 
     private const string AT = '2026-11-29 12:00:00';
@@ -84,7 +84,7 @@ final class ContinuationCurationReadsTest extends DbTestCase
 
     public function testForYouListsAndCountsTheRootOnly(): void
     {
-        $this->recommend([$this->root, $this->continuation]);
+        $this->recommend($this->user, $this->root, $this->continuation);
         $userId = $this->user->requireId();
 
         $listed = array_map(
@@ -239,19 +239,6 @@ final class ContinuationCurationReadsTest extends DbTestCase
     private function share(Entry $entry): void
     {
         EntryShareFixtures::share($this->entityManager, $this->user, $entry, new \DateTimeImmutable(self::AT));
-        $this->entityManager->flush();
-    }
-
-    /** @param list<Entry> $entries */
-    private function recommend(array $entries): void
-    {
-        $run = new RecommendationRun($this->user, new \DateTimeImmutable('2026-11-29 09:00:00'));
-        $run->snapshot(RecommendationEngineKind::Llm, [[1]]);
-        $run->complete(new \DateTimeImmutable('2026-11-29 09:05:00'));
-        $this->entityManager->persist($run);
-        foreach ($entries as $position => $entry) {
-            $this->entityManager->persist(new RecommendationItem($run, $entry, $position + 1, 'reason'));
-        }
         $this->entityManager->flush();
     }
 

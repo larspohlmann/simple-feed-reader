@@ -4,6 +4,7 @@ import { LANGS } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
+import { HiddenEntriesReload } from '../../reader/state/hidden-entries-reload.service';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
@@ -33,4 +34,9 @@ export class PreferencesSectionComponent {
   readonly preferences = inject(PreferencesService);
   readonly listAutoplay = inject(ListAutoplayService);
   readonly languages = LANGS;
+  private readonly hiddenEntriesReload = inject(HiddenEntriesReload);
+
+  setHideShorts(hide: boolean): void {
+    this.preferences.setHideShorts(hide, () => this.hiddenEntriesReload.reload());
+  }
 }

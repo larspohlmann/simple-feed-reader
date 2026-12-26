@@ -9,13 +9,17 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Repository\EntryStateRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\StateMarks;
 
 final class StateCountsTest extends DbTestCase
 {
+    use MutesEntries;
+
     private function repository(): EntryStateRepository
     {
         $repository = $this->entityManager->getRepository(EntryState::class);
@@ -143,6 +147,43 @@ final class StateCountsTest extends DbTestCase
         self::assertSame(0, $counts['favorites']);
         self::assertSame(0, $counts['kept']);
         self::assertSame(0, $counts['viewed']);
+    }
+
+    public function testAMutedEntryLeavesTheViewedCountUnlessItIsMarked(): void
+    {
+        $when = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $user = new User('muting-counts@example.com', $when);
+        $this->entityManager->persist($user);
+        $feed = $this->persistFeed('https://example.com/muted-counts.xml');
+        $this->subscribe($user, $feed);
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'sports');
+        $muted = $this->persistEntry($feed, 'muted');
+        $favorite = $this->persistEntry($feed, 'muted favorite');
+        $kept = $this->persistEntry($feed, 'muted kept');
+        $this->persistState($user, $muted, StateMarks::markViewed(...));
+        $this->persistState(
+            $user,
+            $favorite,
+            static fn (EntryState $state): EntryState => StateMarks::markFavorite(StateMarks::markViewed($state)),
+        );
+        $this->persistState(
+            $user,
+            $kept,
+            static fn (EntryState $state): EntryState => StateMarks::markKept(StateMarks::markViewed($state)),
+        );
+        foreach ([$muted, $favorite, $kept] as $entry) {
+            $this->muteEntry($user, $entry, $rule);
+        }
+
+        self::assertSame(
+            ['favorites' => 1, 'kept' => 1, 'viewed' => 2],
+            $this->repository()->stateCountsForUser($user->requireId()),
+        );
+        self::assertSame(
+            ['favorites' => 1, 'kept' => 1, 'viewed' => 3],
+            $this->repository()->plainFeedStateCountsForUser($user->requireId()),
+            'The statistics report what was read, muted or not.',
+        );
     }
 
     public function testThePlainFeedCountsLeaveSocialFeedsOut(): void

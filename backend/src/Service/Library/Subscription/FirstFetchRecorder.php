@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Subscription;
 
-use App\Entity\Feed;
+use App\Entity\Subscription;
+use App\Repository\UnreadCountRepository;
 use App\Service\Ingestion\Feed\FeedScheduler;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Ingestion\Ingest\EntryIngestor;
@@ -36,18 +37,20 @@ final readonly class FirstFetchRecorder
         private ClockInterface $clock,
         private ShareEnrichmentQueue $enrichmentQueue,
         private ArrivedEntries $arrived,
+        private UnreadCountRepository $unreadCounts,
     ) {
     }
 
     /**
-     * The number of entries stored minus those muted or made read by a copy already read: the new feed's unread
-     * count, so the subscribe need not count it. A feed somebody already fetched is left alone: its schedule and
-     * history are its own.
+     * A feed somebody already fetched is left alone: its schedule and history are its own.
+     *
+     * @return int the subscription's unread count, or 0 for a feed left alone
      *
      * @throws \DateMalformedStringException
      */
-    public function record(Feed $feed, DiscoveredFeedModel $discovered): int
+    public function record(Subscription $subscription, DiscoveredFeedModel $discovered): int
     {
+        $feed = $subscription->getFeed();
         if (null !== $feed->getLastFetchedAt()) {
             return 0;
         }
@@ -62,7 +65,12 @@ final readonly class FirstFetchRecorder
         $this->enrichmentQueue->queue($createdEntries);
         $this->entityManager->flush();
 
-        return \count($createdEntries) - $this->arrived->settle($createdEntries);
+        $this->arrived->settle($createdEntries);
+
+        return $this->unreadCounts->countForSubscription(
+            $subscription->getUser()->requireId(),
+            $subscription->requireId(),
+        );
     }
 
     /**

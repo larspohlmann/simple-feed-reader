@@ -374,6 +374,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             'location.urlHash' => 'Derived: sha256 of UrlNormalizer::normalize(url), which the file '
                 . 'already carries. EntryBatchInserter recomputes it on restore, so it is '
                 . 'never stale and never has to be dropped from the format later.',
+            'location.isShort' => 'Derived: whether url addresses a YouTube Short, which the file already '
+                . 'carries. EntryBatchInserter recomputes it on restore (#3283).',
             'location.articleHash' => 'Derived: an outlet entry\'s own url hash, a post\'s first card\'s '
                 . 'landing. EntryBatchInserter::keyArticles() recomputes it from the restored entries and '
                 . 'cards (#2698).',

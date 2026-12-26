@@ -162,11 +162,8 @@ final class EntryPageTest extends TestCase
         self::assertNull($page['nextCursor']);
     }
 
-    /**
-     * A full page of matches whose every id was dropped has no row to build a cursor from: the list ends instead of
-     * failing or inventing one.
-     */
-    public function testAFullMatchCountWithNoSurvivingRowsOffersNoNextCursor(): void
+    /** With neither a row nor a resume point there is nothing to build a cursor from: the list ends. */
+    public function testAFullMatchCountWithNoRowAndNoResumePointOffersNoNextCursor(): void
     {
         $page = JsonMappers::entryPage()->withMatchCount([], 2, 2, EntryListSort::PublishedDate);
 
@@ -193,25 +190,24 @@ final class EntryPageTest extends TestCase
      * A post-filtered read resumes past the last candidate it saw, not the last row it shows, so a page whose tail
      * was filtered away still advances.
      */
-    public function testAContinuationRowDecidesTheCursorOverTheLastReturnedRow(): void
+    public function testAResumePointDecidesTheCursorOverTheLastReturnedRow(): void
     {
         $shown = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
-        $resumeAfter = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
+        $resumeAfter = new EntryCursor(new \DateTimeImmutable('2026-07-10T00:00:00Z'), 4);
 
         $page = JsonMappers::entryPage()->withMatchCount([$shown], 2, 2, EntryListSort::PublishedDate, $resumeAfter);
 
         self::assertNotNull($page['nextCursor']);
         $cursor = EntryCursor::decode($page['nextCursor']);
-        self::assertSame(4, $cursor->id, 'The cursor must resume past the continuation row, not the shown row.');
+        self::assertSame(4, $cursor->id, 'The cursor must resume past the resume point, not the shown row.');
     }
 
     /**
-     * The fully-filtered page: every row was dropped, but a continuation row
-     * still names where to resume, so pagination continues rather than ending.
+     * The fully-filtered page: every row was dropped, but the resume point keeps pagination going.
      */
-    public function testAContinuationRowKeepsAnEmptyPageGoing(): void
+    public function testAResumePointKeepsAnEmptyPageGoing(): void
     {
-        $resumeAfter = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
+        $resumeAfter = new EntryCursor(new \DateTimeImmutable('2026-07-10T00:00:00Z'), 4);
 
         $page = JsonMappers::entryPage()->withMatchCount([], 1, 1, EntryListSort::PublishedDate, $resumeAfter);
 

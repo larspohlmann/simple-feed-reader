@@ -26,6 +26,8 @@ use App\Service\Ingestion\Parser\Model\ParsedEntryMediaModel;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedMediaBundleModel;
 use App\Tests\Support\LanguageWiring;
+use App\Tests\Support\ShortAddresses;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 
 final class IngestedEntryFactoryTest extends TestCase
@@ -135,6 +137,12 @@ final class IngestedEntryFactoryTest extends TestCase
             $content,
         );
         self::assertStringNotContainsString(' srcset=', $content);
+    }
+
+    #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
+    public function testMarksAShort(string $url, bool $isShort): void
+    {
+        self::assertSame($isShort, $this->entryAt($url)->getLocation()->isShort());
     }
 
     private function entryAt(string $url): Entry

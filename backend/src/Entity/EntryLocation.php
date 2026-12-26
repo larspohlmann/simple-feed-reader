@@ -19,6 +19,9 @@ final class EntryLocation
     #[ORM\Column(name: 'article_hash', length: 64, nullable: true)]
     private ?string $articleHash = null;
 
+    #[ORM\Column(name: 'is_short', options: ['default' => false])]
+    private bool $isShort = false;
+
     public function store(?string $url, ?string $urlHash): void
     {
         $this->url = $url;
@@ -48,5 +51,15 @@ final class EntryLocation
     public function storeOutletArticle(): void
     {
         $this->articleHash = $this->urlHash;
+    }
+
+    public function isShort(): bool
+    {
+        return $this->isShort;
+    }
+
+    public function markShort(): void
+    {
+        $this->isShort = true;
     }
 }

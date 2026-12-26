@@ -48,6 +48,7 @@ function account(preferences: Partial<UserPreferences> = {}): CurrentUser {
       trendingEnabled: true,
       confirmMarkRead: true,
       articleLinkMenu: false,
+      hideShorts: false,
       ...preferences,
     },
     ai: {
@@ -309,6 +310,66 @@ describe('PreferencesService', () => {
 
       expect(preferencesService.articleLinkMenu()).toBe(false);
       expect(preferencesService.articleLinkMenuSaveFailed()).toBe(false);
+    });
+  });
+
+  describe('hiding YouTube Shorts (#3283)', () => {
+    it('is off by default', () => {
+      expect(service().hideShorts()).toBe(false);
+    });
+
+    it('applies the value at once and writes only that preference through', () => {
+      const preferencesService = service();
+
+      const onSaved = jest.fn();
+      preferencesService.setHideShorts(true, onSaved);
+
+      expect(preferencesService.hideShorts()).toBe(true);
+      expect(writer.written).toEqual([{ hideShorts: true }]);
+      expect(onSaved).toHaveBeenCalledTimes(1);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(false);
+    });
+
+    it('flags a failed write, keeping the local value, and does not call it saved', () => {
+      writer.result = false;
+      const preferencesService = service();
+      const onSaved = jest.fn();
+
+      preferencesService.setHideShorts(true, onSaved);
+
+      expect(preferencesService.hideShorts()).toBe(true);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(true);
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('adopts the account value', () => {
+      const preferencesService = service();
+
+      preferencesService.adopt(account({ hideShorts: true }));
+
+      expect(preferencesService.hideShorts()).toBe(true);
+    });
+
+    it('stays off when an older server sends no value', () => {
+      const preferencesService = service();
+      preferencesService.setHideShorts(true, jest.fn());
+      const fromAnOlderServer: Partial<UserPreferences> = account().preferences;
+      delete fromAnOlderServer.hideShorts;
+
+      preferencesService.adopt({ ...account(), preferences: fromAnOlderServer as UserPreferences });
+
+      expect(preferencesService.hideShorts()).toBe(false);
+    });
+
+    it('is off again for the next account after a sign-out', () => {
+      writer.result = false;
+      const preferencesService = service();
+      preferencesService.setHideShorts(true, jest.fn());
+
+      preferencesService.reset();
+
+      expect(preferencesService.hideShorts()).toBe(false);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(false);
     });
   });
 });

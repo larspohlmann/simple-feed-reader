@@ -8,8 +8,8 @@ use App\Entity\Entry;
 use App\Repository\MutedEntryRepository;
 
 /**
- * A favourite, keep, like, vote, share or label set by hand lifts a mute, so it changes a page only when it touches a
- * muted entry.
+ * A favourite, keep, like, vote, share or label set by hand lifts a mute and shows a Short its reader hides, so it
+ * changes a page only when it touches a muted entry or such a Short, or a copy of one.
  */
 final readonly class MuteExemptionWrites
 {
@@ -21,7 +21,13 @@ final readonly class MuteExemptionWrites
 
     public function recordExemptionChange(int $userId, Entry $entry): void
     {
-        if ($this->mutedEntries->hasMutedEntryOrItemCopy($userId, $entry->requireId(), $entry->getCanonicalItemId())) {
+        if (
+            $this->mutedEntries->hasUnwantedEntryOrItemCopy(
+                $userId,
+                $entry->requireId(),
+                $entry->getCanonicalItemId(),
+            )
+        ) {
             $this->readerWrites->recordReaderWide($userId);
         }
     }
@@ -29,7 +35,7 @@ final readonly class MuteExemptionWrites
     /** Ask before the label goes, as its entries are found through it. */
     public function hasExemptingLabel(int $userId, int $labelId): bool
     {
-        return $this->mutedEntries->hasMutedWithLabel($userId, $labelId);
+        return $this->mutedEntries->hasUnwantedLabeledByHand($userId, $labelId);
     }
 
     public function recordLabelRemoved(int $userId): void

@@ -589,6 +589,24 @@ describe('EntriesStore', () => {
     ctrl.expectNone((request) => request.url === 'https://api.test/api/entries');
   });
 
+  it('pages on past pages that hold no entries but a cursor (#3283)', () => {
+    store.load({ view: 'unread' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [], nextCursor: 'C1' });
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.params.get('cursor') === 'C1')
+      .flush({ entries: [], nextCursor: 'C2' });
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.params.get('cursor') === 'C2')
+      .flush({ entries: [entry(1)], nextCursor: null });
+
+    expect(store.entries().map((listedEntry) => listedEntry.id)).toEqual([1]);
+    expect(store.nextCursor()).toBeNull();
+  });
+
   // #91: a viewport-scaled prefetch margin fires the sentinel much earlier and
   // can re-fire while a page is still on the wire. Only one request may be in
   // flight, or a slow backend gets a burst and the same page is appended twice.
