@@ -1,0 +1,59 @@
+src/DependencyInjection/DisableHttpServerPushPass.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/DependencyInjection/ImportClosure.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/DependencyInjection/ListCacheReleasePass.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/DependencyInjection/ReaderOutputSources.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/DependencyInjection/ReaderOutputVersionPass.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/DependencyInjection/SourceFiles.php
+	tests/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettingsTest.php
+src/Entity/GrafanaSettings.php
+	tests/Controller/MaintenanceControllerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/TrendingStoryRepositoryTest.php
+	tests/Service/Content/LinkCard/ShareLinkCardsTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationWinnerRankerTest.php
+	tests/Service/Curation/Trending/TrendingStoriesTest.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/TrendingStoryRepositoryTest.php
+	tests/Service/Content/LinkCard/ShareLinkCardsTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationWinnerRankerTest.php
+	tests/Service/Curation/Trending/TrendingStoriesTest.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/ReaderAuditCommandTest.php
+	tests/Command/ResetUserPasswordCommandTest.php
+	tests/Doctrine/LatestInstantFunctionTest.php
+	tests/Entity/EntryCanonicalItemTest.php
+	tests/Entity/UserPasskeyTest.php
+	tests/Repository/ExportableSubscriptionsTest.php
+	tests/Repository/KnownSocialCollectionRepositoryTest.php
+	tests/Repository/ProfileRunRepositoryTest.php
+	tests/Repository/TagTreeRepositoryTest.php
+	tests/Service/Content/ReaderAudit/AuditUserResolverTest.php
+	tests/Service/Curation/Recommendation/Run/ProviderCallHeartbeat/SweepStreamHeartbeatTest.php
+	tests/Service/Foundation/Persistence/ManagerReopenerTest.php
+	tests/Service/Identity/OAuth/OAuthProviderWiringTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/ListCache/ListCachePoolTest.php
+	tests/Service/Library/Opml/OpmlPreviewerTest.php
+	tests/Service/Library/Search/Membership/SavedSearchRematchTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/EntryStateLineTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/RulesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/TrendingTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/YourStreamTickSweepTest.php
+	tests/Service/Operations/Settings/PasskeyRelyingParty/ConfiguredPasskeyRelyingPartyTest.php
+	tests/Service/Operations/Worker/RebuildSearchIndexInWorkerTest.php
+	tests/Service/Social/Bluesky/BlueskyProfilePicturesTest.php
+	tests/Service/Social/Bluesky/HiddenProfileAccountOnlyFeedTest.php
+	tests/Service/Sourcing/Catalog/BundledCatalogTest.php
+	tests/Service/Sourcing/Catalog/CatalogImporterTest.php
+	tests/Service/Sourcing/Catalog/CatalogUrlCheckerTest.php
+	tests/Service/Sourcing/Preview/PreviewedDiscoveryTest.php
