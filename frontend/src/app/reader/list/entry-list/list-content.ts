@@ -11,7 +11,7 @@ import {
 import { planMagazine } from '../magazine/magazine-planner';
 import { REVEAL_STEP, isAppendedPage } from '../paging';
 import { ListItem, leadOf } from '../../state/list-item';
-import { Selection, isSingleStreamView, listOrderOf } from '../../query/query';
+import { Selection, isSingleStreamView, listOrderOf, trendingWindowOf } from '../../query/query';
 import { sameMembers } from '../../state/same-members';
 import { isSavedFeed, isSocialFeed } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
@@ -82,16 +82,17 @@ export class ListContent {
   readonly blocks = computed<ListBlock[]>(() => {
     // Only multi-feed views collapse same-source runs into a group widget; a
     // single-stream view (a feed, or the for-you list) must not.
-    const collapse = {
+    const viewRules = {
       grouping: !isSingleStreamView(this.options.selection()),
       uncollapsibleSources: this.uncollapsibleSources(),
+      ranked: trendingWindowOf(this.options.selection()) !== null,
     };
     const complete = !this.options.hasMore() && this.fullyRevealed();
     const segments = this.segments();
     return segments.flatMap(({ divider, items }, index) => [
       ...(divider === null ? [] : [divider]),
       ...planMagazine({
-        ...collapse,
+        ...viewRules,
         items,
         complete: index === segments.length - 1 ? complete : true,
       }),

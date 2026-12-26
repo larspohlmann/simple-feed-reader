@@ -3338,6 +3338,23 @@ describe('EntryListComponent', () => {
       });
     });
 
+    it('keeps the ranking although the second story has the larger picture (#3287)', () => {
+      const pictured = (id: number, imageWidth: number): EntryDto =>
+        entry(id, { imageUrl: `https://i/${id}.jpg`, imageWidth, imageHeight: imageWidth / 1.5 });
+      const stories = [
+        { ...storyLedBy(pictured(1, 240), 41), title: 'Ranked first' },
+        { ...storyLedBy(pictured(2, 1024), 42), title: 'Ranked second' },
+      ];
+      const element = mount({ selection: trending(), layout: 'magazine', items: stories })
+        .nativeElement as HTMLElement;
+
+      const titles = Array.from(
+        element.querySelectorAll('.row-slot app-story-title .title'),
+        (title) => title.textContent!.trim(),
+      );
+      expect(titles).toEqual(['Ranked first', 'Ranked second']);
+    });
+
     it('offers no mark-above-read', () => {
       const fixture = mount({ selection: trending(), canMarkAllRead: false });
       fixture.detectChanges();

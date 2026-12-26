@@ -39,6 +39,8 @@ export interface MagazinePlanInput {
   complete: boolean;
   /** Subscriptions whose runs never collapse into a group widget. */
   uncollapsibleSources?: ReadonlySet<number>;
+  /** The order is the list's ranking: no entry moves ahead of another. */
+  ranked?: boolean;
 }
 
 /** The fixed leading window for the template-FAMILY choice
@@ -112,6 +114,7 @@ interface PlanPass {
   readonly complete: boolean;
   readonly collapseEnabled: boolean;
   readonly uncollapsibleSources: ReadonlySet<number>;
+  readonly ranked: boolean;
   readonly blocks: MagazineBlock[];
   page: number;
 }
@@ -129,19 +132,21 @@ export function planMagazine(input: MagazinePlanInput): MagazineBlock[] {
 }
 
 function startPass(input: MagazinePlanInput): PlanPass {
-  const { items, grouping, complete, uncollapsibleSources = new Set<number>() } = input;
+  const { items, grouping, complete, ranked = false } = input;
+  const { uncollapsibleSources = new Set<number>() } = input;
   const cards = items.map((item) => ({ entry: leadOf(item), story: storyOf(item) }));
   const entries = cards.map(({ entry }) => entry);
   const useTextFamily = prefersTextFamily(entries.slice(0, LEADING_WINDOW));
   return {
     // Land the reader on a picture: the image family pulls the nearest image entry
     // to the front when the first are image-less. The text family opens on a
-    // headline by design, so it keeps strict order.
-    ordered: useTextFamily ? cards : leadWithImage(cards),
+    // headline by design, and a ranked list opens on its first, so both keep strict order.
+    ordered: useTextFamily || ranked ? cards : leadWithImage(cards),
     family: useTextFamily ? TEXT_FAMILY : IMAGE_FAMILY,
     complete,
     collapseEnabled: grouping && activeSourceCount(entries) >= MIN_VIEW_SOURCES,
     uncollapsibleSources,
+    ranked,
     blocks: [],
     page: 0,
   };
@@ -271,7 +276,8 @@ function layOutPage(
     layout,
   );
   const budgeted = withinBudget(wanted, layout, (kind) => DEMOTION[kind]);
-  const assigned = withinBudget(assign(budgeted, slice, layout), layout, (kind, position) =>
+  if (!pass.ranked) reachAhead(budgeted, slice, layout);
+  const assigned = withinBudget(settleSlots(budgeted, slice, layout), layout, (kind, position) =>
     settle(DEMOTION[kind], slice[position].entry, layout),
   );
 
@@ -322,9 +328,9 @@ function emitPages(pass: PlanPass, items: BlockCard[]): void {
 }
 
 /** Demote the tallest unpinned slot `demote` can shorten, one step at a time, until the page,
- *  pinned share blocks included, fits the height cap. Before `assign` the wanted kinds step down the
- *  plain ladder, which also picks the slot its look-ahead fills; after it the settled kinds re-settle
- *  for their entry, so `settle` cannot lift a page back over the cap. */
+ *  pinned share blocks included, fits the height cap. First the wanted kinds step down the plain
+ *  ladder, which also picks the slot `reachAhead` fills; then the settled kinds re-settle for their
+ *  entry, so `settle` cannot lift a page back over the cap. */
 function withinBudget(
   kinds: TemplateKind[],
   layout: PageLayout,
@@ -352,31 +358,34 @@ function withinBudget(
 /**
  * Entries fill slots IN ORDER — chronological by contract. The one exception is
  * the tallest unpinned slot, which may reach up to LOOK_AHEAD ahead for an entry that
- * fits it (bounded, so nothing visibly jumps). Any slot that still can't fill
- * demotes TRANSITIVELY; a text slot given a picture promotes (`settle`). The reach
- * stops at a share that claims its own block, so every pinned slot keeps the entry it was pinned for.
+ * fits it (bounded, so nothing visibly jumps). The reach stops at a share that claims
+ * its own block, so every pinned slot keeps the entry it was pinned for.
  */
-function assign(kinds: TemplateKind[], slice: BlockCard[], layout: PageLayout): TemplateKind[] {
+function reachAhead(kinds: TemplateKind[], slice: BlockCard[], layout: PageLayout): void {
   const { pinned } = layout;
-  const order = [...slice];
   const tallest = tallestWhere(kinds, (_kind, position) => pinned[position] === null);
+  if (tallest === null || layout.fit(kinds[tallest], slice[tallest].entry)) return;
 
-  if (tallest !== null && !layout.fit(kinds[tallest], order[tallest].entry)) {
-    const limit = Math.min(order.length, tallest + LOOK_AHEAD + 1);
-    for (let index = tallest + 1; index < limit; index++) {
-      if (pinned[index] !== null) break;
-      if (layout.fit(kinds[tallest], order[index].entry)) {
-        const [picked] = order.splice(index, 1);
-        order.splice(tallest, 0, picked);
-        break;
-      }
+  const limit = Math.min(slice.length, tallest + LOOK_AHEAD + 1);
+  for (let index = tallest + 1; index < limit; index++) {
+    if (pinned[index] !== null) break;
+    if (layout.fit(kinds[tallest], slice[index].entry)) {
+      const [picked] = slice.splice(index, 1);
+      slice.splice(tallest, 0, picked);
+      break;
     }
   }
+}
 
-  slice.splice(0, slice.length, ...order);
-
+/** Any unpinned slot its entry cannot fill demotes TRANSITIVELY; a text slot given a
+ *  picture promotes (`settle`). */
+function settleSlots(
+  kinds: TemplateKind[],
+  slice: BlockCard[],
+  layout: PageLayout,
+): TemplateKind[] {
   return kinds.map((kind, position) =>
-    pinned[position] === null ? settle(kind, order[position].entry, layout) : kind,
+    layout.pinned[position] === null ? settle(kind, slice[position].entry, layout) : kind,
   );
 }
 

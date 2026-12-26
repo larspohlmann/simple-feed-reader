@@ -560,7 +560,9 @@ layout too, with "Rising" as its tooltip (#3279). Where the counts and
 the actions, the envelope of a followed story included, do not fit on one line,
 "Last 24 h:" shortens to "24h" (#3279). A row too long even for that breaks
 from the start, so a follow does not move it; only within a few pixels, where the
-short label saves less than the envelope takes, it still does. Airy
+short label saves less than the envelope takes, it still does. Trending is
+planned `ranked` (#3287), so a small picture gets a smaller block and never costs a
+story its place. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block
 divider's place, the synopsis is italic, Hide, Follow and the digest envelope
 are bare, and a `--surface-0` band crosses the sheet between two stories
