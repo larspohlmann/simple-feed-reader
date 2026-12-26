@@ -204,7 +204,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - With an LLM, each story gets its own headline and a short
   synopsis; without one, its most representative headline stands.
 - Follow a story to keep it in the sidebar, hide one you don't care about, or
-  turn Trending off in Settings → Trending.
+  turn Trending off in Settings → Trending. A followed story also shows an
+  envelope that switches it in and out of the digest mail.
 
 ## Your stream
 

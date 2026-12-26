@@ -25,7 +25,8 @@ import { OpenStory } from '../../state/open-story';
 import { StoryUnreadStore } from '../../state/story-unread.store';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { TrendingHideAction } from '../../trending/trending-hide-action';
-import { StorySources } from '../../trending/trending.models';
+import { StoryDigest } from '../../trending/story-digest';
+import { StoryRef, StorySources } from '../../trending/trending.models';
 import { TestListContext } from '../../../../testing/list-context-testing';
 import { ListCover } from '../list-cover';
 import { ListHeading } from '../list-heading.service';
@@ -99,6 +100,10 @@ describe('StoryLayerComponent (#2329)', () => {
   let returnsToList: ReturnType<typeof signal<boolean>>;
   let toggleOpen: jest.Mock;
   let hideRun: jest.Mock;
+  let digestInclusion: jest.Mock<boolean | null, [StoryRef]>;
+  let toggleDigest: jest.Mock;
+  const following = signal(false);
+  const inclusion = signal<boolean | null>(null);
   let setOrder: jest.Mock;
   let setUnreadOnly: jest.Mock;
   let confirmMarkAllRead: jest.Mock;
@@ -129,6 +134,8 @@ describe('StoryLayerComponent (#2329)', () => {
     returnsToList = signal(true);
     toggleOpen = jest.fn();
     hideRun = jest.fn();
+    digestInclusion = jest.fn<boolean | null, [StoryRef]>(() => inclusion());
+    toggleDigest = jest.fn();
     setOrder = jest.fn();
     setUnreadOnly = jest.fn();
     confirmMarkAllRead = jest.fn();
@@ -145,6 +152,7 @@ describe('StoryLayerComponent (#2329)', () => {
         },
         { provide: StoryOverlay, useValue: { close, open: overlayOpen, returnsToList } },
         { provide: TrendingHideAction, useValue: { run: hideRun } },
+        { provide: StoryDigest, useValue: { inclusion: digestInclusion, toggle: toggleDigest } },
         { provide: ListOrderService, useValue: { set: setOrder } },
         { provide: ListPreferences, useValue: { setUnreadOnly } },
         {
@@ -172,7 +180,7 @@ describe('StoryLayerComponent (#2329)', () => {
           { provide: ListContext, useValue: context },
           { provide: ListHeading, useValue: heading },
           { provide: FollowedStoryVisit, useValue: { newSinceVisitIds: signal(new Set()) } },
-          { provide: StoryFollowing, useValue: { following: signal(false), toggleOpen } },
+          { provide: StoryFollowing, useValue: { following, toggleOpen } },
           {
             provide: OpenStory,
             useValue: {
@@ -206,6 +214,8 @@ describe('StoryLayerComponent (#2329)', () => {
     title.set(null);
     synopsis.set(null);
     sources.set(null);
+    following.set(false);
+    inclusion.set(null);
     TestBed.resetTestingModule();
   });
 
@@ -400,6 +410,25 @@ describe('StoryLayerComponent (#2329)', () => {
       mountCard().querySelectorAll<HTMLButtonElement>('.story-foot button')[1].click();
 
       expect(toggleOpen).toHaveBeenCalled();
+    });
+
+    it('adds the digest switch to a followed story and switches it', () => {
+      following.set(true);
+      inclusion.set(false);
+      const card = mountCard();
+
+      const foot = [...card.querySelectorAll<HTMLButtonElement>('.story-foot button')];
+      expect(foot.map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Hide story',
+        'Unfollow story',
+        'Include in digest',
+      ]);
+
+      foot[2].click();
+
+      const openStory = expect.objectContaining({ id: 42 });
+      expect(digestInclusion).toHaveBeenLastCalledWith(openStory);
+      expect(toggleDigest).toHaveBeenCalledWith(openStory);
     });
 
     it('hides the story on the list beneath and closes the layer', () => {

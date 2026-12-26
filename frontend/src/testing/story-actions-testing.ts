@@ -11,6 +11,8 @@ export function provideStoryActions(kind: SelectionKind = 'trending'): Provider[
           follow: jest.fn(),
           hide: jest.fn(),
           isFollowed: jest.fn((story: Pick<TrendingStoryDto, 'id' | 'followed'>) => story.followed),
+          digestInclusion: jest.fn(() => null),
+          toggleDigest: jest.fn(),
         }
       : null;
   return [{ provide: STORY_ACTIONS, useValue: signal(actions) }];

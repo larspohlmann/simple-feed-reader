@@ -6,7 +6,7 @@ import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.dir
 import { StoryRef } from '../trending.models';
 import { STORY_ACTIONS } from './story-actions';
 
-/** Hide and Follow for a Trending story (#2017, #2128) on its title card, a Trending card's or its page's (#2442). */
+/** Hide, Follow and the digest switch (#3275) for a Trending story (#2017, #2128) on its title card, a Trending card's or its page's (#2442). */
 @Component({
   selector: 'app-story-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +22,11 @@ export class StoryActionsComponent {
   protected readonly actions = computed(() => {
     const actions = this.provided?.();
     if (!actions) return null;
-    return { followed: actions.isFollowed(this.story()), actions };
+    const story = this.story();
+    return {
+      followed: actions.isFollowed(story),
+      inDigest: actions.digestInclusion(story),
+      actions,
+    };
   });
 }

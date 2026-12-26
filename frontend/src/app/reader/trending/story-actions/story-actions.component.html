@@ -1,5 +1,6 @@
 @if (actions(); as shown) {
   @let followed = shown.followed;
+  @let inDigest = shown.inDigest;
   <span class="story-actions" role="group" [attr.aria-label]="'reader.storyActions' | transloco">
     <button
       type="button"
@@ -32,5 +33,20 @@
         [fill]="followed"
       />
     </button>
+    @if (inDigest !== null) {
+      <button
+        type="button"
+        appIconButton
+        class="boxed round"
+        [appFlagToggle]="inDigest"
+        [attr.aria-label]="'reader.digest.include' | transloco"
+        [attr.title]="(inDigest ? 'reader.digest.included' : 'reader.digest.include') | transloco"
+        (click)="$event.stopPropagation(); shown.actions.toggleDigest(story())"
+        (keydown.enter)="$event.stopPropagation()"
+        (keydown.space)="$event.stopPropagation()"
+      >
+        <app-icon name="mail" size="sm" />
+      </button>
+    }
   </span>
 }
