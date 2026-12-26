@@ -6,6 +6,7 @@ namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\DigestSettings;
 use App\Entity\User;
+use App\Repository\EntryCopyRepository;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Library\Search\DigestSource\SavedSearchDigestSource;
@@ -185,6 +186,7 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
         return new DigestComposer(
             [$source, self::getContainer()->get(SavedSearchDigestSource::class)],
             self::getContainer()->get(EntryListRepository::class),
+            self::getContainer()->get(EntryCopyRepository::class),
             self::getContainer()->get(DigestLinkBuilder::class),
         );
     }

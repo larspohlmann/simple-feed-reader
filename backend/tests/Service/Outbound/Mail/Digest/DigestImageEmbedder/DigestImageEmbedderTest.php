@@ -11,9 +11,9 @@ use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
 use App\Service\Outbound\Image\Model\DownloadedImageModel;
 use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedder;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageGroupModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -26,11 +26,11 @@ final class DigestImageEmbedderTest extends TestCase
         return new DigestEntryModel('T', 'Feed', '', 'https://example.com/e', null, $imageUrl, $faviconUrl);
     }
 
-    private function page(DigestEntryModel ...$cards): DigestPageModel
+    private function model(DigestEntryModel ...$cards): DigestModel
     {
         $list = array_values($cards);
 
-        return new DigestPageModel([new DigestPageGroupModel('t', \count($list), $list, 0, '')], \count($list), '');
+        return new DigestModel([new DigestGroupModel('t', \count($list), $list, '')], \count($list), '');
     }
 
     private function embeddedFor(DigestImageSetModel $set, string $url): EmbeddedImageModel
@@ -57,7 +57,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->page(
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
             $this->card('https://cdn/1.jpg', 'https://site/favicon.ico'),
             $this->card('https://cdn/2.jpg', 'https://site/favicon.ico'),
         ));
@@ -84,7 +84,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->page(
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
             $this->card('https://cdn/bad.jpg', 'https://site/favicon.ico'),
         ));
 
@@ -113,7 +113,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->page(
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
             $this->card('https://cdn/1.jpg', 'https://site/bad.ico'),
         ));
 
@@ -130,7 +130,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
         $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->page($this->card(null, 'https://site/favicon.ico')));
+            ->embed($this->model($this->card(null, 'https://site/favicon.ico')));
 
         $image = $this->embeddedFor($set, 'https://site/favicon.ico');
         self::assertSame('image/png', $image->contentType);
@@ -146,7 +146,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
         $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->page($this->card('https://cdn/1.jpg', null)));
+            ->embed($this->model($this->card('https://cdn/1.jpg', null)));
 
         $image = $this->embeddedFor($set, 'https://cdn/1.jpg');
         self::assertSame('image/jpeg', $image->contentType);
@@ -161,7 +161,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->page(
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
             $this->card('https://shared/pic', null),
             $this->card(null, 'https://shared/pic'),
         ));
@@ -178,7 +178,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->page(
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
             $this->card(null, 'https://shared/pic'),
             $this->card('https://shared/pic', null),
         ));
@@ -196,7 +196,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
 
         $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->page($this->card($url, null)));
+            ->embed($this->model($this->card($url, null)));
 
         self::assertSame('img' . substr(hash('xxh128', $url), 0, 16), $set->findCid($url));
     }
@@ -209,7 +209,7 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willThrowException(new ImageProcessingException('broken image'));
 
         $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->page($this->card('https://cdn/broken.jpg', null)));
+            ->embed($this->model($this->card('https://cdn/broken.jpg', null)));
 
         self::assertNull($set->findCid('https://cdn/broken.jpg'));
         self::assertCount(0, $set->images);
@@ -227,6 +227,6 @@ final class DigestImageEmbedderTest extends TestCase
         );
 
         (new DigestImageEmbedder($downloader, $resizer, $logger))
-            ->embed($this->page($this->card('https://cdn/broken.jpg', null)));
+            ->embed($this->model($this->card('https://cdn/broken.jpg', null)));
     }
 }

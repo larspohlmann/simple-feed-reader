@@ -118,12 +118,21 @@ final class DigestTextRendererTest extends TestCase
     public function testUntitledEntryIsListedByItsFeedName(): void
     {
         $entry = new DigestEntryModel('', 'Rust Blog', '', 'https://example.com/1', null, null, null);
-        $group = new DigestGroupModel('rust', 1, [$entry], false, '');
+        $group = new DigestGroupModel('rust', 1, [$entry], '');
 
         $rendered = $this->renderer->render(new DigestModel([$group], 1, ''), 'en');
 
         self::assertStringContainsString("• Rust Blog\n", $rendered->body);
         self::assertStringNotContainsString('—', $rendered->body);
+    }
+
+    public function testAGroupWithoutAPlaceIsItsHeadingAndItsLink(): void
+    {
+        $group = new DigestGroupModel('rust', 3, [], 'https://reader.example/digest?q=rust');
+
+        $body = $this->renderer->render(new DigestModel([$group], 3, ''), 'en')->body;
+
+        self::assertStringContainsString("rust (3)\n+ more → https://reader.example/digest?q=rust\n\n", $body);
     }
 
     private function twoGroupModel(): DigestModel
@@ -140,12 +149,13 @@ final class DigestTextRendererTest extends TestCase
             ),
             new DigestEntryModel('Second post', 'Rust Blog', '', 'https://example.com/2', null, null, null),
         ];
-        $rust = new DigestGroupModel('rust', 5, $rustEntries, true, 'https://reader.example/digest?q=rust');
+        $rust = new DigestGroupModel('rust', 5, $rustEntries, 'https://reader.example/digest?q=rust');
 
         $golangEntries = [
             new DigestEntryModel('Golang release', 'Go Blog', '', 'https://example.com/3', null, null, null),
+            new DigestEntryModel('Golang patch', 'Go Blog', '', 'https://example.com/4', null, null, null),
         ];
-        $golang = new DigestGroupModel('golang', 2, $golangEntries, false, '');
+        $golang = new DigestGroupModel('golang', 2, $golangEntries, '');
 
         return new DigestModel([$rust, $golang], 7, '');
     }

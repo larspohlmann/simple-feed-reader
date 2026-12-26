@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Outbound\Mail\Digest;
 
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageGroupModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use Psr\Clock\ClockInterface;
 use Twig\Environment;
 
-/** Shapes a capped DigestPageModel into the context of templates/emails/digest/, which own the markup and styles. */
+/** Shapes a DigestModel into the context of templates/emails/digest/, which own the markup and styles. */
 final readonly class DigestHtmlRenderer
 {
     public const string LOGO_CID = 'digestlogo';
@@ -23,25 +23,25 @@ final readonly class DigestHtmlRenderer
     ) {
     }
 
-    public function render(DigestPageModel $page, DigestImageSetModel $images, string $locale): string
+    public function render(DigestModel $model, DigestImageSetModel $images, string $locale): string
     {
         $dateFormatter = new \IntlDateFormatter($locale, \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT, 'UTC');
-        $group = fn (DigestPageGroupModel $group): array => $this->group($group, $images, $dateFormatter);
+        $group = fn (DigestGroupModel $group): array => $this->group($group, $images, $dateFormatter);
 
         return $this->twig->render('emails/digest/digest.html.twig', [
             'locale' => $locale,
             'today' => $this->today($locale),
-            'totalCount' => $page->totalCount,
+            'totalCount' => $model->totalCount,
             'logoCid' => self::LOGO_CID,
-            'openReaderUrl' => $page->openReaderUrl,
+            'openReaderUrl' => $model->openReaderUrl,
             'settingsUrl' => $this->links->settingsUrl(),
-            'groups' => array_map($group, $page->groups),
+            'groups' => array_map($group, $model->groups),
         ]);
     }
 
     /** @return array<string, mixed> */
     private function group(
-        DigestPageGroupModel $group,
+        DigestGroupModel $group,
         DigestImageSetModel $images,
         \IntlDateFormatter $dateFormatter,
     ): array {
@@ -50,9 +50,9 @@ final readonly class DigestHtmlRenderer
         return [
             'title' => $group->title,
             'totalCount' => $group->totalCount,
-            'remaining' => $group->remaining,
+            'remaining' => $group->countRemaining(),
             'moreUrl' => $group->moreUrl,
-            'cards' => array_map($card, $group->cards),
+            'cards' => array_map($card, $group->entries),
         ];
     }
 

@@ -12,7 +12,6 @@ use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInte
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
@@ -43,7 +42,6 @@ final class DigestMailFactoryTest extends TestCase
         $embedder->method('embed')->willReturn($set);
 
         return new DigestMailFactory(
-            new DigestPageFactory(),
             $embedder,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
@@ -69,9 +67,28 @@ final class DigestMailFactoryTest extends TestCase
             null,
         );
 
-        $group = new DigestGroupModel('rust', 1, [$entry], false, 'https://reader.example/?q=rust');
+        $group = new DigestGroupModel('rust', 1, [$entry], 'https://reader.example/?q=rust');
 
         return new DigestModel([$group], 1, 'https://reader.example/');
+    }
+
+    public function testBothFormatsShowTheSameArticles(): void
+    {
+        $urls = array_map(static fn (int $index): string => 'https://reader.example/?entry=' . $index, range(101, 112));
+        $entries = array_map(
+            static fn (string $url): DigestEntryModel
+                => new DigestEntryModel('Post', 'Feed', '', $url, null, null, null),
+            $urls,
+        );
+        $model = new DigestModel([new DigestGroupModel('rust', 12, $entries, '')], 12, '');
+
+        $email = $this->factory(new DigestImageSetModel([], []))
+            ->build($this->settings(DigestFormat::Html), $model);
+
+        foreach ($urls as $url) {
+            self::assertStringContainsString($url, (string) $email->getHtmlBody());
+            self::assertStringContainsString($url, (string) $email->getTextBody());
+        }
     }
 
     private function settings(DigestFormat $format): DigestSettings

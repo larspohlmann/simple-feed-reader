@@ -13,7 +13,6 @@ use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailer;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
@@ -57,7 +56,6 @@ final class DigestMailerTest extends TestCase
         $embedder->method('embed')->willReturn(new DigestImageSetModel([], []));
 
         $builder = new DigestMailFactory(
-            new DigestPageFactory(),
             $embedder,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
@@ -86,7 +84,7 @@ final class DigestMailerTest extends TestCase
                 null,
             ),
         ];
-        $group = new DigestGroupModel('rust', 1, $entries, false, '');
+        $group = new DigestGroupModel('rust', 1, $entries, '');
 
         return new DigestModel([$group], 1, '');
     }

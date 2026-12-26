@@ -39,19 +39,14 @@ final readonly class DigestTextRenderer
             $locale,
         );
 
-        $lines = array_map(fn (DigestEntryModel $entry): string => $this->entry($entry), $group->entries);
-        $block = $heading . "\n" . implode("\n", $lines);
+        $entries = array_map(fn (DigestEntryModel $entry): string => $this->entry($entry), $group->entries);
+        $lines = [$heading, ...$entries];
 
-        if (!$group->hasMore) {
-            return $block;
+        if ($group->countRemaining() > 0) {
+            $lines[] = $this->translator->trans('digest.more', ['%url%' => $group->moreUrl], 'emails', $locale);
         }
 
-        return $block . "\n" . $this->translator->trans(
-            'digest.more',
-            ['%url%' => $group->moreUrl],
-            'emails',
-            $locale,
-        );
+        return implode("\n", $lines);
     }
 
     private function entry(DigestEntryModel $entry): string

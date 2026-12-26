@@ -15,7 +15,6 @@ use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailer;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\SendTestDigest;
@@ -142,7 +141,6 @@ final class SendTestDigestTest extends DbTestCase
         $embedder->method('embed')->willReturn(new DigestImageSetModel([], []));
 
         $builder = new DigestMailFactory(
-            new DigestPageFactory(),
             $embedder,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(

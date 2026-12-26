@@ -7,9 +7,9 @@ namespace App\Tests\Service\Outbound\Mail\Digest;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageGroupModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,20 +53,19 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testRendersCardWithImageAndTheEntryLink(): void
     {
-        $group = new DigestPageGroupModel(
+        $group = new DigestGroupModel(
             'Thailand',
             10,
-            [$this->card('Thailand-Urlaub', 'https://cdn/1.jpg')],
-            7,
+            array_fill(0, 3, $this->card('Thailand-Urlaub', 'https://cdn/1.jpg')),
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([$group], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
         );
 
-        $html = $this->renderer()->render($page, $images, 'en');
+        $html = $this->renderer()->render($model, $images, 'en');
 
         self::assertStringContainsString('Thailand-Urlaub', $html);
         self::assertStringContainsString('https://reader.example/?entry=1', $html);
@@ -79,17 +78,16 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testTextOnlyCardHasNoImgTag(): void
     {
-        $group = new DigestPageGroupModel(
+        $group = new DigestGroupModel(
             'Thailand',
             1,
             [$this->card('No image here', null)],
-            0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
         $images = new DigestImageSetModel([], ['https://site/favicon.ico' => 'imgFAV']);
 
-        $html = $this->renderer()->render($page, $images, 'en');
+        $html = $this->renderer()->render($model, $images, 'en');
 
         self::assertStringContainsString('No image here', $html);
         self::assertStringNotContainsString('cid:imgABC', $html);
@@ -97,10 +95,10 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testOverflowGroupRendersHeadingAndMoreLinkOnly(): void
     {
-        $group = new DigestPageGroupModel('Bundesliga', 12, [], 12, 'https://reader.example/?q=Bundesliga');
-        $page = new DigestPageModel([$group], 12, 'https://reader.example/');
+        $group = new DigestGroupModel('Bundesliga', 12, [], 'https://reader.example/?q=Bundesliga');
+        $model = new DigestModel([$group], 12, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('Bundesliga (12)', $html);
         self::assertStringContainsString('+12 more in "Bundesliga"', $html);
@@ -108,28 +106,29 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testZeroRemainingRendersNoMoreLink(): void
     {
-        $group = new DigestPageGroupModel('Thailand', 1, [], 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $entries = [$this->card('All shown', null)];
+        $group = new DigestGroupModel('Thailand', 1, $entries, 'https://reader.example/?q=Thailand');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringNotContainsString('more in', $html);
     }
 
     public function testHeaderShowsTheTotalEntryCount(): void
     {
-        $page = new DigestPageModel([], 22, 'https://reader.example/');
+        $model = new DigestModel([], 22, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('22 new entries', $html);
     }
 
     public function testTheHeaderIsDatedByTheInjectedClock(): void
     {
-        $page = new DigestPageModel([], 1, 'https://reader.example/');
+        $model = new DigestModel([], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         $clockDay = (new \IntlDateFormatter('en', \IntlDateFormatter::FULL, \IntlDateFormatter::NONE, 'UTC'))
             ->format(new \DateTimeImmutable('2026-08-30T12:00:00Z'));
@@ -139,11 +138,11 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testGroupHeadingShowsTermAndItsCount(): void
     {
-        $group = new DigestPageGroupModel('Thailand', 10, [], 0, 'https://reader.example/?q=Thailand');
+        $group = new DigestGroupModel('Thailand', 10, [], 'https://reader.example/?q=Thailand');
 
-        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([$group], 10, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('Thailand (10)', $html);
     }
@@ -151,9 +150,9 @@ final class DigestHtmlRendererTest extends TestCase
     #[DataProvider('provideSettingsLinkLabels')]
     public function testFooterCarriesTheSettingsLink(string $locale, string $label): void
     {
-        $page = new DigestPageModel([], 0, 'https://reader.example/');
+        $model = new DigestModel([], 0, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), $locale);
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), $locale);
 
         self::assertMatchesRegularExpression(
             '~<a href="https://reader\.example/settings/email-digest"[^>]*>' . preg_quote($label, '~') . '</a>~',
@@ -172,20 +171,19 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testRenderedPageCarriesAllFourBodySectionsInOrder(): void
     {
-        $group = new DigestPageGroupModel(
+        $group = new DigestGroupModel(
             'Thailand',
             10,
-            [$this->card('Thailand-Urlaub', 'https://cdn/1.jpg')],
-            7,
+            array_fill(0, 3, $this->card('Thailand-Urlaub', 'https://cdn/1.jpg')),
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([$group], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
         );
 
-        $html = $this->renderer()->render($page, $images, 'en');
+        $html = $this->renderer()->render($model, $images, 'en');
 
         $headerPosition = strpos($html, 'simple feed reader');
         $introPosition = strpos($html, 'saved searches');
@@ -203,9 +201,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testDocumentIsMobileReadyWithViewportAndOutlookGhostTable(): void
     {
-        $page = new DigestPageModel([], 0, 'https://reader.example/');
+        $model = new DigestModel([], 0, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('<meta name="viewport" content="width=device-width,initial-scale=1">', $html);
         self::assertStringContainsString('text-size-adjust: 100%', $html);
@@ -218,9 +216,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testSheetIsFluidWithMaxWidthAndTightOuterFrame(): void
     {
-        $page = new DigestPageModel([], 0, 'https://reader.example/');
+        $model = new DigestModel([], 0, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         // width:100% must sit beside max-width so Apple Mail fills the screen
         // instead of shrinking the sheet to its content width (#886).
@@ -230,25 +228,24 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testBodyDeclaresZeroPaddingSoIphoneMailDropsItsReadingInset(): void
     {
-        $page = new DigestPageModel([], 0, 'https://reader.example/');
+        $model = new DigestModel([], 0, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertMatchesRegularExpression('/<body[^>]+style="[^"]*\bpadding: 0;/', $html);
     }
 
     public function testStylesAreInlinedOntoElements(): void
     {
-        $group = new DigestPageGroupModel(
+        $group = new DigestGroupModel(
             'Thailand',
             1,
             [$this->card('Thailand-Urlaub', null)],
-            0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertMatchesRegularExpression(
             '/<a[^>]+style="[^"]*font-size: 16px[^"]*"[^>]*>Thailand-Urlaub<\/a>/',
@@ -258,16 +255,15 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testTitleTextIsHtmlEscaped(): void
     {
-        $group = new DigestPageGroupModel(
+        $group = new DigestGroupModel(
             'Thailand',
             1,
             [$this->card('<script>alert(1)</script>', null)],
-            0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringNotContainsString('<script>alert(1)</script>', $html);
         self::assertStringContainsString('&lt;script&gt;', $html);
@@ -284,20 +280,20 @@ final class DigestHtmlRendererTest extends TestCase
             null,
             null,
         );
-        $group = new DigestPageGroupModel('Thailand', 1, [$card], 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $group = new DigestGroupModel('Thailand', 1, [$card], 'https://reader.example/?q=Thailand');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString("Broken \u{FFFD} title", $html);
     }
 
     public function testAStoryTitleIsShownAsText(): void
     {
-        $group = new DigestPageGroupModel('Q&A <b>"live"</b>', 1, [], 1, 'https://reader.example/trending/stories/1');
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $group = new DigestGroupModel('Q&A <b>"live"</b>', 1, [], 'https://reader.example/trending/stories/1');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('Q&amp;A &lt;b&gt;', $html);
         self::assertStringNotContainsString('<b>', $html);
@@ -305,9 +301,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testTheOpenReaderLinkIsThePages(): void
     {
-        $page = new DigestPageModel([], 0, 'https://reader.example/start');
+        $model = new DigestModel([], 0, 'https://reader.example/start');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertMatchesRegularExpression('#<a href="https://reader\.example/start" class="open-reader"#', $html);
     }
@@ -315,10 +311,10 @@ final class DigestHtmlRendererTest extends TestCase
     public function testUntitledEntryLinksWithTheFeedName(): void
     {
         $cards = [$this->card('', null)];
-        $group = new DigestPageGroupModel('Thailand', 1, $cards, 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+        $group = new DigestGroupModel('Thailand', 1, $cards, 'https://reader.example/?q=Thailand');
+        $model = new DigestModel([$group], 1, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
         self::assertMatchesRegularExpression('/class="card-title"[^>]*>ZDFheute<\/a>/', $html);
     }
