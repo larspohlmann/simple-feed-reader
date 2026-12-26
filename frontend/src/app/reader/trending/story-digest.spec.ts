@@ -132,6 +132,7 @@ describe('StoryDigest (#3275)', () => {
     it('sends nothing for a choice taken back before its row is there', () => {
       const storyDigest = follow();
       storyDigest.toggle(story);
+      expect(storyDigest.inclusion(story)).toBe(true);
       storyDigest.toggle(story);
 
       followAnswer.next();
@@ -139,6 +140,41 @@ describe('StoryDigest (#3275)', () => {
 
       expect(storyDigest.inclusion(story)).toBe(false);
       expect(setStoryInDigest).not.toHaveBeenCalled();
+    });
+
+    it('hands a choice to the row a poll brings while the follow is still out', () => {
+      const saved = new Subject<void>();
+      setStoryInDigest.mockReturnValue(saved);
+      const storyDigest = follow();
+      const followedStories = TestBed.inject(FollowedStoriesStore);
+      const shownInSidebar = () => followedStories.byId(3)?.includeInDigest;
+      storyDigest.toggle(story);
+
+      followedStories.load();
+      reload.next({ stories: [aFollowedStoryWire({ id: 3 })] });
+      expect([storyDigest.inclusion(story), shownInSidebar()]).toEqual([true, true]);
+
+      followedStories.setIncludeInDigest(3, false);
+      expect([storyDigest.inclusion(story), shownInSidebar()]).toEqual([false, false]);
+
+      saved.next();
+      expect(setStoryInDigest.mock.calls).toEqual([
+        [3, true],
+        [3, false],
+      ]);
+    });
+
+    it('sends a choice with the next load when the one after the follow fails', () => {
+      const storyDigest = follow();
+      storyDigest.toggle(story);
+      followAnswer.next();
+      reload.error(new Error('down'));
+      expect(storyDigest.inclusion(story)).toBe(true);
+
+      TestBed.inject(FollowedStoriesStore).load();
+
+      expect(storyDigest.inclusion(story)).toBe(true);
+      expect(setStoryInDigest.mock.calls).toEqual([[3, true]]);
     });
 
     it('loses the switch and the choice when the follow fails', () => {

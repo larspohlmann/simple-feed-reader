@@ -132,8 +132,8 @@ export class FollowedStoriesStore {
     this.setFollowing(id, false).subscribe({ error: () => undefined });
   }
 
-  /** Null for a story that is not followed. A story just followed is never in the digest yet, so its answer does not
-   *  wait for its row (#3277). */
+  /** Null for a story that is not followed. A new follow starts outside the digest, so its answer does not wait for
+   *  its row (#3277). */
   digestInclusion(id: number): boolean | null {
     const intent = this.intents().get(id);
     if (intent !== undefined) return intent.following ? intent.includeInDigest : null;
@@ -150,9 +150,12 @@ export class FollowedStoriesStore {
     this.intents.update((intents) => new Map(intents).set(storyId, intent));
   }
 
-  /** The rows are there now, so the digest choices that waited for them go out. */
+  /** A follow is settled by its row too, even while its answer is out: the header and the sidebar then read one row,
+   *  and a digest choice that waited for it goes out. */
   private settleIntents(): void {
-    const settled = [...this.intents()].filter(([id]) => !this.sending.has(id));
+    const settled = [...this.intents()].filter(
+      ([id, { following }]) => !this.sending.has(id) || (following && this.byId(id) !== null),
+    );
     for (const [id, { includeInDigest }] of settled) {
       this.dropIntent(id);
       if (includeInDigest) this.digestChoices.choose(id, true);
