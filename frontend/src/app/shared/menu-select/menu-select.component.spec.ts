@@ -1,9 +1,11 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DOWN_ARROW, END, ENTER, ESCAPE, HOME, UP_ARROW } from '@angular/cdk/keycodes';
-import { OverlayContainer } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, OverlayContainer } from '@angular/cdk/overlay';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { START_MENU_POSITIONS, TOOLBAR_MENU_POSITIONS } from '../menu-keys';
 import { MenuSelectComponent, MenuSelectOption } from './menu-select.component';
 
 const FRUIT: MenuSelectOption<number>[] = [
@@ -18,6 +20,7 @@ const FRUIT: MenuSelectOption<number>[] = [
     ariaLabel="Fruit"
     placeholder="Choose a fruit"
     [options]="options()"
+    [align]="align()"
     [createLabel]="createLabel()"
     createNameLabel="Fruit name"
     [creating]="creating()"
@@ -29,6 +32,7 @@ const FRUIT: MenuSelectOption<number>[] = [
 })
 class HostComponent {
   readonly options = signal(FRUIT);
+  readonly align = signal<'start' | 'end'>('start');
   readonly value = signal<number | null>(null);
   readonly createLabel = signal<string | null>(null);
   readonly creating = signal(false);
@@ -137,6 +141,16 @@ describe('MenuSelectComponent', () => {
   });
 
   describe('the list', () => {
+    it.each([
+      ['start', START_MENU_POSITIONS],
+      ['end', TOOLBAR_MENU_POSITIONS],
+    ] as const)('opens flush with the %s edge of its field', (align, positions) => {
+      mount((component) => component.align.set(align));
+
+      const [overlay] = fixture.debugElement.queryAllNodes(By.directive(CdkConnectedOverlay));
+      expect(overlay.injector.get(CdkConnectedOverlay).positions).toBe(positions);
+    });
+
     it('names every option and marks the chosen one, which takes the focus', () => {
       mount((component) => component.value.set(2));
       open();

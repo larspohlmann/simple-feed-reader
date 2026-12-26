@@ -18,7 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
 import { LabelGlyphComponent } from '../label-glyph/label-glyph.component';
-import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS } from '../menu-keys';
+import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS, TOOLBAR_MENU_POSITIONS } from '../menu-keys';
 
 let nextId = 0;
 
@@ -60,6 +60,7 @@ export class MenuSelectComponent<T> {
   readonly pick = output<T>();
   readonly ariaLabel = input.required<string>();
   readonly placeholder = input('');
+  readonly align = input<'start' | 'end'>('start');
 
   /** The last item's text; without it there is no such item. */
   readonly createLabel = input<string | null>(null);
@@ -71,11 +72,13 @@ export class MenuSelectComponent<T> {
   readonly create = output<string>();
 
   protected readonly createItem = CREATE_ITEM;
-  protected readonly positions = START_MENU_POSITIONS;
   protected readonly viewportMargin = MENU_VIEWPORT_MARGIN;
   protected readonly listId = `menu-select-list-${nextId++}`;
   protected readonly errorId = `${this.listId}-error`;
 
+  protected readonly positions = computed(() =>
+    this.align() === 'end' ? TOOLBAR_MENU_POSITIONS : START_MENU_POSITIONS,
+  );
   protected readonly chosen = computed(
     () => this.options().find((option) => option.value === this.value()) ?? null,
   );

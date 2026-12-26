@@ -1723,6 +1723,7 @@ the item that creates one stays in view below them.
 | `(pick)` | `T` | — what the reader picked; the owner sets `value` to it |
 | `ariaLabel` | `string` (required) | — already translated; the field's name |
 | `placeholder` | `string` | `''` |
+| `align` | `'start' \| 'end'` | `'start'`; `end` for a field at the right edge of its panel |
 | `createLabel` | `string \| null` | `null` — the last item's text; without it there is no such item |
 | `createNameLabel`, `createNameMax` | `string`, `number \| null` | `''`, `null` — the name field's placeholder and name, and its longest value |
 | `creating` | `boolean` | `false` — the owner is creating the option |
