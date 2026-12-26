@@ -106,6 +106,5 @@ function readLineHeight(heading: HTMLElement): number {
 }
 
 function wearStep(heading: HTMLElement, step: TitleStep): void {
-  heading.classList.toggle('step-1', step === 1);
-  heading.classList.toggle('step-2', step === 2);
+  for (const shrunk of [1, 2, 3]) heading.classList.toggle(`step-${shrunk}`, step === shrunk);
 }

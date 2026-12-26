@@ -10,7 +10,7 @@ import { StoryHeadlineComponent } from './story-headline.component';
 const LINE_HEIGHT = 30;
 
 /** The lines the title would take at each step. */
-let linesAtStep: readonly [number, number, number];
+let linesAtStep: readonly [number, number, number, number];
 let columnWidth: number;
 let lineHeight: string;
 let fixture: ComponentFixture<StoryHeadlineComponent>;
@@ -21,11 +21,10 @@ const heading = () => (fixture.nativeElement as HTMLElement).querySelector('h3.t
 const stepClasses = () => [...heading().classList].filter((name) => name.startsWith('step-'));
 
 function stepWornBy(element: Element): number {
-  if (element.classList.contains('step-1')) return 1;
-  return element.classList.contains('step-2') ? 2 : 0;
+  return [1, 2, 3].find((step) => element.classList.contains(`step-${step}`)) ?? 0;
 }
 
-function mount(lines: readonly [number, number, number]): void {
+function mount(lines: readonly [number, number, number, number]): void {
   linesAtStep = lines;
   fixture = TestBed.createComponent(StoryHeadlineComponent);
   fixture.componentRef.setInput('storyId', 12);
@@ -36,7 +35,7 @@ function mount(lines: readonly [number, number, number]): void {
   frames.length = 0;
 }
 
-function retitle(title: string, lines: readonly [number, number, number]): void {
+function retitle(title: string, lines: readonly [number, number, number, number]): void {
   linesAtStep = lines;
   fixture.componentRef.setInput('title', title);
   TestBed.tick();
@@ -83,34 +82,40 @@ afterEach(() => {
 
 describe("the headline's step down to three lines (#3287)", () => {
   it('leaves a title of three lines as it is', () => {
-    mount([3, 3, 3]);
+    mount([3, 3, 3, 3]);
 
     expect(stepClasses()).toEqual([]);
   });
 
   it('takes a title of four lines down to the step it fits', () => {
-    mount([4, 3, 3]);
+    mount([4, 3, 3, 3]);
 
     expect(stepClasses()).toEqual(['step-1']);
   });
 
-  it('keeps the smallest step for a title that never fits', () => {
-    mount([6, 5, 4]);
+  it('takes the smallest step for a title that only fits there', () => {
+    mount([5, 4, 4, 3]);
 
-    expect(stepClasses()).toEqual(['step-2']);
+    expect(stepClasses()).toEqual(['step-3']);
+  });
+
+  it('keeps the smallest step for a title that never fits', () => {
+    mount([6, 5, 5, 4]);
+
+    expect(stepClasses()).toEqual(['step-3']);
   });
 
   it('goes back to no step for a new short title', () => {
-    mount([4, 3, 3]);
+    mount([4, 3, 3, 3]);
 
-    retitle('Fire in Brazil', [1, 1, 1]);
+    retitle('Fire in Brazil', [1, 1, 1, 1]);
 
     expect(stepClasses()).toEqual([]);
   });
 
   it('is judged again when the title is resized', () => {
-    mount([3, 3, 3]);
-    linesAtStep = [5, 4, 3];
+    mount([3, 3, 3, 3]);
+    linesAtStep = [5, 4, 3, 3];
 
     resize();
 
@@ -118,15 +123,15 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('watches its host too, which widens past the max-width that holds the title', () => {
-    mount([3, 3, 3]);
+    mount([3, 3, 3, 3]);
     const watched = MockResizeObserver.instances.flatMap((observer) => [...observer.targets]);
 
     expect(watched).toEqual([heading(), fixture.nativeElement]);
   });
 
   it('is judged again once a font has loaded, though the worn step looks the same', () => {
-    mount([4, 3, 3]);
-    linesAtStep = [3, 3, 3];
+    mount([4, 3, 3, 3]);
+    linesAtStep = [3, 3, 3, 3];
 
     fonts.dispatchEvent(new Event('loadingdone'));
     runFrames();
@@ -135,8 +140,8 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('is judged again for another theme, though the worn step looks the same', () => {
-    mount([4, 3, 3]);
-    linesAtStep = [3, 3, 3];
+    mount([4, 3, 3, 3]);
+    linesAtStep = [3, 3, 3, 3];
 
     TestBed.inject(ThemeNameService).set('classic');
     TestBed.tick();
@@ -145,7 +150,7 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('judges once for several changes before a frame', () => {
-    mount([3, 3, 3]);
+    mount([3, 3, 3, 3]);
 
     fireObservers();
     fireObservers();
@@ -160,7 +165,7 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('drops its pending frame and its font listener once destroyed', () => {
-    mount([3, 3, 3]);
+    mount([3, 3, 3, 3]);
     const cancel = jest.spyOn(window, 'cancelAnimationFrame');
     fireObservers();
     const pending = frames.length;
@@ -173,7 +178,7 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('settles: the same size picks the same step again', () => {
-    mount([5, 4, 3]);
+    mount([5, 4, 3, 3]);
 
     resize();
     resize();
@@ -182,9 +187,9 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('keeps its step while hidden and without a width', () => {
-    mount([4, 3, 3]);
+    mount([4, 3, 3, 3]);
     columnWidth = 0;
-    linesAtStep = [0, 0, 0];
+    linesAtStep = [0, 0, 0, 0];
 
     resize();
 
@@ -192,9 +197,9 @@ describe("the headline's step down to three lines (#3287)", () => {
   });
 
   it('keeps its step where the line height is no length', () => {
-    mount([4, 3, 3]);
+    mount([4, 3, 3, 3]);
     lineHeight = 'normal';
-    linesAtStep = [2, 2, 2];
+    linesAtStep = [2, 2, 2, 2];
 
     resize();
 

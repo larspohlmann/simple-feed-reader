@@ -448,7 +448,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       const endless = headlines(page).nth(1);
       await expect(endless).toHaveText(ENDLESS_TITLE);
 
-      const smallest = await measureToken(endless, 'var(--fs-title)');
+      const smallest = await measureToken(endless, 'var(--fs-title-sm)');
       await expect.poll(() => fontSizeOf(endless)).toBeCloseTo(smallest, 1);
       expect(await linesOf(endless)).toBeGreaterThan(3);
       expect(
@@ -478,7 +478,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       const title = headlines(page).nth(1);
       await expect(title).toHaveText(words);
       const fullSize = await fontSizeOf(title);
-      const smallest = await measureToken(title, 'var(--fs-title)');
+      const smallest = await measureToken(title, 'var(--fs-title-sm)');
       const column = title.locator('..');
       // The phone's list header raises one of its own while the page loads.
       errors.length = 0;
