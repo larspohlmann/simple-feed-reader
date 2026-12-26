@@ -83,6 +83,7 @@ final class DigestImageAddressCheckTest extends TestCase
         yield 'loopback' => ['http://localhost:3333'];
         yield 'home network' => ['https://nas.example.com'];
         yield 'shared address space' => ['https://tailnet.example.com'];
+        yield 'a name public DNS does not know' => ['https://ganesh.tail1234.ts.net'];
     }
 
     #[DataProvider('privateAddresses')]
@@ -103,13 +104,6 @@ final class DigestImageAddressCheckTest extends TestCase
         self::assertSame(DigestImageAddressVerdict::NotPublic, $verdict);
         self::assertCount(1, $this->requestedUrls);
         self::assertStringStartsWith(self::ADDRESS, $this->requestedUrls[0]);
-    }
-
-    public function testAnUnresolvableHostGivesNoAnswer(): void
-    {
-        $verdict = $this->check($this->answering())->checkAddress('https://nowhere.example.com');
-
-        self::assertSame(DigestImageAddressVerdict::NoAnswer, $verdict);
     }
 
     public function testATransportErrorGivesNoAnswer(): void

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Service\Outbound\Fetch\DnsResolver\NativeDnsResolver;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\StaticDnsResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -30,9 +28,6 @@ final class DigestImageCheckControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         $this->signIn($client, 'image-check@example.test');
-        // macOS DNS has no record for localhost, Docker's has one.
-        self::getContainer()->set(NativeDnsResolver::class, new StaticDnsResolver(['localhost' => ['127.0.0.1']]));
-
         $this->checkAddress($client, ['imageBaseUrl' => 'http://localhost:3333']);
 
         self::assertResponseIsSuccessful();
