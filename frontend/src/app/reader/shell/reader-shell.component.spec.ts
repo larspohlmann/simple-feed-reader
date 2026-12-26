@@ -129,6 +129,7 @@ describe('ReaderShellComponent', () => {
       id: 1,
       email: 'a@b.c',
       catalog: { hasEntries: false },
+      mail: { enabled: false },
       preferences: { passkeyOfferAnswered: true },
     }),
     accountLoadFailed: signal(false),
@@ -228,6 +229,7 @@ describe('ReaderShellComponent', () => {
       id: 1,
       email: 'a@b.c',
       catalog: { hasEntries: false },
+      mail: { enabled: false },
       preferences: { passkeyOfferAnswered: true },
     });
     auth.accountLoadFailed.set(false);
@@ -5324,6 +5326,7 @@ describe('ReaderShellComponent', () => {
       auth.user.set({
         email: 'a@b.c',
         catalog: { hasEntries: false },
+        mail: { enabled: false },
         preferences: { passkeyOfferAnswered: true },
       } as never);
       const fixture = TestBed.createComponent(ReaderShellComponent);
@@ -5336,6 +5339,7 @@ describe('ReaderShellComponent', () => {
         id: 1,
         email: 'a@b.c',
         catalog: { hasEntries: false },
+        mail: { enabled: false },
         preferences: { passkeyOfferAnswered: true },
       });
       fixture.detectChanges();
@@ -5862,6 +5866,7 @@ describe('ReaderShellComponent', () => {
         id: 1,
         email: 'a@b.c',
         catalog: { hasEntries: false },
+        mail: { enabled: false },
         preferences: { passkeyOfferAnswered: false },
       });
     });
@@ -5890,6 +5895,7 @@ describe('ReaderShellComponent', () => {
         id: 1,
         email: 'a@b.c',
         catalog: { hasEntries: false },
+        mail: { enabled: false },
         preferences: { passkeyOfferAnswered: true },
       });
       const open = jest

@@ -8,7 +8,7 @@ import { PillDirective } from '../../../shared/pill/pill.directive';
 import { SavedSearchDto } from '../../models';
 import { SavedSearchesStore } from '../../state/saved-searches.store';
 import { digestList } from './digest-list';
-import { DigestMarkerComponent } from './digest-marker.component';
+import { DigestMarkerComponent } from '../../../shared/digest-marker/digest-marker.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';

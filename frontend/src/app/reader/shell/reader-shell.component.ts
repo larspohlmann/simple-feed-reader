@@ -48,7 +48,7 @@ import { RecommendationsService } from '../state/recommendations.service';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { AiAvailabilityService } from '../../core/ai-availability.service';
-import { DigestService } from '../../core/preferences/digest.service';
+import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { SidebarStyleService } from '../../core/preferences/sidebar-style.service';
 import { ReadingLayoutService } from '../reading-layout.service';
 import { LayoutService } from '../layout.service';
@@ -169,7 +169,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly followedStoriesStore = inject(FollowedStoriesStore);
   private readonly bootLoads = inject(ReaderBootLoads);
   readonly ai = inject(AiAvailabilityService);
-  readonly digest = inject(DigestService);
+  protected readonly digestAvailability = inject(DigestAvailabilityService);
   readonly layout = inject(ReadingLayoutService);
   readonly screen = inject(LayoutService);
   readonly sidebarVisibility = inject(SidebarVisibilityService);
