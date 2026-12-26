@@ -44,7 +44,7 @@ final readonly class IndexSearchModel
     }
 
     #[\NoDiscard]
-    public function after(EntryCursor $cursor): self
+    public function withCursor(EntryCursor $cursor): self
     {
         return clone($this, ['cursor' => $cursor]);
     }

@@ -33,6 +33,7 @@ final class ListCacheEffectTest extends KernelTestCase
         'api_entry_labels_attach' => ListCacheWriteEffect::RecordedByService,
         'api_entry_labels_detach' => ListCacheWriteEffect::RecordedByService,
         'api_labels_delete' => ListCacheWriteEffect::RecordedByService,
+        'api_me_update_preferences' => ListCacheWriteEffect::RecordedByService,
         'api_entries_mark_read' => ListCacheWriteEffect::ReaderWide,
         'api_entries_delete_post' => ListCacheWriteEffect::ReaderWide,
         'api_rules_create' => ListCacheWriteEffect::ReaderWide,

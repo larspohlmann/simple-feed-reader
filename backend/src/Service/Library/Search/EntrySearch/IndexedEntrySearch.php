@@ -50,7 +50,7 @@ final readonly class IndexedEntrySearch implements EntrySearchInterface
             if ($nextStart === null) {
                 break;
             }
-            $result = $this->fetchPage($query, $search->after($nextStart));
+            $result = $this->fetchPage($query, $search->withCursor($nextStart));
         }
 
         return $result;
