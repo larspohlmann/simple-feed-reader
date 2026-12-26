@@ -94,7 +94,7 @@ final class DigestComposerTest extends DbTestCase
         self::assertSame(22, self::collectGroups($model)[0]->totalCount);
         self::assertSame(2, self::collectGroups($model)[0]->countRemaining());
         self::assertSame(
-            ['Alpha' => array_map(static fn (int $index): string => 'Post ' . $index, range(1, 20))],
+            ['Alpha' => self::buildPostTitles(20)],
             self::titlesByGroup($model),
         );
     }
@@ -134,7 +134,7 @@ final class DigestComposerTest extends DbTestCase
         self::assertNotNull($model);
         self::assertSame(
             [
-                'Alpha' => array_map(static fn (int $index): string => 'Post ' . $index, range(1, 8)),
+                'Alpha' => self::buildPostTitles(8),
                 'Beta' => ['Post 9'],
             ],
             self::titlesByGroup($model),
@@ -528,10 +528,16 @@ final class DigestComposerTest extends DbTestCase
         return $recorder;
     }
 
-    /** @return non-empty-list<Entry> titled "Post 1" upwards */
+    /** @return non-empty-list<string> "Post 1" upwards */
+    private static function buildPostTitles(int $count): array
+    {
+        return array_map(static fn (int $index): string => 'Post ' . $index, range(1, $count));
+    }
+
+    /** @return non-empty-list<Entry> */
     private function posts(int $count): array
     {
-        return array_map(fn (int $index): Entry => $this->post('Post ' . $index), range(1, $count));
+        return array_map($this->post(...), self::buildPostTitles($count));
     }
 
     private static function section(string $title, Entry $first, Entry ...$others): DigestSectionModel

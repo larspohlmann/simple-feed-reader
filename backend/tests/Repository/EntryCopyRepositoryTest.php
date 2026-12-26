@@ -121,33 +121,21 @@ final class EntryCopyRepositoryTest extends DbTestCase
     {
         [$entry, $copy] = $this->persistAddressCopies($this->user);
 
-        $keys = $this->copies()->findCopyKeysByEntry([$entry->requireId(), $copy->requireId()]);
-
-        $urlKey = 'url:' . hash('sha256', 'https://article.example/1');
-        self::assertContains($urlKey, $keys[$entry->requireId()]);
-        self::assertContains($urlKey, $keys[$copy->requireId()]);
+        $this->assertBothHaveCopyKey('url:' . hash('sha256', 'https://article.example/1'), $entry, $copy);
     }
 
     public function testCopyKeysOfCrossPostsMatch(): void
     {
         [$post, $crossPost] = $this->persistCrossPosts($this->user);
 
-        $keys = $this->copies()->findCopyKeysByEntry([$post->requireId(), $crossPost->requireId()]);
-
-        $crossPostKey = 'crossPost:' . hash('sha256', 'labelled-cross-post');
-        self::assertContains($crossPostKey, $keys[$post->requireId()]);
-        self::assertContains($crossPostKey, $keys[$crossPost->requireId()]);
+        $this->assertBothHaveCopyKey('crossPost:' . hash('sha256', 'labelled-cross-post'), $post, $crossPost);
     }
 
     public function testCopiesOfOneItemShareItsCopyKey(): void
     {
         [$entry, $copy] = $this->persistItemCopies($this->user);
 
-        $keys = $this->copies()->findCopyKeysByEntry([$entry->requireId(), $copy->requireId()]);
-
-        $itemKey = 'item:' . $entry->getCanonicalItemId();
-        self::assertContains($itemKey, $keys[$entry->requireId()]);
-        self::assertContains($itemKey, $keys[$copy->requireId()]);
+        $this->assertBothHaveCopyKey('item:' . $entry->getCanonicalItemId(), $entry, $copy);
     }
 
     public function testAnEntryWithoutAUrlHasNoCopyKeyAndAGoneOneIsAbsent(): void
@@ -179,6 +167,14 @@ final class EntryCopyRepositoryTest extends DbTestCase
     public function testNoEntriesGiveNoCopyKeys(): void
     {
         self::assertSame([], $this->copies()->findCopyKeysByEntry([]));
+    }
+
+    private function assertBothHaveCopyKey(string $copyKey, Entry $entry, Entry $copy): void
+    {
+        $keys = $this->copies()->findCopyKeysByEntry([$entry->requireId(), $copy->requireId()]);
+
+        self::assertContains($copyKey, $keys[$entry->requireId()]);
+        self::assertContains($copyKey, $keys[$copy->requireId()]);
     }
 
     /** @return list<int> */

@@ -17,9 +17,9 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
+use App\Tests\Support\BuildsDigestParts;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\UnsavedUserSettings;
@@ -33,6 +33,8 @@ use Symfony\Component\Translation\Translator;
 /** Wraps a real DigestMailFactory, which picks the message shape, and asserts what reaches the stubbed mailer. */
 final class DigestMailerTest extends TestCase
 {
+    use BuildsDigestParts;
+
     /** @var list<Email> */
     private array $sent = [];
     private DigestMailer $mailer;
@@ -87,9 +89,7 @@ final class DigestMailerTest extends TestCase
         ];
         $group = new DigestGroupModel('rust', 1, $entries, '');
 
-        $part = new DigestPartModel('digest.part_saved_searches', [$group]);
-
-        return new DigestModel([$part], 1, '');
+        return new DigestModel([self::buildPart($group)], 1, '');
     }
 
     private function settings(DigestFormat $format): DigestSettings

@@ -122,12 +122,11 @@ final class DigestHtmlRendererTest extends TestCase
             );
         }
         $partNames = ['saved_searches', 'followed_stories', 'rules'];
-        $groupsPerPart = max(1, (int) ceil(\count($groups) / \count($partNames)));
         $parts = array_map(
             static fn (string $partName, array $partGroups): DigestPartModel
                 => new DigestPartModel('digest.part_' . $partName, $partGroups),
             $partNames,
-            array_chunk($groups, $groupsPerPart),
+            array_chunk($groups, 5),
         );
 
         $html = $this->renderer()->render(
