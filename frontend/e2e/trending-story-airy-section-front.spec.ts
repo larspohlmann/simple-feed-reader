@@ -6,9 +6,10 @@ import {
   stubMePreferences,
 } from './support/auth';
 import { resolveColour } from './support/colour';
-import { measureToken } from './support/first-line';
+import { expectTheme, measureToken, type ThemeName } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
+import { fontSizeOf, linesAtSize, linesOf } from './support/title-fit';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type { StoryPageDto, TrendingStoryDto } from '../src/app/reader/trending/trending.models';
@@ -25,6 +26,10 @@ const leadOf = (id: number) =>
 
 const SHORT_TITLE = 'Fire in Brazil';
 const LONG_TITLE = 'Russia strikes Kyiv after Christmas ceasefire ends, cutting water and power';
+/** 148 characters: three lines in a desktop column at a smaller step. */
+const DESKTOP_TITLE =
+  'Russia strikes Kyiv after Christmas ceasefire ends, cutting water and power to hundreds of ' +
+  'thousands of households while negotiators in Geneva argue';
 /** 190 characters: more than three lines even at the smallest step. */
 const ENDLESS_TITLE =
   'Russia strikes Kyiv after Christmas ceasefire ends, cutting water and power to hundreds of ' +
@@ -160,6 +165,7 @@ interface Opening {
   readonly digestOn?: boolean;
   readonly textSize?: number;
   readonly otherTitles?: readonly string[];
+  readonly theme?: ThemeName;
 }
 
 async function openTrending(page: Page, opening: Opening): Promise<void> {
@@ -172,6 +178,7 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
     digestOn = false,
     textSize = 100,
     otherTitles = [],
+    theme = 'classic',
   } = opening;
   await stubEntryStates(page, STORY_IDS.map(leadOf));
   await page.route(
@@ -199,7 +206,7 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
   await stubFollowing(page);
   await stubMePreferences(page, () => ({
     magazineStyle,
-    theme: 'classic',
+    theme,
     digest: { ...ACCOUNT_PREFERENCES.digest, enabled: digestOn },
   }));
   await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.textSize': String(textSize) });
@@ -228,16 +235,6 @@ async function expectOnOneLine(foot: Locator): Promise<void> {
     middles.push(box.y + box.height / 2);
   }
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
-}
-
-function linesOf(title: Locator): Promise<number> {
-  return title.evaluate((element) =>
-    Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
-  );
-}
-
-function fontSizeOf(title: Locator): Promise<number> {
-  return title.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
 }
 
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
@@ -504,11 +501,41 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     });
   });
 
+  test.describe('a long headline on a desktop (#3287)', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    const SIZES = ['--fs-2xl', '--fs-xl', '--fs-title', '--fs-title-sm'].map(
+      (token) => `var(${token})`,
+    );
+
+    for (const theme of ['graphite', 'classic'] as const) {
+      for (const magazineStyle of ['airy', 'boxed'] as const) {
+        test(`gains characters a line with each step in ${magazineStyle} ${theme}`, async ({
+          page,
+        }) => {
+          await openTrending(page, { theme, magazineStyle, otherTitles: [DESKTOP_TITLE] });
+          const title = page.locator('.rows.magazine app-story-title .title').nth(1);
+          await expect(title).toHaveText(DESKTOP_TITLE);
+          await expectTheme(page, theme);
+          await page.evaluate(() => document.fonts.ready);
+
+          await expect.poll(() => linesOf(title)).toBeLessThanOrEqual(3);
+          const worn = await fontSizeOf(title);
+          expect(worn).toBeGreaterThan(await measureToken(title, 'var(--fs-title-sm)'));
+          for (const size of SIZES) {
+            const isBigger = (await measureToken(title, size)) > worn;
+            if (isBigger) expect(await linesAtSize(title, size), size).toBeGreaterThan(3);
+          }
+        });
+      }
+    }
+  });
+
   test.describe('a long headline on a widening card (#3287)', () => {
     test.use({ viewport: { width: 1280, height: 900 } });
 
     test('gets its size back once the card is wider than the title ever was', async ({ page }) => {
-      // Three lines in the 680px column, four where the second step's 36ch ends.
+      // Three lines in the 680px column, more in every narrower one it stops at.
       const long = `${LONG_TITLE} to thousands of homes across the cap`;
       await openTrending(page, { otherTitles: [long] });
       const title = airyTitles(page).nth(1).locator('.title');

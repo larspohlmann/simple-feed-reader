@@ -11,6 +11,7 @@ const CLASSIC_TYPE = {
   '--text-tracking': '0.014em',
   '--title-tracking': '0.004em',
   '--title-lh': '1.34',
+  '--title-digit-width': '0.5967',
   '--summary-lh': '1.55',
   '--read-heading-weight': '650',
   '--app-name-weight': '700',

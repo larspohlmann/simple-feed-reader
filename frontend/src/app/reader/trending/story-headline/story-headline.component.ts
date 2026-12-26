@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FitTitleDirective } from '../../../shared/fit-title/fit-title.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -20,8 +13,6 @@ import { STORY_ICON, storyRisingId, storySynopsisId, storyTitleId } from '../sto
   styleUrl: './story-headline.component.scss',
 })
 export class StoryHeadlineComponent {
-  protected readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-
   readonly storyId = input.required<number>();
   readonly title = input.required<string>();
   readonly synopsis = input<string | null>(null);

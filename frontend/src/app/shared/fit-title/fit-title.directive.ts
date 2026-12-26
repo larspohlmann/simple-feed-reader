@@ -1,7 +1,7 @@
 import {
   afterRenderEffect,
+  DestroyRef,
   Directive,
-  effect,
   ElementRef,
   inject,
   input,
@@ -17,7 +17,6 @@ import { pickTitleStep, TITLE_LINES } from './title-step';
 /** Steps a title down until it fits three lines: it wears `step-1` … `step-n`, sized by `type.title-steps`. */
 @Directive({ selector: '[appFitTitle]' })
 export class FitTitleDirective {
-  private readonly zone = inject(NgZone);
   private readonly title: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly themeName = inject(ThemeNameService).name;
   private readonly fontLoads = inject(FontLoads).count;
@@ -26,8 +25,6 @@ export class FitTitleDirective {
   readonly appFitTitle = input.required<number>();
   /** The title's text: it is content, so a new one shows only here. */
   readonly appFitTitleText = input.required<string>();
-  /** What widens with the card, where the title itself does not. */
-  readonly appFitTitleWithin = input<HTMLElement | null>(null);
 
   private readonly resizes = signal(0);
 
@@ -43,13 +40,9 @@ export class FitTitleDirective {
         if (needsPick()) this.wearPickedStep();
       },
     });
-    effect((onCleanup) => {
-      const card = this.appFitTitleWithin();
-      const resizing = card ? [this.title, card] : [this.title];
-      // Judged in the next render: a title resized within the callback raises a ResizeObserver loop error.
-      const judgeAgain = () => this.resizes.update((count) => count + 1);
-      onCleanup(observeResize(this.zone, resizing, judgeAgain));
-    });
+    // Judged in the next render: a title resized within the callback raises a ResizeObserver loop error.
+    const judgeAgain = () => this.resizes.update((count) => count + 1);
+    inject(DestroyRef).onDestroy(observeResize(inject(NgZone), [this.title], judgeAgain));
   }
 
   private trackWhatChangesLines(): void {

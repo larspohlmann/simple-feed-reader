@@ -5,7 +5,7 @@ import { FitTitleDirective } from '../../../shared/fit-title/fit-title.directive
 import { StoryHeadlineComponent } from './story-headline.component';
 
 describe('StoryHeadlineComponent', () => {
-  it('fits its title in three smaller sizes, watching its host, which widens past the title (#3287)', () => {
+  it('fits its title in three smaller sizes (#3287)', () => {
     TestBed.configureTestingModule({
       imports: [StoryHeadlineComponent, provideTranslocoTesting()],
     });
@@ -17,6 +17,5 @@ describe('StoryHeadlineComponent', () => {
     const fitTitle = fixture.debugElement.query(By.css('h3.title')).injector.get(FitTitleDirective);
     expect(fitTitle.appFitTitle()).toBe(3);
     expect(fitTitle.appFitTitleText()).toBe('A long event headline');
-    expect(fitTitle.appFitTitleWithin()).toBe(fixture.nativeElement);
   });
 });

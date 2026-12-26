@@ -14,22 +14,14 @@ const LINE_HEIGHT = 30;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FitTitleDirective],
   template: `
-    <div #card>
-      <h3
-        class="title"
-        [appFitTitle]="smallerSizes()"
-        [appFitTitleText]="title()"
-        [appFitTitleWithin]="isNarrowerThanCard() ? card : null"
-      >
-        {{ title() }}
-      </h3>
-    </div>
+    <h3 class="title" [appFitTitle]="smallerSizes()" [appFitTitleText]="title()">
+      {{ title() }}
+    </h3>
   `,
 })
 class CardComponent {
   readonly title = signal('A long event headline');
   readonly smallerSizes = signal(3);
-  readonly isNarrowerThanCard = signal(false);
 }
 
 /** The lines the title would take at each step. */
@@ -157,20 +149,6 @@ describe('FitTitleDirective (#3287)', () => {
 
     TestBed.tick();
     expect(stepClasses()).toEqual(['step-2']);
-  });
-
-  it('watches the title alone where that is as wide as its card', () => {
-    mount([3, 3, 3, 3]);
-
-    const watched = MockResizeObserver.instances.flatMap((observer) => [...observer.targets]);
-    expect(watched).toEqual([heading()]);
-  });
-
-  it('watches the element the title stays narrower than, too', () => {
-    mount([3, 3, 3, 3], (card) => card.isNarrowerThanCard.set(true));
-
-    const watched = MockResizeObserver.instances.flatMap((observer) => [...observer.targets]);
-    expect(watched).toEqual([heading(), heading().parentElement]);
   });
 
   it('is judged again once a font has loaded, though the worn step looks the same', () => {

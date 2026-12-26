@@ -21,13 +21,7 @@
   }
 </span>
 <div class="text">
-  <h3
-    class="title"
-    [id]="titleId()"
-    [appFitTitle]="3"
-    [appFitTitleText]="title()"
-    [appFitTitleWithin]="host"
-  >
+  <h3 class="title" [id]="titleId()" [appFitTitle]="3" [appFitTitleText]="title()">
     {{ title() }}
   </h3>
   <ng-content select="[storyMeta]" />
