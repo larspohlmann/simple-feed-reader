@@ -60,6 +60,7 @@ import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progres
 import { PageScrollbar } from '../../../shared/page-scrollbar/page-scrollbar';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { FeedLanguage } from '../../feed-language';
+import { risingSourcesOf } from '../../trending/story';
 import { StoryContextDirective } from '../../trending/story-context';
 import { ListItem, leadOf, storyOf } from '../../state/list-item';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
@@ -415,6 +416,7 @@ export class EntryListComponent {
   protected readonly blockKey = listBlockKey;
   protected readonly leadOf = leadOf;
   protected readonly storyOf = storyOf;
+  protected readonly risingSourcesOf = risingSourcesOf;
 
   /** The block's one entry, or null for a group block, which carries several: no
    *  recommendation strip, no undo offer, and it never leaves as a unit. */

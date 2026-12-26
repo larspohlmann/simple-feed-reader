@@ -36,6 +36,8 @@ export interface TrendingStoryDto extends StoryCard {
   leadEntryId: number;
   /** Gaining sources fast (#2906); the list orders it first. */
   rising: boolean;
+  /** Its sources first seen in the last 2 hours (#3287), sent for every story. */
+  newSourceCount: number;
   articles: StoryArticleDto[];
   /** The window's posts without an article, newest first. */
   posts: EntryDto[];

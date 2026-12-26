@@ -21,7 +21,10 @@ import { observeResize } from '../../../shared/observe-resize';
 import { StoryHeadlineComponent } from '../story-headline/story-headline.component';
 import { StoryActionsComponent } from '../story-actions/story-actions.component';
 import { StoryDatesComponent } from '../story-dates/story-dates.component';
-import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
+import {
+  CountsForm,
+  StorySourceCountComponent,
+} from '../story-source-count/story-source-count.component';
 import {
   STORY_LIST_QUERY_PARAMS,
   storyListLink,
@@ -53,7 +56,8 @@ export class StoryTitleComponent {
 
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
-  readonly rising = input(false);
+  /** The new sources that make the story rising (#3287), null when it is not. */
+  readonly risingSources = input<number | null>(null);
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
@@ -70,7 +74,10 @@ export class StoryTitleComponent {
     this.story().synopsis ? storySynopsisId(this.story().id) : null,
   );
   protected readonly descriptionIds = computed(() => {
-    const ids = [this.rising() ? storyRisingId(this.story().id) : null, this.synopsisId()];
+    const ids = [
+      this.risingSources() === null ? null : storyRisingId(this.story().id),
+      this.synopsisId(),
+    ];
     return ids.filter((id) => id !== null).join(' ') || null;
   });
   protected readonly rowSynopsis = computed(() =>
@@ -87,7 +94,7 @@ export class StoryTitleComponent {
   private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
   private readonly counts = viewChild.required(StorySourceCountComponent);
   private readonly actions = viewChild.required(StoryActionsComponent);
-  protected readonly shortWindow = signal(false);
+  protected readonly countsForm = signal<CountsForm>('long');
 
   constructor() {
     afterRenderEffect({
@@ -104,31 +111,50 @@ export class StoryTitleComponent {
       read: () => {
         this.story();
         this.countsWindow();
+        this.risingSources();
         this.actions().actions();
-        this.fitWindowLabel();
+        this.fitCounts();
       },
     });
     effect((onCleanup) => {
       const resizing = [this.foot().nativeElement, this.counts().element];
-      onCleanup(observeResize(this.zone, resizing, () => this.fitWindowLabel()));
+      onCleanup(observeResize(this.zone, resizing, () => this.fitCounts()));
     });
   }
 
-  /** Short only where that keeps the counts and the actions on one line, also once a follow adds the envelope: a row
-   *  too long for that breaks from the start, not at the follow (#3279). */
-  private fitWindowLabel(): void {
+  private fitCounts(): void {
     const foot = this.foot().nativeElement;
     const isHidden = foot.clientWidth === 0;
     if (isHidden) return;
     const { paddingLeft, paddingRight, columnGap } = getComputedStyle(foot);
     const line = foot.clientWidth - cssPixels(paddingLeft) - cssPixels(paddingRight);
     const room = line - cssPixels(columnGap);
-    const { shown, withEnvelope } = this.actions().measureWidths();
-    const { withLongLabel, withShortLabel } = this.counts().measureLine();
-    this.shortWindow.set(
-      withLongLabel + shown > room &&
-        (withShortLabel + withEnvelope <= room || withLongLabel > line),
+    const actions = this.actions().measureWidths();
+    const counts = this.counts().measureLine();
+    const numbersFit = counts.numbers + actions.withEnvelope <= room;
+    this.countsForm.set(
+      this.risingSources() !== null && numbersFit
+        ? this.pickLongestForm(counts, room - actions.shown)
+        : this.pickWindowForm(counts, actions, { line, room }),
     );
+  }
+
+  private pickLongestForm(counts: Record<CountsForm, number>, room: number): CountsForm {
+    if (counts.long <= room) return 'long';
+    return counts['short-window'] <= room ? 'short-window' : 'numbers';
+  }
+
+  /** Short only where that keeps the counts and the actions on one line, also once a follow adds the envelope: a row
+   *  too long for that breaks from the start, not at the follow (#3279). */
+  private pickWindowForm(
+    counts: Record<CountsForm, number>,
+    actions: { shown: number; withEnvelope: number },
+    { line, room }: { line: number; room: number },
+  ): CountsForm {
+    const isShort =
+      counts.long + actions.shown > room &&
+      (counts['short-window'] + actions.withEnvelope <= room || counts.long > line);
+    return isShort ? 'short-window' : 'long';
   }
 
   /** Measured only while cut to one line: open, the text never overflows its box. */

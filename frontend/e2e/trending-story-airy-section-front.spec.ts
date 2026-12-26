@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 import {
   ACCOUNT_PREFERENCES,
   presetLocalStorage,
@@ -23,12 +23,16 @@ const STORY_IDS = [601, 602, 603];
 const leadOf = (id: number) =>
   entryWire({ id: id * 10, title: `Fixture lead article ${id}`, source: `Fixture lead ${id}` });
 
-type Counts = Pick<TrendingStoryDto, 'outletCount' | 'shareCount' | 'memberCount' | 'rising'>;
+type Counts = Pick<
+  TrendingStoryDto,
+  'outletCount' | 'shareCount' | 'memberCount' | 'rising' | 'newSourceCount'
+>;
 const TYPICAL_COUNTS: Counts = {
   outletCount: 33,
   shareCount: 10,
   memberCount: 24,
   rising: false,
+  newSourceCount: 0,
 };
 /** The widest counts the story header can carry: three-digit counts in the longest wording (es). */
 const WIDEST_COUNTS: Counts = {
@@ -36,6 +40,7 @@ const WIDEST_COUNTS: Counts = {
   shareCount: 123,
   memberCount: 123,
   rising: false,
+  newSourceCount: 0,
 };
 
 type Dates = Pick<TrendingStoryDto, 'createdAt' | 'lastAddedAt'>;
@@ -94,7 +99,21 @@ function storyPage(id: number): StoryPageDto {
 }
 
 /** Counts that leave room for two icons beside them on a 390px phone at 120% text size, but not for three. */
-const TIGHT_COUNTS: Counts = { outletCount: 15, shareCount: 19, memberCount: 28, rising: true };
+const TIGHT_COUNTS: Counts = {
+  outletCount: 15,
+  shareCount: 19,
+  memberCount: 28,
+  rising: false,
+  newSourceCount: 0,
+};
+const RISING_COUNTS: Counts = {
+  outletCount: 7,
+  shareCount: 3,
+  memberCount: 12,
+  rising: true,
+  newSourceCount: 4,
+};
+const WIDEST_RISING_COUNTS: Counts = { ...WIDEST_COUNTS, rising: true, newSourceCount: 123 };
 
 /** Keeps the follows of the test itself, with the digest on, so a followed story shows its envelope. */
 async function stubFollowing(page: Page): Promise<void> {
@@ -183,6 +202,15 @@ type Box = Awaited<ReturnType<typeof boxOf>>;
 function expectInsideColumn(box: Box, column: Box): void {
   expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
   expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
+}
+
+async function expectOnOneLine(foot: Locator): Promise<void> {
+  const middles: number[] = [];
+  for (const part of await foot.locator('.count, button').all()) {
+    const box = await boxOf(part);
+    middles.push(box.y + box.height / 2);
+  }
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
 }
 
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
@@ -306,10 +334,6 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
         const foot = footOf(page);
         const before = await boxOf(foot);
         await expect(shortLabelOf(page)).toBeHidden();
-        await expect(airyTitles(page).first().locator('.lead .rising')).toHaveAttribute(
-          'title',
-          'Rising',
-        );
 
         await foot.getByRole('button', { name: 'Follow story' }).click();
         await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
@@ -332,6 +356,46 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
         await expect(shortLabelOf(page)).toBeHidden();
       });
     });
+
+    test.describe('the new sources of a rising story (#3287)', () => {
+      for (const textSize of [100, 120]) {
+        test(`stand in the flame's colour, on one line with the buttons at ${textSize}% text, also once followed`, async ({
+          page,
+        }) => {
+          await openTrending(page, { counts: RISING_COUNTS, digestOn: true, textSize });
+          const title = airyTitles(page).first();
+          const foot = title.locator('.story-foot');
+          const newSources = foot.locator('.new-sources');
+          const flame = title.locator('.lead .rising');
+
+          await expect(flame).toHaveAttribute('title', 'Rising');
+          await expect(newSources).toHaveText('+4 in 2 h');
+          await expect(newSources).toHaveCSS(
+            'color',
+            await flame.evaluate((element) => getComputedStyle(element).color),
+          );
+          await expectOnOneLine(foot);
+
+          await foot.getByRole('button', { name: 'Follow story' }).click();
+          await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
+
+          await expect(newSources).toBeVisible();
+          await expectOnOneLine(foot);
+        });
+      }
+
+      test('keep their words where sources and shares turn to numbers', async ({ page }) => {
+        await openTrending(page, { counts: RISING_COUNTS, digestOn: true, textSize: 120 });
+        const foot = airyTitles(page).first().locator('.story-foot');
+        await foot.getByRole('button', { name: 'Follow story' }).click();
+
+        await expect(foot.locator('.number')).toHaveText(['7', '3']);
+        await expect(foot.locator('.number').first()).toBeVisible();
+        await expect(foot.locator('.number').last()).toBeVisible();
+        await expect(foot.locator('.window-short')).toBeVisible();
+        await expect(foot.locator('.new-sources')).toBeVisible();
+      });
+    });
   });
 
   test.describe('narrow phone', () => {
@@ -343,6 +407,31 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       const column = await boxOf(foot);
 
       for (const part of await foot.locator('app-story-source-count, button').all()) {
+        expectInsideColumn(await boxOf(part), column);
+      }
+    });
+
+    test('the widest counts of a rising story stay inside the column (#3287)', async ({ page }) => {
+      await openTrending(page, { counts: WIDEST_RISING_COUNTS, lang: 'es' });
+      const foot = airyTitles(page).first().locator('.story-foot');
+      await expect(foot.locator('.new-sources')).toHaveText('+123 en 2 h');
+      const column = await boxOf(foot);
+
+      for (const part of await foot.locator('.count, button').all()) {
+        expectInsideColumn(await boxOf(part), column);
+      }
+    });
+
+    test('the list layout keeps the words of the new sources in its narrow column (#3287)', async ({
+      page,
+    }) => {
+      await openTrending(page, { layout: 'list', counts: RISING_COUNTS, textSize: 150 });
+      const counts = page.locator('app-story-title app-story-source-count').first();
+      await expect(counts.locator('.number').first()).toBeVisible();
+      await expect(counts.locator('.new-sources')).toHaveText('+4 in 2 h');
+      const column = await boxOf(counts);
+
+      for (const part of await counts.locator('.count').all()) {
         expectInsideColumn(await boxOf(part), column);
       }
     });

@@ -53,6 +53,11 @@ export function isStoryViewed(story: TrendingStoryDto): boolean {
   return story.viewed || entriesOf(story).some((entry) => entry.isViewed);
 }
 
+/** The new sources that make a story rising, null when it is not (#3287). */
+export function risingSourcesOf(story: TrendingStoryDto): number | null {
+  return story.rising ? story.newSourceCount : null;
+}
+
 /** Whether a card shows the unread dot: an ordinary row by its read state, a Trending lead by its story. */
 export function showsUnreadMark(entry: EntryDto, story: TrendingStoryDto | null): boolean {
   return story ? !isStoryViewed(story) : !entry.isHidden;

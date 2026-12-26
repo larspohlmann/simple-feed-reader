@@ -4,7 +4,7 @@
     [title]="story().title"
     [synopsis]="rowSynopsis() ? null : story().synopsis"
     [unreadCount]="unreadCount()"
-    [rising]="rising()"
+    [rising]="risingSources() !== null"
   >
     <app-story-dates storyMeta [story]="story()" [postCount]="postCount()" />
   </app-story-headline>
@@ -50,7 +50,8 @@
   <app-story-source-count
     [story]="story()"
     [window]="countsWindow()"
-    [shortWindow]="shortWindow()"
+    [form]="countsForm()"
+    [risingSources]="risingSources()"
   />
   <app-story-actions [story]="story()" />
 </div>

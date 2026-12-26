@@ -28,7 +28,12 @@ function mount(title: string, id = 12, synopsis: string | null = null): HTMLElem
 function mountStory(
   story: TrendingStoryDto,
   kind: SelectionKind = 'trending',
-  { linked = true, rising = false, unreadCount = 0, window = null as TrendingWindow | null } = {},
+  {
+    linked = true,
+    risingSources = null as number | null,
+    unreadCount = 0,
+    window = null as TrendingWindow | null,
+  } = {},
 ): HTMLElement {
   if (window !== null) trendingSelection.set({ kind: 'trending', window });
   TestBed.configureTestingModule({
@@ -50,7 +55,7 @@ function mountStory(
   fixture = TestBed.createComponent(StoryTitleComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
-  fixture.componentRef.setInput('rising', rising);
+  fixture.componentRef.setInput('risingSources', risingSources);
   fixture.componentRef.setInput('unreadCount', unreadCount);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -127,7 +132,7 @@ describe('a rising story (#3279)', () => {
     [...element.querySelectorAll('.lead app-icon')].map((icon) => icon.textContent!.trim());
 
   it('wears a flame in place of the story glyph, named by its tooltip and for assistive tech', () => {
-    const element = mountStory(aStory(), 'trending', { rising: true, unreadCount: 3 });
+    const element = mountStory(aStory(), 'trending', { risingSources: 4, unreadCount: 3 });
     const flame = element.querySelector('.lead .rising')!;
 
     expect(glyphsOf(element)).toEqual(['local_fire_department']);
@@ -139,12 +144,20 @@ describe('a rising story (#3279)', () => {
 
   it('describes the link by it, ahead of the synopsis', () => {
     const story = aStory({ id: 12, synopsis: 'Dockers walked out.' });
-    const element = mountStory(story, 'trending', { rising: true });
+    const element = mountStory(story, 'trending', { risingSources: 4 });
 
     expect(element.querySelector('.lead .rising')!.id).toBe('story-rising-12');
     expect(element.querySelector('a.story-link')!.getAttribute('aria-describedby')).toBe(
       'story-rising-12 story-synopsis-12',
     );
+  });
+
+  it('names its new sources among the counts (#3287)', () => {
+    const element = mountStory(aStory(), 'trending', { risingSources: 4 });
+
+    expect(
+      element.querySelector('app-story-source-count .rising .new-sources')!.textContent!.trim(),
+    ).toBe('+4 in 2 h');
   });
 
   it('keeps the story glyph on a story that is not rising', () => {
@@ -159,20 +172,25 @@ describe('the label before the counts (#3279)', () => {
   const WIDTHS: readonly [string, number][] = [
     ['window', 70],
     ['window-short', 20],
-    ['count', 60],
+    ['words', 45],
+    ['number', 10],
+    ['rising', 46],
     ['separator', 4],
     ['boxed', 32],
   ];
+  const ICON_WIDTH = 15;
   let inDigest: WritableSignal<boolean | null>;
 
   function widthOf(element: Element): number {
+    if (element.matches('app-icon')) return ICON_WIDTH;
     if (element.matches('.story-actions')) return element.childElementCount * 32;
     if (element.textContent!.trim() === 'Last 7 days:') return 110;
     return WIDTHS.find(([name]) => element.classList.contains(name))?.[1] ?? 0;
   }
 
-  /** The counts take 194px with the long label and 144px with the short one, two buttons 64px and three 96px. */
-  function mountOnLine(width: number): HTMLElement {
+  /** The counts take 194px with the long label and 144px with the short one, two buttons 64px and three 96px.
+   *  A rising story's take 50px more, and 124px in numbers. */
+  function mountOnLine(width: number, risingSources: number | null = null): HTMLElement {
     jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
@@ -189,6 +207,7 @@ describe('the label before the counts (#3279)', () => {
     TestBed.overrideProvider(STORY_ACTIONS, { useValue: signal(actions) });
     const element = mountStory(aStory({ outletCount: 7, shareCount: 2 }), 'trending', {
       window: 'day',
+      risingSources,
     });
     TestBed.tick();
     return element;
@@ -196,6 +215,12 @@ describe('the label before the counts (#3279)', () => {
 
   const isShort = (element: HTMLElement) =>
     element.querySelector('app-story-source-count')!.classList.contains('short-window');
+
+  const formOf = (element: HTMLElement) => {
+    const { classList } = element.querySelector('app-story-source-count')!;
+    if (classList.contains('numbers')) return 'numbers';
+    return classList.contains('short-window') ? 'short-window' : 'long';
+  };
 
   function follow(): void {
     inDigest.set(false);
@@ -217,6 +242,50 @@ describe('the label before the counts (#3279)', () => {
 
       follow();
       expect(isShort(element)).toBe(followed);
+    },
+  );
+
+  it.each([180, 230, 270, 300])(
+    'never turns the counts of a story that is not rising to numbers, on %ipx (#3287)',
+    (width) => {
+      const element = mountOnLine(width);
+      expect(formOf(element)).not.toBe('numbers');
+
+      follow();
+      expect(formOf(element)).not.toBe('numbers');
+    },
+  );
+
+  it.each([
+    { room: 'for everything', width: 340, before: 'long', followed: 'long' },
+    {
+      room: 'for the long label until a follow',
+      width: 310,
+      before: 'long',
+      followed: 'short-window',
+    },
+    { room: 'for the short label', width: 300, before: 'short-window', followed: 'short-window' },
+    {
+      room: 'for the short label until a follow',
+      width: 270,
+      before: 'short-window',
+      followed: 'numbers',
+    },
+    { room: 'for the numbers only', width: 220, before: 'numbers', followed: 'numbers' },
+    {
+      room: 'too small for numbers once followed',
+      width: 219,
+      before: 'short-window',
+      followed: 'short-window',
+    },
+  ])(
+    'with room $room, a rising story shows $before before a follow and $followed after (#3287)',
+    ({ width, before, followed }) => {
+      const element = mountOnLine(width, 4);
+      expect(formOf(element)).toBe(before);
+
+      follow();
+      expect(formOf(element)).toBe(followed);
     },
   );
 

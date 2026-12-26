@@ -1,7 +1,21 @@
 @use '../../../theme/breakpoints' as bp;
 
-/* Its own container (#2291): too narrow for the words, it shows the glyphs. */
+@mixin numbers-for-words {
+  .words {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .number {
+    position: static;
+    visibility: visible;
+  }
+}
+
+/* Its own container (#2291): too narrow for the words, it shows the glyphs. Positioned, so its
+   overflow clips the hidden text, which never wraps. */
 :host {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -21,18 +35,25 @@
   gap: var(--space-1);
 }
 
+.count.rising {
+  color: var(--warning);
+}
+
 .window,
 .window-short,
+.words,
+.number,
 .separator {
   flex: none;
   white-space: nowrap;
 }
 
 .number {
-  display: none;
+  position: absolute;
+  visibility: hidden;
 }
 
-/* The label that does not show keeps its width, so the row can tell whether the long one would fit. */
+/* What does not show keeps its width, so the row can tell which form would fit. */
 :host(:not(.short-window)) .window-short {
   position: absolute;
   visibility: hidden;
@@ -44,13 +65,15 @@
   clip-path: inset(50%);
 }
 
-@container (width < #{bp.$container-story-counts-narrow}) {
-  .words {
-    position: absolute;
-    clip-path: inset(50%);
-  }
+:host(.numbers) {
+  @include numbers-for-words;
+}
 
-  .number {
-    display: inline;
+@container (width < #{bp.$container-story-counts-narrow}) {
+  @include numbers-for-words;
+
+  /* Tells `measureLine()` that no form shows the words here. */
+  .count {
+    --narrow-counts: 1;
   }
 }

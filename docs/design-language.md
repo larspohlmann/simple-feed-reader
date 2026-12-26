@@ -560,7 +560,11 @@ layout too, with "Rising" as its tooltip (#3279). Where the counts and
 the actions, the envelope of a followed story included, do not fit on one line,
 "Last 24 h:" shortens to "24h" (#3279). A row too long even for that breaks
 from the start, so a follow does not move it; only within a few pixels, where the
-short label saves less than the envelope takes, it still does. Trending is
+short label saves less than the envelope takes, it still does. A rising story says why
+right after its sources: "+4 in 2 h" in the flame's `--warning`, the sources first seen
+in the last 2 hours, its tooltip the full sentence (#3287). Where "24h" is not enough
+for it, sources and shares keep only glyph and number, as in a narrow list column; "+4 in 2 h"
+always keeps its words. A row too long even for that breaks as any other. Trending is
 planned `ranked` (#3287), so a small picture gets a smaller block and never costs a
 story its place. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block
@@ -2282,7 +2286,7 @@ right-aligned line, set a hit box lower.
 ### `<app-more-sources>`
 
 A magazine card's footer slot. A Trending story's line (#2291) holds the story actions, then
-`<app-story-source-count>` ("7 sources · 3 shares", wrapping where the line is too long, icon and number where the room beside the buttons is narrower than 11.5rem),
+`<app-story-source-count>` ("7 sources · 3 shares", on a rising story "7 sources · +4 in 2 h · 3 shares" (#3287), wrapping where the line is too long, icon and number where the room beside the buttons is narrower than 11.5rem),
 then at the end the accent toggle for its other outlets (#2036) and its posts without an article (#3237), "x more in the past 24h" or "in the past 7 days" by the Trending window, that opens in place into a stack of full-width mini cards (#2055) — a smaller
 compact card on `--surface-sunken`: the copy's picture at `--mini-card-thumb-w`, 104 / 68, from
 the smallest rendition covering 104px (else, or when the picture fails to load, its favicon
