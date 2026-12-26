@@ -93,15 +93,17 @@ final class DigestHtmlRendererTest extends TestCase
         self::assertNull(self::findPartHeadingPosition($html, 'Followed stories'));
     }
 
-    public function testAFullMailStaysBelowGmailsClip(): void
+    /** @param \Closure(string): string $sourceFor */
+    #[DataProvider('imageSources')]
+    public function testAFullMailStaysBelowGmailsClip(\Closure $sourceFor, string $sourcePrefix): void
     {
-        $cidByUrl = [];
+        $sourceByUrl = [];
         $entries = [];
         for ($entryId = 1234567; \count($entries) < DigestDealing::PER_MAIL; ++$entryId) {
             $imageUrl = "https://cdn.example.com/images/{$entryId}.jpg";
             $faviconUrl = "https://news{$entryId}.example.com/favicon.ico";
-            $cidByUrl[$imageUrl] = 'img' . substr(hash('xxh128', $imageUrl), 0, 16);
-            $cidByUrl[$faviconUrl] = 'img' . substr(hash('xxh128', $faviconUrl), 0, 16);
+            $sourceByUrl[$imageUrl] = $sourceFor($imageUrl);
+            $sourceByUrl[$faviconUrl] = $sourceFor($faviconUrl);
             $entries[] = new DigestEntryModel(
                 str_pad('Council agrees on the new budget after a long night', 90, ' of talks'),
                 'The Example Morning Post',
@@ -131,13 +133,27 @@ final class DigestHtmlRendererTest extends TestCase
 
         $html = $this->renderer()->render(
             new DigestModel($parts, 465, 'https://reader.example/?view=saved-searches'),
-            new DigestImageSetModel([], $cidByUrl),
+            new DigestImageSetModel([], $sourceByUrl),
             'en',
         );
 
         self::assertSame(DigestDealing::PER_MAIL, substr_count($html, 'class="card-title"'));
-        self::assertSame(2 * DigestDealing::PER_MAIL, substr_count($html, 'src="cid:img'));
-        self::assertLessThan(102 * 1024, \strlen($html));
+        self::assertSame(2 * DigestDealing::PER_MAIL, substr_count($html, 'src="' . $sourcePrefix));
+        self::assertLessThan(100 * 1024, \strlen($html));
+    }
+
+    /** @return iterable<string, array{\Closure(string): string, string}> */
+    public static function imageSources(): iterable
+    {
+        yield 'embedded' => [
+            static fn (string $url): string => 'cid:img' . substr(hash('xxh128', $url), 0, 16),
+            'cid:img',
+        ];
+        yield 'linked' => [
+            static fn (string $url): string
+                => 'https://reader.example/api/digest-images/' . substr(hash('sha256', $url), 0, 22),
+            'https://reader.example/api/digest-images/',
+        ];
     }
 
     public function testRendersCardWithImageAndTheEntryLink(): void
@@ -151,7 +167,7 @@ final class DigestHtmlRendererTest extends TestCase
         $model = new DigestModel([self::buildPart($group)], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
-            ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
+            ['https://cdn/1.jpg' => 'cid:imgABC', 'https://site/favicon.ico' => 'cid:imgFAV'],
         );
 
         $html = $this->renderer()->render($model, $images, 'en');
@@ -174,7 +190,7 @@ final class DigestHtmlRendererTest extends TestCase
             'https://reader.example/?q=Thailand',
         );
         $model = new DigestModel([self::buildPart($group)], 1, 'https://reader.example/');
-        $images = new DigestImageSetModel([], ['https://site/favicon.ico' => 'imgFAV']);
+        $images = new DigestImageSetModel([], ['https://site/favicon.ico' => 'cid:imgFAV']);
 
         $html = $this->renderer()->render($model, $images, 'en');
 
@@ -276,7 +292,7 @@ final class DigestHtmlRendererTest extends TestCase
         $model = new DigestModel([self::buildPart($group)], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
-            ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
+            ['https://cdn/1.jpg' => 'cid:imgABC', 'https://site/favicon.ico' => 'cid:imgFAV'],
         );
 
         $html = $this->renderer()->render($model, $images, 'en');
