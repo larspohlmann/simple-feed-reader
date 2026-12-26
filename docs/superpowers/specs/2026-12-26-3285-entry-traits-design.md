@@ -41,6 +41,10 @@ The two of #3283 are replaced by two with new version numbers; no install has ru
 There, the old two are rolled back first and the new ones run after. Until this is merged, the dev database fits this
 branch and not `develop`.
 
+They mark stored Shorts through the feeds of YouTube only, as Lars asked for a fast migration: on 173,570 entries that
+reads 9,711 of them, 0.27 s instead of 1.6 s on MySQL. A stored Short that came through another feed stays unmarked; the
+dev data has none, and new ones are marked wherever they come from.
+
 ## Query cost
 
 One more bit test for entries that have a trait. `composer perf` holds the plans. The counts and lists are timed on MySQL

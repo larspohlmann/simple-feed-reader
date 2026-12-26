@@ -56,6 +56,7 @@ final class Version20261231110000 extends AbstractMigration
         return !DatabasePlatform::isMySql($this->connection);
     }
 
+    /** Through the feeds of YouTube: `entry` has no index on the address, and reading all of it takes far longer. */
     private function markStoredShorts(): void
     {
         // Eleven underscores: the video id.
@@ -63,7 +64,10 @@ final class Version20261231110000 extends AbstractMigration
             static fn (string $origin): string => \sprintf("url LIKE '%s/shorts/___________%%'", $origin),
             self::ORIGINS,
         );
-        $this->addSql('UPDATE entry SET traits = 1 WHERE ' . implode(' OR ', $matches));
+        $this->addSql(\sprintf(
+            "UPDATE entry SET traits = 1 WHERE feed_id IN (SELECT id FROM feed WHERE url LIKE '%%youtube.com/%%') AND (%s)",
+            implode(' OR ', $matches),
+        ));
     }
 
     /** SQLite changes the index on its own, so the table and its search triggers are not rebuilt. */

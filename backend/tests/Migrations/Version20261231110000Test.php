@@ -42,6 +42,24 @@ final class Version20261231110000Test extends TestCase
         $this->assertShortsMarked($this->connection);
     }
 
+    public function testUpLooksForShortsInYouTubeFeedsOnly(): void
+    {
+        $this->connection->insert('feed', ['id' => 2, 'url' => 'https://planet.example/feed.xml']);
+        $this->connection->insert('entry', [
+            'feed_id' => 2,
+            'url' => self::SHORTS[0],
+            'effective_date' => '2026-12-01 10:00:00',
+        ]);
+
+        $this->migrateUp($this->connection);
+
+        $this->assertShortsMarked($this->connection);
+        self::assertSame(
+            [0],
+            $this->connection->fetchFirstColumn('SELECT traits FROM entry WHERE feed_id = 2'),
+        );
+    }
+
     public function testUpAddsTheTraitsToTheCountIndex(): void
     {
         $this->migrateUp($this->connection);
@@ -117,6 +135,8 @@ final class Version20261231110000Test extends TestCase
     private function openSeededDatabase(): Connection
     {
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement('CREATE TABLE feed (id INTEGER PRIMARY KEY NOT NULL, url VARCHAR(500) NOT NULL)');
+        $connection->insert('feed', ['id' => 1, 'url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC1']);
         $connection->executeStatement(
             'CREATE TABLE entry (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, feed_id INTEGER NOT NULL,'
             . ' url VARCHAR(2048) DEFAULT NULL, parent_id INTEGER DEFAULT NULL, effective_date DATETIME NOT NULL,'
