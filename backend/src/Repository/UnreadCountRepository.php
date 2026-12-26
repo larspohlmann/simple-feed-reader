@@ -30,6 +30,20 @@ final readonly class UnreadCountRepository
     /** @return array<int, int> subscription id => unread entries; a subscription with none is absent */
     public function perSubscription(int $userId): array
     {
+        return self::readCounts($this->buildUnreadQuery($userId));
+    }
+
+    public function countForSubscription(int $userId, int $subscriptionId): int
+    {
+        $qb = $this->buildUnreadQuery($userId)
+            ->andWhere('s.id = :subscription')
+            ->setParameter('subscription', $subscriptionId);
+
+        return self::readCounts($qb)[$subscriptionId] ?? 0;
+    }
+
+    private function buildUnreadQuery(int $userId): QueryBuilder
+    {
         $qb = $this->userSubscriptions($userId)
             ->select('s.id AS subscriptionId', 'COUNT(e.id) AS unreadCount')
             ->join(Entry::class, 'e', 'ON', 'e.feed = s.feed')
@@ -39,6 +53,12 @@ final readonly class UnreadCountRepository
         ThreadRootDql::restrict($qb, EntryAliases::primary());
         $this->scope->applyNotMuted($qb, EntryAliases::primary());
 
+        return $qb;
+    }
+
+    /** @return array<int, int> subscription id => unread entries */
+    private static function readCounts(QueryBuilder $qb): array
+    {
         /** @var list<array{subscriptionId: int, unreadCount: int}> $rows */
         $rows = $qb->getQuery()->getScalarResult();
 

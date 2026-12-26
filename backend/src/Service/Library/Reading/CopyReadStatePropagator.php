@@ -60,12 +60,8 @@ final readonly class CopyReadStatePropagator
         $this->readMarks->spreadReadFromFeedsUntil(new ReadMarking($userId, $this->clock->now()), $feedIds, $until);
     }
 
-    /**
-     * @param list<Entry> $created flushed, so each has its id
-     *
-     * @return int the read states inherited
-     */
-    public function inheritRead(array $created): int
+    /** @param list<Entry> $created flushed, so each has its id */
+    public function inheritRead(array $created): void
     {
         $linkedIds = [];
         foreach ($created as $entry) {
@@ -74,7 +70,7 @@ final readonly class CopyReadStatePropagator
             }
         }
 
-        return $this->readMarks->inheritReadFromItemCopies($linkedIds, $this->clock->now());
+        $this->readMarks->inheritReadFromItemCopies($linkedIds, $this->clock->now());
     }
 
     /** @return list<int> the copies the change altered */

@@ -15,6 +15,7 @@ use App\Entity\User;
 use App\Enum\SourceFormat;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\ReadingSettingsRepository;
+use App\Repository\UnreadCountRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -100,6 +101,19 @@ final class SubscriptionServiceTest extends DbTestCase
         ));
     }
 
+    private static function parsedVideo(string $url): ParsedEntryModel
+    {
+        return new ParsedEntryModel(
+            guid: $url,
+            url: $url,
+            headline: Headline::fromFeed('Video'),
+            author: null,
+            summary: null,
+            contentHtml: null,
+            publishedAt: new \DateTimeImmutable('2026-05-31T12:00:00Z'),
+        );
+    }
+
     /** @param list<SubscribeRouteInterface> $routes */
     private function service(FeedDiscoveryInterface $discovery, array $routes = []): SubscriptionService
     {
@@ -127,6 +141,7 @@ final class SubscriptionServiceTest extends DbTestCase
                 $clock,
                 PostEnrichers::queue($this->entityManager, $clock),
                 ArrivedEntriesWiring::build($this->entityManager, $clock, new RecordingSearchIndexWriter()),
+                self::getContainer()->get(UnreadCountRepository::class),
             ),
             new OrphanedFeedReclaimer(new OrphanedFeedRepository(
                 $this->entityManager,
@@ -190,6 +205,45 @@ final class SubscriptionServiceTest extends DbTestCase
         );
         self::assertNotNull($feed->getLastFetchedAt());
         self::assertNotNull($feed->getNextFetchAt());
+    }
+
+    /** @return iterable<string, array{bool, int}> */
+    public static function shortsPreferences(): iterable
+    {
+        yield 'a reader who hides Shorts' => [true, 1];
+        yield 'a reader who shows Shorts' => [false, 2];
+    }
+
+    #[DataProvider('shortsPreferences')]
+    public function testANewChannelsUnreadCountFollowsTheShortsPreference(bool $hidesShorts, int $unreadCount): void
+    {
+        $user = $this->factory()->create('new-channel@example.com');
+        StoredUserSettings::reading($this->entityManager, $user)->setHidingShorts($hidesShorts);
+        $this->entityManager->flush();
+        $url = 'https://example.com/channel.xml';
+        $service = $this->service($this->discoveryReturning(FeedDiscoveryResultModel::directFeed(
+            new DiscoveredFeedModel($url, new ParsedFeedModel('Channel', null, null, null, [
+                self::parsedVideo('https://www.youtube.com/shorts/dQw4w9WgXcQ'),
+                self::parsedVideo('https://www.youtube.com/watch?v=9bZkp7q19f0'),
+            ])),
+        )));
+
+        self::assertSame($unreadCount, $service->subscribe($user, $url)->unreadCount);
+    }
+
+    public function testAnAlreadyFetchedFeedAnswersNoUnreadCount(): void
+    {
+        $fetchedAt = new \DateTimeImmutable('2026-05-30T09:00:00Z');
+        $shared = new Feed('https://example.com/feed.xml');
+        $shared->recordSuccessfulFetch($fetchedAt, 60);
+        $this->entityManager->persist($shared);
+        $this->entityManager->persist(new Entry($shared, 'stored', null, 'Stored', $fetchedAt, $fetchedAt));
+        $this->entityManager->flush();
+
+        $service = $this->service($this->discoveryReturning($this->discovered('https://example.com/feed.xml')));
+        $outcome = $service->subscribe($this->factory()->create('late@example.com'), 'https://example.com/feed');
+
+        self::assertSame(0, $outcome->unreadCount);
     }
 
     public function testAnAlreadyFetchedFeedKeepsItsSchedule(): void

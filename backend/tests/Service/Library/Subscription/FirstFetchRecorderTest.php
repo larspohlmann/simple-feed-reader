@@ -10,10 +10,10 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ShareEnrichment;
-use App\Entity\Subscription;
 use App\Enum\RuleConditionKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\EntryStateRepository;
+use App\Repository\UnreadCountRepository;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
 use App\Service\Library\Subscription\FirstFetchRecorder;
@@ -52,6 +52,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             $clock,
             PostEnrichers::queue($this->entityManager, $clock),
             ArrivedEntriesWiring::build($this->entityManager, $clock, $this->indexWriter),
+            self::getContainer()->get(UnreadCountRepository::class),
         );
     }
 
@@ -62,7 +63,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             $this->parsedEntry('a', new \DateTimeImmutable('2020-03-01 00:00:00')),
         ]);
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         self::assertSame('2020-03-01 00:00:00', $this->effectiveDateOf($feed, 'a'));
     }
@@ -85,7 +86,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             ),
         ]);
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         $kinds = [];
         foreach ($this->entityManager->getRepository(ShareEnrichment::class)->findAll() as $pending) {
@@ -107,7 +108,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             'Mon, 20 Jul 2026 08:30:00 GMT',
         );
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         self::assertSame('"v1"', $feed->getEtag());
         self::assertSame('Mon, 20 Jul 2026 08:30:00 GMT', $feed->getLastModified());
@@ -124,7 +125,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             $this->parsedEntry('a', new \DateTimeImmutable('2020-03-01 00:00:00')),
         ]);
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         $entry = $this->findByGuid($feed, 'a');
         self::assertNotNull($entry);
@@ -139,14 +140,14 @@ final class FirstFetchRecorderTest extends DbTestCase
     {
         $feed = $this->feed();
 
-        self::assertSame(200, $this->recorder->record($feed, $this->discovered($feed, $this->parsedEntries(250))));
+        self::assertSame(200, $this->recordFirstFetch($feed, $this->discovered($feed, $this->parsedEntries(250))));
     }
 
     public function testTheFirstFetchKeepsTheNewestEntries(): void
     {
         $feed = $this->feed();
 
-        $this->recorder->record($feed, $this->discovered($feed, $this->parsedEntries(250)));
+        $this->recordFirstFetch($feed, $this->discovered($feed, $this->parsedEntries(250)));
 
         self::assertNull($this->findByGuid($feed, 'guid-0'));
         self::assertNotNull($this->findByGuid($feed, 'guid-249'));
@@ -161,7 +162,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             $this->parsedEntry('newer', new \DateTimeImmutable('2021-01-01 00:00:00')),
         ]);
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         self::assertSame(['newer', 'older'], $this->guidsByInsertionOrder($feed));
     }
@@ -176,7 +177,7 @@ final class FirstFetchRecorderTest extends DbTestCase
             $this->parsedEntry('a', $same),
         ]);
 
-        $this->recorder->record($feed, $discovered);
+        $this->recordFirstFetch($feed, $discovered);
 
         self::assertSame(['b', 'a'], $this->guidsByInsertionOrder($feed));
     }
@@ -185,7 +186,7 @@ final class FirstFetchRecorderTest extends DbTestCase
     {
         $feed = $this->feed();
 
-        self::assertSame(200, $this->recorder->record($feed, $this->discovered($feed, $this->parsedEntries(200))));
+        self::assertSame(200, $this->recordFirstFetch($feed, $this->discovered($feed, $this->parsedEntries(200))));
     }
 
     public function testACopyOfAPostAlreadyReadArrivesReadAndOutOfTheUnreadCount(): void
@@ -197,11 +198,12 @@ final class FirstFetchRecorderTest extends DbTestCase
         $state = new EntryState($reader, $readCopy);
         $state->hide(new \DateTimeImmutable('2026-05-31T00:00:00Z'));
         $this->entityManager->persist($state);
-        $all = $subscriptions->subscribe($reader, LemmyPostCopies::ALL_FEED)->getFeed();
+        $subscription = $subscriptions->subscribe($reader, LemmyPostCopies::ALL_FEED);
+        $all = $subscription->getFeed();
         $lateCopy = $this->parsedEntry('all-copy', new \DateTimeImmutable('2026-05-30 00:00:00'))
             ->asDiscussionThread(Discussion::platformThread(LemmyPostEntries::PAGE));
 
-        $unread = $this->recorder->record($all, $this->discovered($all, [
+        $unread = $this->recorder->record($subscription, $this->discovered($all, [
             $lateCopy,
             $this->parsedEntry('unrelated', new \DateTimeImmutable('2026-05-29 00:00:00')),
         ]));
@@ -220,7 +222,7 @@ final class FirstFetchRecorderTest extends DbTestCase
     {
         $feed = $this->feed();
         $subscriber = $this->user('first-fetch-muter@example.com');
-        $this->entityManager->persist(new Subscription($subscriber, $feed, new \DateTimeImmutable('2026-05-31')));
+        $subscription = $this->subscribe($subscriber, $feed);
         $this->persistRule($subscriber, RuleConditionKind::Words, '(g+)');
         $muted = $this->parsedEntry('muted', new \DateTimeImmutable('2026-05-30 00:00:00'))
             ->withPostText(Headline::fromFeed('(g+) x'), null, '<p>Body.</p>');
@@ -229,7 +231,14 @@ final class FirstFetchRecorderTest extends DbTestCase
             $this->parsedEntry('kept', new \DateTimeImmutable('2026-05-29 00:00:00')),
         ]);
 
-        self::assertSame(1, $this->recorder->record($feed, $discovered));
+        self::assertSame(1, $this->recorder->record($subscription, $discovered));
+    }
+
+    private function recordFirstFetch(Feed $feed, DiscoveredFeedModel $discovered): int
+    {
+        $subscription = $this->subscribe($this->user('first-fetch@example.com'), $feed);
+
+        return $this->recorder->record($subscription, $discovered);
     }
 
     private function requireEntryStates(): EntryStateRepository
@@ -352,7 +361,7 @@ final class FirstFetchRecorderTest extends DbTestCase
         $feed = $this->feed();
         $discovered = $this->discovered($feed, $this->parsedEntries(250), 'https://example.com/logo.png');
 
-        self::assertSame(200, $this->recorder->record($feed, $discovered));
+        self::assertSame(200, $this->recordFirstFetch($feed, $discovered));
 
         self::assertSame('https://example.com/logo.png', $feed->getImageUrl());
     }
