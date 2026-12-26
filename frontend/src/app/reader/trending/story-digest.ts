@@ -11,8 +11,7 @@ export class StoryDigest {
 
   /** Null while the story has no digest switch: not followed, or no digest to be in. */
   inclusion(story: StoryRef): boolean | null {
-    if (!this.availability.digestOn() || !this.followedStories.isFollowed(story)) return null;
-    return this.followedStories.byId(story.id)?.includeInDigest ?? null;
+    return this.availability.digestOn() ? this.followedStories.digestInclusion(story.id) : null;
   }
 
   toggle(story: StoryRef): void {

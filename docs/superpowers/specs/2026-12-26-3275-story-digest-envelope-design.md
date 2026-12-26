@@ -24,7 +24,9 @@ following, in digest:       [ Hide ]  [ Unfollow ]  [ envelope, accent ]
 
 - The story is not followed.
 - Mail or the account's digest is off, as in the sidebar.
-- The follow is not saved yet. A new follow starts outside the digest, so the envelope then appears in grey.
+
+A story just followed has its envelope at once, in grey, as a new follow starts outside the digest (#3277). A choice
+made before the follow is saved shows at once and goes out once the story's row is loaded; a failed follow drops both.
 
 ## Approaches
 

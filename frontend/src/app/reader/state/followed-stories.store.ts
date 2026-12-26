@@ -9,6 +9,12 @@ import { PendingDigestChoices } from './pending-digest-choices';
 import { StaleGatedLoad } from './stale-gated-load';
 import { StoryUnreadStore } from './story-unread.store';
 
+interface FollowIntent {
+  readonly following: boolean;
+  /** Chosen on a story just followed, before the store holds its row (#3277). */
+  readonly includeInDigest: boolean;
+}
+
 /** The Trending stories the reader follows (#2128), in the order the server ranks them. Asks nothing while the
  *  reader has Trending switched off (#2913). */
 @Injectable({ providedIn: 'root' })
@@ -41,7 +47,7 @@ export class FollowedStoriesStore {
   private readonly answered = accountSignal(false);
   readonly hasLoaded = computed(() => !this.preferences.trendingEnabled() || this.answered());
   /** A follow or unfollow on the wire, or one the server took that no load has answered since. */
-  private readonly intents = accountSignal<ReadonlyMap<number, boolean>>(new Map());
+  private readonly intents = accountSignal<ReadonlyMap<number, FollowIntent>>(new Map());
   private readonly sending = new Set<number>();
 
   /** Bumped by every follow, unfollow and opened story: a load sent before one predates it, so its answer is dropped. */
@@ -78,10 +84,7 @@ export class FollowedStoriesStore {
         new Map(response.stories.map((story) => [story.id, story.unreadEntryIds])),
       );
       this.answered.set(true);
-      this.intents.update((intents) => {
-        const sent = new Map([...intents].filter(([id]) => this.sending.has(id)));
-        return sent.size === intents.size ? intents : sent;
-      });
+      this.settleIntents();
     });
   }
 
@@ -103,7 +106,7 @@ export class FollowedStoriesStore {
 
   isFollowed(story: Pick<TrendingStoryDto, 'id' | 'followed'>): boolean {
     const intent = this.intents().get(story.id);
-    if (intent !== undefined) return intent;
+    if (intent !== undefined) return intent.following;
     return this.answered() ? this.storiesById().has(story.id) : story.followed;
   }
 
@@ -113,7 +116,7 @@ export class FollowedStoriesStore {
       if (this.sending.has(storyId)) return EMPTY;
       this.sending.add(storyId);
       this.localChanges++;
-      this.intents.update((intents) => new Map(intents).set(storyId, following));
+      this.setIntent(storyId, { following, includeInDigest: false });
       const request = following ? this.api.follow(storyId) : this.api.unfollow(storyId);
       return request.pipe(
         tap({
@@ -129,8 +132,34 @@ export class FollowedStoriesStore {
     this.setFollowing(id, false).subscribe({ error: () => undefined });
   }
 
+  /** Null for a story that is not followed. A new follow starts outside the digest, so its answer does not wait for
+   *  its row (#3277). */
+  digestInclusion(id: number): boolean | null {
+    const intent = this.intents().get(id);
+    if (intent !== undefined) return intent.following ? intent.includeInDigest : null;
+    return this.byId(id)?.includeInDigest ?? null;
+  }
+
   setIncludeInDigest(id: number, value: boolean): void {
-    this.digestChoices.choose(id, value);
+    const intent = this.intents().get(id);
+    if (intent?.following) this.setIntent(id, { ...intent, includeInDigest: value });
+    else this.digestChoices.choose(id, value);
+  }
+
+  private setIntent(storyId: number, intent: FollowIntent): void {
+    this.intents.update((intents) => new Map(intents).set(storyId, intent));
+  }
+
+  /** A follow is settled by its row too, even while its answer is out: the header and the sidebar then read one row,
+   *  and a digest choice that waited for it goes out. */
+  private settleIntents(): void {
+    const settled = [...this.intents()].filter(
+      ([id, { following }]) => !this.sending.has(id) || (following && this.byId(id) !== null),
+    );
+    for (const [id, { includeInDigest }] of settled) {
+      this.dropIntent(id);
+      if (includeInDigest) this.digestChoices.choose(id, true);
+    }
   }
 
   private adoptChange(storyId: number, following: boolean): void {
