@@ -39,7 +39,8 @@ screenshots; the [gallery](screenshots.md) has more.
   searches and followed stories you choose, and of the new posts that the rules
   you choose label. Settings → Email digest switches the mail on, sets when it
   goes out, lists all three kinds with a switch each, and sends a test mail. The
-  ⋯ menu of a saved search or followed story in the sidebar has the same switch.
+  ⋯ menu of a saved search or followed story in the sidebar has the same switch,
+  and so does the dialog of a label rule.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,

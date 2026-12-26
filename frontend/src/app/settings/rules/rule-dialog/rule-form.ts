@@ -29,6 +29,7 @@ export class RuleForm {
   readonly scope = signal<FeedsScope>('all');
   readonly actionType = signal<RuleActionType>('mute');
   readonly labelId = signal<number | null>(null);
+  readonly includeInDigest = signal(false);
 
   readonly offeredFeeds = computed(() =>
     offeredFeeds(this.sources.subscriptions(), this.kind(), this.sources.collator()),
@@ -58,7 +59,8 @@ export class RuleForm {
     const action = this.action();
     const feeds = this.chosenFeeds();
     if (term === '' || action === null || hasNoFeedLeft(feeds)) return null;
-    return { kind: this.kind(), term, ...feeds, action };
+    const rule = { kind: this.kind(), term, ...feeds, action };
+    return action.type === 'label' ? { ...rule, includeInDigest: this.includeInDigest() } : rule;
   });
 
   readonly hasChanged = computed(() => {
@@ -76,6 +78,7 @@ export class RuleForm {
     this.term.set(rule.term);
     this.scope.set(rule.allFeeds ? 'all' : 'only');
     this.actionType.set(rule.action.type);
+    this.includeInDigest.set(rule.includeInDigest);
     if (rule.action.type === 'label') this.labelId.set(rule.action.labelId);
   }
 
@@ -95,8 +98,9 @@ export class RuleForm {
   }
 }
 
-function fingerprint({ kind, term, allFeeds, subscriptionIds, action }: RuleDraft): string {
-  const labelId = action.type === 'label' ? action.labelId : null;
+function fingerprint(rule: RuleDraft): string {
+  const { kind, term, allFeeds, subscriptionIds, action } = rule;
+  const labelParts = action.type === 'label' ? [action.labelId, rule.includeInDigest] : [];
   const sortedIds = [...subscriptionIds].sort((left, right) => left - right);
-  return JSON.stringify([kind, term, allFeeds, sortedIds, action.type, labelId]);
+  return JSON.stringify([kind, term, allFeeds, sortedIds, action.type, ...labelParts]);
 }

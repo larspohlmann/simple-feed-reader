@@ -15,6 +15,7 @@ import {
 import { API_BASE_URL } from '../../core/api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Problem } from '../../core/problem';
+import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../reader/models';
@@ -71,6 +72,7 @@ describe('RulesSectionComponent', () => {
     load: jest.fn(),
   };
   const dialog = { open: jest.fn() };
+  const digest = { digestOn: signal(true) };
 
   function create(): void {
     TestBed.configureTestingModule({
@@ -85,6 +87,7 @@ describe('RulesSectionComponent', () => {
         { provide: LabelsStore, useValue: labels },
         { provide: SubscriptionsStore, useValue: subscriptions },
         { provide: Dialog, useValue: dialog },
+        { provide: DigestAvailabilityService, useValue: digest },
         provideTrendingCountStub(badge),
       ],
     });
@@ -149,6 +152,7 @@ describe('RulesSectionComponent', () => {
     subscriptions.resolved.set(true);
     subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
+    digest.digestOn.set(true);
   });
 
   afterEach(() => {
@@ -271,6 +275,36 @@ describe('RulesSectionComponent', () => {
 
       expect(labels.reloadIfStale).toHaveBeenCalledTimes(1);
       expect(labels.reload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the digest envelope', () => {
+    const envelopes = (): boolean[] =>
+      rows().map((row) => row.querySelector('app-digest-marker') !== null);
+
+    it('is on an included label rule only', () => {
+      mount([
+        aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
+        aLabelRule({ id: 2, term: 'b' }),
+        aRule({ id: 3, term: 'c', includeInDigest: true }),
+      ]);
+
+      expect(envelopes()).toEqual([true, false, false]);
+    });
+
+    it('is on no rule while the digest is off', () => {
+      digest.digestOn.set(false);
+      mount([aLabelRule({ includeInDigest: true })]);
+
+      expect(envelopes()).toEqual([false]);
+    });
+
+    it('stands before the label pill, in its slot', () => {
+      mount([aLabelRule({ includeInDigest: true })]);
+      const marker = rows()[0].querySelector('app-digest-marker')!;
+
+      expect(marker.parentElement!.classList).toContain('row-pill');
+      expect(marker.nextElementSibling).toBe(find('rule-result', rows()[0]));
     });
   });
 

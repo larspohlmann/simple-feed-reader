@@ -26,9 +26,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  * consumer, or a small badge such as the preferences page's "Experimental"
  * chip. The slot is positional, not typed.
  *
- * A `[rowPill]` element, a pill that says what the row stands for, sits before
- * the control; on a phone it moves below the text and the control stays beside
- * the title.
+ * A `[rowPill]` element, a pill that says what the row stands for or a marker
+ * beside it, sits before the control; on a phone it moves below the text and the
+ * control stays beside the title.
  *
  * `error` mirrors `app-field`'s error slot: set, it renders a
  * `role="alert"` message below the row.

@@ -15,11 +15,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { problemText } from '../../core/problem';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
 import { selectionQueryParams } from '../../reader/query/selection-params';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { DigestMarkerComponent } from '../../shared/digest-marker/digest-marker.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.component';
@@ -42,6 +44,7 @@ type RulesFilter = 'all' | RuleActionType;
   selector: 'app-rules-section',
   imports: [
     ButtonComponent,
+    DigestMarkerComponent,
     ErrorBannerComponent,
     IconComponent,
     LabelGlyphComponent,
@@ -67,6 +70,7 @@ export class RulesSectionComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly feedLines = inject(RuleFeedLines);
+  protected readonly digestOn = inject(DigestAvailabilityService).digestOn;
 
   protected readonly hasNoFeedLeft = hasNoFeedLeft;
   protected readonly selectionQueryParams = selectionQueryParams;

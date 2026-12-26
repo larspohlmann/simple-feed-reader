@@ -122,6 +122,17 @@
         />
       }
       <p class="note">{{ 'settings.rules.dialog.hint.' + form.actionType() | transloco }}</p>
+      @if (form.actionType() === 'label' && digestOn()) {
+        <div class="digest" data-testid="rule-digest">
+          <label for="rule-digest-switch">{{ 'reader.digest.include' | transloco }}</label>
+          <app-toggle
+            inputId="rule-digest-switch"
+            [label]="'reader.digest.include' | transloco"
+            [checked]="form.includeInDigest()"
+            (toggled)="form.includeInDigest.set($event)"
+          />
+        </div>
+      }
     </div>
   </div>
 

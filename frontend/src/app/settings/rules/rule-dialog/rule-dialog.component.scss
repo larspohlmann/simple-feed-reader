@@ -54,6 +54,19 @@
   font-size: var(--fs-sm);
 }
 
+.digest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+
+  label {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+  }
+}
+
 app-segmented-choice {
   display: flex;
 }
