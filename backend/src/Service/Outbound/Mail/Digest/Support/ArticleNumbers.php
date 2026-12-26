@@ -17,33 +17,34 @@ final class ArticleNumbers
      */
     public static function assign(array $copyKeysByEntry): array
     {
-        $numbers = [];
+        $lowerIds = [];
         $entryIdByKey = [];
         foreach ($copyKeysByEntry as $entryId => $copyKeys) {
-            $numbers[$entryId] = $entryId;
+            $lowerIds[$entryId] = $entryId;
             foreach ($copyKeys as $copyKey) {
                 $entryIdByKey[$copyKey] ??= $entryId;
-                $numbers = self::join($numbers, $numbers[$entryId], $numbers[$entryIdByKey[$copyKey]]);
+                $left = self::findLowestId($lowerIds, $entryId);
+                $right = self::findLowestId($lowerIds, $entryIdByKey[$copyKey]);
+                $lowerIds[max($left, $right)] = min($left, $right);
             }
+        }
+
+        $numbers = [];
+        foreach (array_keys($copyKeysByEntry) as $entryId) {
+            $numbers[$entryId] = self::findLowestId($lowerIds, $entryId);
         }
 
         return $numbers;
     }
 
-    /**
-     * @param array<int, int> $numbers
-     *
-     * @return array<int, int>
-     */
-    private static function join(array $numbers, int $left, int $right): array
+    /** @param array<int, int> $lowerIds by entry id, a lower id of the same article, or its own for the lowest */
+    private static function findLowestId(array &$lowerIds, int $entryId): int
     {
-        if ($left === $right) {
-            return $numbers;
+        while ($lowerIds[$entryId] !== $entryId) {
+            $lowerIds[$entryId] = $lowerIds[$lowerIds[$entryId]];
+            $entryId = $lowerIds[$entryId];
         }
 
-        $kept = min($left, $right);
-        $dropped = max($left, $right);
-
-        return array_map(static fn (int $number): int => $number === $dropped ? $kept : $number, $numbers);
+        return $entryId;
     }
 }

@@ -139,6 +139,17 @@ final class EntryCopyRepositoryTest extends DbTestCase
         self::assertContains($crossPostKey, $keys[$crossPost->requireId()]);
     }
 
+    public function testCopiesOfOneItemShareItsCopyKey(): void
+    {
+        [$entry, $copy] = $this->persistItemCopies($this->user);
+
+        $keys = $this->copies()->findCopyKeysByEntry([$entry->requireId(), $copy->requireId()]);
+
+        $itemKey = 'item:' . $entry->getCanonicalItemId();
+        self::assertContains($itemKey, $keys[$entry->requireId()]);
+        self::assertContains($itemKey, $keys[$copy->requireId()]);
+    }
+
     public function testAnEntryWithoutAUrlHasNoCopyKeyAndAGoneOneIsAbsent(): void
     {
         $plain = $this->persistAt($this->feed, null);

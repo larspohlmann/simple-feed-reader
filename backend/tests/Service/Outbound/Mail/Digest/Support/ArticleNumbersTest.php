@@ -27,6 +27,14 @@ final class ArticleNumbersTest extends TestCase
         );
     }
 
+    public function testAKeySharedByEntriesWithFallingIdsGivesAllTheLowest(): void
+    {
+        self::assertSame(
+            [9 => 1, 8 => 1, 1 => 1],
+            ArticleNumbers::assign([9 => ['url:a'], 8 => ['url:a'], 1 => ['url:a']]),
+        );
+    }
+
     public function testKeysOfDifferentKindsDoNotJoin(): void
     {
         self::assertSame([1 => 1, 2 => 2], ArticleNumbers::assign([1 => ['url:7'], 2 => ['item:7']]));
