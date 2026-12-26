@@ -9,17 +9,22 @@ import {
   convertToParamMap,
 } from '@angular/router';
 import { Subject } from 'rxjs';
+import { EntriesStore } from '../state/entries.store';
 import { SearchNavigation } from './search-navigation.service';
 
 describe('SearchNavigation', () => {
   let navigate: jest.Mock;
   const currentNavigation = signal<Navigation | null>(null);
   const events = new Subject<Event>();
+  const loading = signal(false);
+
+  beforeEach(() => loading.set(false));
 
   function serviceOn(params: Record<string, string>): SearchNavigation {
     navigate = jest.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
       providers: [
+        { provide: EntriesStore, useValue: { loading } },
         {
           provide: Router,
           useValue: {
@@ -59,6 +64,26 @@ describe('SearchNavigation', () => {
 
       runNavigation({});
       expect(searchNavigation.editingSearch()).toBe(false);
+    });
+
+    it('is not when the term changes before the first result of a new search is in', () => {
+      const searchNavigation = serviceOn({ q: 'ber' });
+      loading.set(true);
+      searchNavigation.search('berlin');
+      runNavigation();
+
+      expect(searchNavigation.editingSearch()).toBe(false);
+    });
+
+    it('still is when the term changes again before the edited search has loaded', () => {
+      const searchNavigation = serviceOn({ q: 'only ' });
+      searchNavigation.search('other ');
+      runNavigation();
+      loading.set(true);
+      searchNavigation.search('another ');
+      runNavigation();
+
+      expect(searchNavigation.editingSearch()).toBe(true);
     });
 
     it('is not when the search field starts a search over another list', () => {
