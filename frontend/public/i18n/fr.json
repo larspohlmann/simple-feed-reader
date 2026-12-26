@@ -348,16 +348,10 @@
       },
       "sort": {
         "label": "Trier",
-        "name": "Nom",
-        "matches": "Correspondances",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
-        "matchesAscending": "↑",
-        "matchesDescending": "↓",
-        "nameAscendingSpoken": ", de A à Z",
-        "nameDescendingSpoken": ", de Z à A",
-        "matchesAscendingSpoken": ", du plus petit nombre au plus grand",
-        "matchesDescendingSpoken": ", du plus grand nombre au plus petit"
+        "nameAscending": "Nom A–Z",
+        "nameDescending": "Nom Z–A",
+        "matchesDescending": "Plus de correspondances",
+        "matchesAscending": "Moins de correspondances"
       },
       "count": {
         "mute": "Masqués : {{count}}",
