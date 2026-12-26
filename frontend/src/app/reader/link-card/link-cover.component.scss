@@ -47,6 +47,8 @@ strong {
 
   font-size: var(--fs-xl);
   text-wrap: balance;
+
+  @include type.title-steps(var(--fs-title), var(--fs-title-sm));
 }
 
 .description {

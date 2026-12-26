@@ -7,12 +7,14 @@ import { EntryBlockBase } from '../../entry-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { FULL_COLUMN_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { FitTitleDirective } from '../../../../../shared/fit-title/fit-title.directive';
 import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-hero',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FitTitleDirective,
     OpensEntryDirective,
     EntryKickerLineComponent,
     EntryMetaComponent,

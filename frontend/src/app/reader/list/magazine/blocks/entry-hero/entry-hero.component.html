@@ -20,7 +20,14 @@
   <div class="body">
     <app-entry-kicker-line [entry]="entry()" [faviconSize]="14" />
     @if (headline()) {
-      <h3 class="title" [class.post]="isPost()"><app-social-text [text]="headline()" /></h3>
+      <h3
+        class="title"
+        [class.post]="isPost()"
+        [appFitTitle]="isPost() ? 0 : 2"
+        [appFitTitleText]="headline()"
+      >
+        <app-social-text [text]="headline()" />
+      </h3>
     }
     @if (snippet()) {
       <p class="dek">{{ snippet() }}</p>

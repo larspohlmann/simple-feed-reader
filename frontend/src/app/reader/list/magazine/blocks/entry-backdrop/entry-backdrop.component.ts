@@ -7,6 +7,7 @@ import { RenditionsDirective } from '../../../renditions.directive';
 import { coverAspectRatio } from '../../../preview-image';
 import { backdropSizes } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { FitTitleDirective } from '../../../../../shared/fit-title/fit-title.directive';
 import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 const ASSUMED_RATIO = 1.5;
@@ -15,6 +16,7 @@ const ASSUMED_RATIO = 1.5;
   selector: 'app-entry-backdrop',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FitTitleDirective,
     OpensEntryDirective,
     EntryKickerLineComponent,
     EntryMetaComponent,

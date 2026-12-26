@@ -50,6 +50,8 @@
   margin: 0;
   font-size: var(--fs-xl);
   color: var(--text-primary);
+
+  @include type.title-steps(var(--fs-title), var(--fs-title-sm));
 }
 
 .dek {

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../../../testing/transloco-testing';
 import { EntryHeroComponent } from './entry-hero.component';
@@ -7,6 +8,7 @@ import { EntryDto, ImageRenditionDto } from '../../../../models';
 import { ListItem, leadOf, storyOf } from '../../../../state/list-item';
 import { EntryActionHandler } from '../../../../entry/entry-actions/entry-action-handler';
 import { ImageProxyService } from '../../../../../shared/proxied-image/image-proxy.service';
+import { FitTitleDirective } from '../../../../../shared/fit-title/fit-title.directive';
 import { neverRecoveringImageProxy } from '../../../../../../testing/image-proxy-testing';
 import { anEntry, aStory, aStoryArticle } from '../../../../../../testing/entry-testing';
 import { provideAccountIdentity } from '../../../../../../testing/account-identity-testing';
@@ -111,6 +113,17 @@ describe('EntryHeroComponent', () => {
     const element = mount(entry({ excerpt: 'A dek' })).nativeElement as HTMLElement;
     expect(element.querySelector('.title')!.classList).not.toContain('post');
     expect(element.querySelector('.dek')!.textContent).toContain('A dek');
+  });
+
+  it('fits its headline in two smaller sizes, and leaves the text of a post at its own (#3287)', () => {
+    const fixture = mount(entry());
+    const fitTitle = fixture.debugElement.query(By.css('.title')).injector.get(FitTitleDirective);
+    expect(fitTitle.appFitTitle()).toBe(2);
+    expect(fitTitle.appFitTitleText()).toBe('Big headline');
+
+    fixture.componentRef.setInput('entry', entry({ titleDerived: true, excerpt: 'A post' }));
+    fixture.detectChanges();
+    expect(fitTitle.appFitTitle()).toBe(0);
   });
 
   it('emits open on click', () => {

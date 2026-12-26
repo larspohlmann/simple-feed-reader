@@ -18,7 +18,9 @@
   <div class="body">
     <app-entry-kicker-line [entry]="entry()" />
     @if (headline()) {
-      <h3 class="title"><app-social-text [text]="headline()" /></h3>
+      <h3 class="title" [appFitTitle]="2" [appFitTitleText]="headline()">
+        <app-social-text [text]="headline()" />
+      </h3>
     }
     <app-entry-meta [entry]="entry()" [tags]="tags()" />
     <app-more-sources [entry]="entry()" />

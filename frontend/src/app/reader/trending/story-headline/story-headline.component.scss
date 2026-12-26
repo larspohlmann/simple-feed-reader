@@ -94,17 +94,7 @@
       font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
     }
 
-    &.step-1 {
-      font-size: var(--fs-xl);
-    }
-
-    &.step-2 {
-      font-size: var(--fs-title);
-    }
-
-    &.step-3 {
-      font-size: var(--fs-title-sm);
-    }
+    @include type.title-steps(var(--fs-xl), var(--fs-title), var(--fs-title-sm));
   }
 }
 

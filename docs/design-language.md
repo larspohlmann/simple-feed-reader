@@ -253,7 +253,7 @@ one that must never get tighter.
 | `--fs-base` | `15px` | UI chrome — the `body` size |
 | `--fs-read` | `16px` | **article body** |
 | `--fs-lg` | `18px` | panel and section headings |
-| `--fs-title-sm` | `20px` | the trending story header's smallest step, for a long title (#3287) |
+| `--fs-title-sm` | `20px` | the smallest step of a long title on a trending story header, hero, backdrop or link cover (`[appFitTitle]`, #3287) |
 | `--fs-title` | `22px` | the step above it (#3287) |
 | `--fs-xl` | `24px` | page titles |
 | `--fs-2xl` | `28px` | the trending story header, a step above every article title (#3093) until a long title steps it down (#3287) |
@@ -298,10 +298,10 @@ no other block. A sidebar count needs no token: Literata's default figures are l
 
 | Token | Classic | Fallback | For |
 |---|---|---|---|
-| `--title-weight` | `600` | the weight `type.headline()` is given | entry and article titles, the Trending story headline and the comments heading (`theme/_type.scss:2`) |
-| `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:4`) |
-| `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) and the Trending story headline (`story-headline.component.scss:10`) |
-| `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
+| `--title-weight` | `600` | the weight `type.headline()` is given | entry and article titles, the Trending story headline and the comments heading (`theme/_type.scss:4`) |
+| `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:6`) |
+| `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:5`) and the Trending story headline (`story-headline.component.scss:10`) |
+| `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:10`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
 | `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`); a pill does not take it |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
 | `--app-name-weight` | `700` | `700` | the app name in the header (`reader/shell/header/reader-header.component.scss:84`) |
@@ -558,9 +558,7 @@ a hairline, a centred `--fs-2xl` title (midway to `--fs-xl` on a phone, still
 above the hero) and dates, a synopsis centred like the story page's when
 expanded (#3106), and the counts and actions on one centred line. A title that
 would take more than three lines steps down to `--fs-xl`, to `--fs-title` and at
-last to `--fs-title-sm`, where it wraps on, uncut; it is judged by the lines it really takes, and again
-when it or the headline changes size, a font has loaded or the theme changes
-(#3287). A rising
+last to `--fs-title-sm`, where it wraps on, uncut ([`[appFitTitle]`](#appfittitle-sharedfit-title-3287)). A rising
 story wears a filled `--warning` flame in place of its glyph, in the list
 layout too, with "Rising" as its tooltip (#3279), and says why right after its
 sources: "+4 in 2 h" in the flame's `--warning`, the sources first seen in the last
@@ -1850,6 +1848,24 @@ Put it on a scroll box whose text grows, with that text as its value: `<pre [app
 The box stays at its end as text arrives, stops once the reader scrolls up, and follows again from
 the end. Used by the running update's log in Settings → About.
 
+### `[appFitTitle]` (`shared/fit-title/`, #3287)
+
+Steps a title down until it fits three lines: `<h3 [appFitTitle]="2" [appFitTitleText]="headline()">`. Its value is
+how many smaller sizes the title has; it wears `step-1` … `step-n`, and the last one wraps on, uncut. The sizes
+stand in the title's own rule, the biggest first: `@include type.title-steps(var(--fs-title), var(--fs-title-sm))`.
+
+| Title | Sizes |
+|---|---|
+| hero, backdrop, link cover | `--fs-xl`, `--fs-title`, `--fs-title-sm` |
+| trending story header, in the magazine and on the story page | `--fs-2xl` (midway to `--fs-xl` on a phone), `--fs-xl`, `--fs-title`, `--fs-title-sm` |
+
+A hero showing a post's text passes `0`: that text has a size of its own.
+
+It counts the lines the title really takes, and counts again when the text, the width, a loaded font or the theme
+changes. Where the title is held narrower than its card (a `max-width`, or a centred column that shrinks to it), pass
+the element that widens with the card as `[appFitTitleWithin]`. A title that fits is read and never written; all titles
+of a render are read before the first one is changed.
+
 ### `<app-feed-exclusion-marker>`
 
 The eye badge on a hidden row's lead (see *Hidden-feed favicon*): `role="img"`,
@@ -2938,7 +2954,7 @@ relative units for the budget, not a layout guarantee.
 | Block | Height | Image | Fills when |
 |---|---|---|---|
 | **Hero** | 463px | full-width, adaptive `aspect-ratio` from the persisted dimensions (fallback 16/9) | image ≥ 500px wide, or width unknown but `imageUrl` is persisted, and the cover is not portrait |
-| **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a long headline makes it taller. Boxed keeps the card's corners and a hairline rim; airy draws the picture square, as wide as the rules between blocks, with no rule above or below it. A failed picture leaves the text on plain ink | dealt, never planned (below): an entry whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
+| **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a headline too long even at its smallest size makes it taller. Boxed keeps the card's corners and a hairline rim; airy draws the picture square, as wide as the rules between blocks, with no rule above or below it. A failed picture leaves the text on plain ink | dealt, never planned (below): an entry whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
 | **Link cover** (#3151) | 585px | a link share whose card is `<app-link-cover>`: the shared page's picture fills the card, its site, headline and two-line description over it, in the Backdrop's shape, ink and scrim (`theme/_photo-card.scss`). The post's whole text stays above the card, tags and actions below it. Boxed rounds the card, airy draws it square. A failed picture brings back the plain link card | dealt, never planned (below): any link block but a Trending story. A card without a picture, or with a headline outside 1–110 characters, stays plain in its place (`suitsLinkCover`): the card arrives after the row, and a plan that read it would reshuffle. The API gives no size for the picture, so a small one can look soft |
 | **Link** (#1502) | 463px | the shared link's card, under the title and dek; the card states every chrome block shares | a link share (`sharesLink`: `share` is `link`) with its card, or one still being completed — pinned, whatever its slot |
 | **Media** (#1522) | 463px | under the title and dek, with the card states every chrome block shares (a post's text clamps at 6 lines), the shared media uncropped and centred in its card: one item at its own aspect ratio, height-capped by `--media-share-max-h`; 2–4 in a 16:9 grid; a video plays inline through hls.js. A YouTube Short's cover is cropped to the picture's `imageAspectRatio`; its play button loads the allow-listed nocookie player in place, which goes back to the cover when an entry opens, the card scrolls away or the block is destroyed (`media-pause`) | a media share (`sharesMedia`: `share` is `media`) with at least one image or video — pinned like Link, whatever its slot |

@@ -51,4 +51,6 @@
   font-size: var(--fs-xl);
   color: var(--text-primary);
   text-wrap: balance;
+
+  @include type.title-steps(var(--fs-title), var(--fs-title-sm));
 }
