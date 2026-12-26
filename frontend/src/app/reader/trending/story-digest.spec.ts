@@ -14,6 +14,8 @@ describe('StoryDigest (#3275)', () => {
   let digestOn: WritableSignal<boolean>;
   let setStoryInDigest: jest.Mock;
   let unfollowAnswer: Subject<void>;
+  let followAnswer: Subject<void>;
+  let followedRows: jest.Mock;
 
   function setup(row: Partial<FollowedStoryWire> = {}): StoryDigest {
     TestBed.configureTestingModule({
@@ -21,7 +23,10 @@ describe('StoryDigest (#3275)', () => {
         {
           provide: TrendingApi,
           useValue: {
-            followed: () => of({ stories: [aFollowedStoryWire({ id: 3, ...row })] }),
+            followed: followedRows.mockReturnValue(
+              of({ stories: [aFollowedStoryWire({ id: 3, ...row })] }),
+            ),
+            follow: () => followAnswer,
             unfollow: () => unfollowAnswer,
             setStoryInDigest,
           },
@@ -43,6 +48,8 @@ describe('StoryDigest (#3275)', () => {
     digestOn = signal(true);
     setStoryInDigest = jest.fn(() => of(undefined));
     unfollowAnswer = new Subject<void>();
+    followAnswer = new Subject<void>();
+    followedRows = jest.fn();
   });
   afterEach(() => localStorage.clear());
 
@@ -74,6 +81,22 @@ describe('StoryDigest (#3275)', () => {
 
     TestBed.inject(FollowedStoriesStore).load();
     expect(storyDigest.inclusion(followed)).toBe(false);
+  });
+
+  it('has no switch on a story just followed until the reload brings its row', () => {
+    const storyDigest = setup();
+    followedRows.mockReturnValueOnce(of({ stories: [] }));
+    const followedStories = TestBed.inject(FollowedStoriesStore);
+    followedStories.load();
+    const story = { id: 3, followed: false };
+
+    followedStories.setFollowing(3, true).subscribe();
+    expect(followedStories.isFollowed(story)).toBe(true);
+    expect(storyDigest.inclusion(story)).toBeNull();
+
+    followAnswer.next();
+    followAnswer.complete();
+    expect(storyDigest.inclusion(story)).toBe(false);
   });
 
   it('loses the switch as soon as the story is unfollowed', () => {

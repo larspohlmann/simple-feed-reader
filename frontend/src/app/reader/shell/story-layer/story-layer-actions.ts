@@ -5,7 +5,7 @@ import { StoryDigest } from '../../trending/story-digest';
 import { StoryFollowing } from '../story-following.service';
 import { StoryOverlay } from '../story-overlay.service';
 
-/** Hide, Follow and the digest switch on the open story's title card (#2442). Hide closes the layer and runs on the list beneath, so
+/** The buttons on the open story's title card (#2442). Hide closes the layer and runs on the list beneath, so
  *  a Trending card of the story leaves there. */
 export function provideStoryLayerActions(): Provider {
   return {

@@ -6,7 +6,7 @@ import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.dir
 import { StoryRef } from '../trending.models';
 import { STORY_ACTIONS } from './story-actions';
 
-/** Hide, Follow and the digest switch (#3275) for a Trending story (#2017, #2128) on its title card, a Trending card's or its page's (#2442). */
+/** A Trending story's buttons on its title card (#2017, #2128, #2442, #3275). */
 @Component({
   selector: 'app-story-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,

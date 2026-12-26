@@ -44,7 +44,7 @@ export interface TrendingStoryDto extends StoryCard {
 /** A story's counts as its card shows them. */
 export type StorySources = Pick<StoryCard, 'outletCount' | 'shareCount'>;
 
-/** What Follow and Hide need of a story. */
+/** What the story actions need of a story. */
 export type StoryRef = Pick<StoryCard, 'id' | 'followed'>;
 
 /** A followed story as the sidebar lists it (#2128); the store counts both from the wire's ids. */

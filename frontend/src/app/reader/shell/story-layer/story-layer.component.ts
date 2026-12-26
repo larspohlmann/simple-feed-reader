@@ -39,8 +39,9 @@ import { provideStoryLayerActions } from './story-layer-actions';
 const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined);
 
 /** A Trending story's list over the list the reader was on (#2329): the reader's own entry list and header,
- *  scoped to the story by a list context of its own, with the way back ahead of the title, and the story's counts,
- *  Follow and Hide on its title card as on a Trending card (#2442). Full-screen, a rightward swipe takes it off as it does an article. */
+ *  scoped to the story by a list context of its own, with the way back ahead of the title, and the story's counts
+ *  and actions on its title card as on a Trending card (#2442). Full-screen, a rightward swipe takes it off as it
+ *  does an article. */
 @Component({
   selector: 'app-story-layer',
   changeDetection: ChangeDetectionStrategy.OnPush,

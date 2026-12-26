@@ -16,7 +16,7 @@
   padding-inline-start: calc(var(--space-3) + var(--icon-md) + var(--story-text-gap));
 }
 
-/* The card's last row: the counts at its bottom left, under the headline's text column, Follow and Hide at its bottom right (#2435, #2447). */
+/* The card's last row: the counts at its bottom left, under the headline's text column, the story actions at its bottom right (#2435, #2447). */
 @mixin foot {
   @include card-padding;
   @include text-column-start;
