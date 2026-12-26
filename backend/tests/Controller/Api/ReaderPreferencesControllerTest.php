@@ -7,6 +7,7 @@ namespace App\Tests\Controller\Api;
 use App\Entity\EntryTraits;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\StoredUserSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -14,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ReaderPreferencesControllerTest extends ApiTestCase
 {
+    use ReloadsEntities;
+
     private const array READING_DEFAULTS = [
         'scrapeFallbackEnabled' => false,
         'magazineStyle' => 'boxed',
@@ -165,15 +168,16 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(6, $this->storedHiddenBits($user));
+
+        $this->patchPreferences($client, '{"handedness":"left"}');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(6, $this->storedHiddenBits($user));
     }
 
     private function storedHiddenBits(User $user): int
     {
-        $this->entityManager()->clear();
-        $reloaded = $this->users()->find($user->getId());
-        self::assertInstanceOf(User::class, $reloaded);
-
-        return StoredUserSettings::reading($this->entityManager(), $reloaded)->getHiddenTraits()->toBits();
+        return StoredUserSettings::reading($this->entityManager(), $this->reload($user))->getHiddenTraits()->toBits();
     }
 
     public function testTwoSettingsChangeInOneWrite(): void
@@ -232,6 +236,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'traits as a list' => ['{"hiddenTraits":["youtube_short"]}'];
         yield 'an unknown trait' => ['{"hiddenTraits":{"podcast":true}}'];
         yield 'a string for a trait' => ['{"hiddenTraits":{"youtube_short":"true"}}'];
+        yield 'null for a trait' => ['{"hiddenTraits":{"youtube_short":null}}'];
         yield 'no trait named' => ['{"hiddenTraits":{}}'];
         yield 'a list of traits beside a setting' => ['{"handedness":"left","hiddenTraits":["youtube_short"]}'];
         yield 'an unknown trait beside a setting' => ['{"handedness":"left","hiddenTraits":{"podcast":true}}'];

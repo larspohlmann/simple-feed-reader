@@ -34,8 +34,7 @@ final class Version20261231110000 extends AbstractMigration
         $this->skipIf($this->hasTraitsInIndex($entries), 'Already applied.');
 
         if (!$entries->hasColumn('traits')) {
-            $type = DatabasePlatform::isMySql($this->connection) ? 'INT' : 'INTEGER';
-            $this->addSql(\sprintf('ALTER TABLE entry ADD COLUMN traits %s DEFAULT 0 NOT NULL', $type));
+            $this->addSql('ALTER TABLE entry ADD COLUMN traits INTEGER DEFAULT 0 NOT NULL');
         }
         $this->markStoredShorts();
         $this->replaceIndex($entries, self::NEW_INDEX_COLUMNS);

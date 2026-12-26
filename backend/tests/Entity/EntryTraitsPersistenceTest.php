@@ -6,25 +6,29 @@ namespace App\Tests\Entity;
 
 use App\Entity\Entry;
 use App\Entity\EntryTraits;
-use App\Entity\Feed;
 use App\Entity\User;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\StoredUserSettings;
 
 final class EntryTraitsPersistenceTest extends DbTestCase
 {
+    use MutesEntries;
+    use ReloadsEntities;
+
     public function testAnEntrysTraitsSurviveAReloadAndAChange(): void
     {
-        $entry = $this->persistEntry();
-        self::assertSame(0, $this->reloadEntry($entry)->getLocation()->getTraits()->toBits());
+        $entry = $this->persistEntry($this->persistFeed(), 'Post');
+        self::assertSame(0, $this->reload($entry)->getLocation()->getTraits()->toBits());
 
-        $this->reloadEntry($entry)->getLocation()->recordTraits(new EntryTraits(6));
+        $this->reload($entry)->getLocation()->recordTraits(new EntryTraits(6));
         $this->entityManager->flush();
-        self::assertSame(6, $this->reloadEntry($entry)->getLocation()->getTraits()->toBits());
+        self::assertSame(6, $this->reload($entry)->getLocation()->getTraits()->toBits());
 
-        $this->reloadEntry($entry)->getLocation()->recordTraits(new EntryTraits());
+        $this->reload($entry)->getLocation()->recordTraits(new EntryTraits());
         $this->entityManager->flush();
-        self::assertSame(0, $this->reloadEntry($entry)->getLocation()->getTraits()->toBits());
+        self::assertSame(0, $this->reload($entry)->getLocation()->getTraits()->toBits());
     }
 
     public function testAReadersHiddenTraitsSurviveAReloadAndAChange(): void
@@ -34,7 +38,7 @@ final class EntryTraitsPersistenceTest extends DbTestCase
         $this->entityManager->flush();
         self::assertSame(0, $this->reloadHiddenTraits($reader)->toBits());
 
-        StoredUserSettings::reading($this->entityManager, $this->reloadUser($reader))
+        StoredUserSettings::reading($this->entityManager, $this->reload($reader))
             ->setHiddenTraits(new EntryTraits(6));
         $this->entityManager->flush();
         self::assertSame(6, $this->reloadHiddenTraits($reader)->toBits());
@@ -42,7 +46,7 @@ final class EntryTraitsPersistenceTest extends DbTestCase
 
     public function testRecordingTheStoredSetAgainChangesNothing(): void
     {
-        $entry = $this->persistEntry();
+        $entry = $this->persistEntry($this->persistFeed(), 'Post');
         $entry->getLocation()->recordTraits(new EntryTraits(6));
         $reader = new User('same-traits@example.com', new \DateTimeImmutable('2026-12-01T00:00:00Z'));
         $this->entityManager->persist($reader);
@@ -50,7 +54,7 @@ final class EntryTraitsPersistenceTest extends DbTestCase
         StoredUserSettings::reading($this->entityManager, $reader)->setHiddenTraits(new EntryTraits(6));
         $this->entityManager->flush();
 
-        $settings = StoredUserSettings::reading($this->entityManager, $this->reloadUser($reader));
+        $settings = StoredUserSettings::reading($this->entityManager, $this->reload($reader));
         $reloadedEntry = $this->entityManager->find(Entry::class, $entry->requireId());
         self::assertInstanceOf(Entry::class, $reloadedEntry);
         $reloadedEntry->getLocation()->recordTraits(new EntryTraits(6));
@@ -62,44 +66,8 @@ final class EntryTraitsPersistenceTest extends DbTestCase
         self::assertSame([], $unitOfWork->getEntityChangeSet($settings));
     }
 
-    private function persistEntry(): Entry
-    {
-        $feed = new Feed('https://traits-persist.example/feed.xml');
-        $this->entityManager->persist($feed);
-        $entry = new Entry(
-            $feed,
-            'guid-traits',
-            'https://traits-persist.example/1',
-            'Post',
-            new \DateTimeImmutable('2026-12-01T00:00:00Z'),
-            new \DateTimeImmutable('2026-12-01T00:00:00Z'),
-        );
-        $this->entityManager->persist($entry);
-        $this->entityManager->flush();
-
-        return $entry;
-    }
-
-    private function reloadEntry(Entry $entry): Entry
-    {
-        $this->entityManager->clear();
-        $reloaded = $this->entityManager->find(Entry::class, $entry->requireId());
-        self::assertInstanceOf(Entry::class, $reloaded);
-
-        return $reloaded;
-    }
-
     private function reloadHiddenTraits(User $reader): EntryTraits
     {
-        return StoredUserSettings::reading($this->entityManager, $this->reloadUser($reader))->getHiddenTraits();
-    }
-
-    private function reloadUser(User $reader): User
-    {
-        $this->entityManager->clear();
-        $reloaded = $this->entityManager->find(User::class, $reader->requireId());
-        self::assertInstanceOf(User::class, $reloaded);
-
-        return $reloaded;
+        return StoredUserSettings::reading($this->entityManager, $this->reload($reader))->getHiddenTraits();
     }
 }

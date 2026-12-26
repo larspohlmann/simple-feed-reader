@@ -25,10 +25,9 @@ final class Version20261231120000 extends AbstractMigration
 
         $this->abortIfUnsupportedPlatform();
         $this->addSql(\sprintf(
-            'ALTER TABLE %s ADD COLUMN %s %s DEFAULT 0 NOT NULL',
+            'ALTER TABLE %s ADD COLUMN %s INTEGER DEFAULT 0 NOT NULL',
             self::TABLE,
             self::COLUMN,
-            DatabasePlatform::isMySql($this->connection) ? 'INT' : 'INTEGER',
         ));
     }
 

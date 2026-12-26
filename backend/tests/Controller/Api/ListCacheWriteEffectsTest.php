@@ -6,7 +6,6 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
 use App\Entity\EntryMarks;
-use App\Entity\EntryTraits;
 use App\Entity\InstanceSettingsUpdate;
 use App\Entity\Label;
 use App\Entity\MutedEntry;
@@ -15,7 +14,6 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Enum\DebugAudience;
-use App\Enum\EntryTrait;
 use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\RuleAction;
@@ -27,6 +25,7 @@ use App\Repository\EntryQuery;
 use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
@@ -35,6 +34,7 @@ use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SettingsRequests;
 use App\Tests\Support\StubEarlyResponse;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -43,9 +43,12 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class ListCacheWriteEffectsTest extends ApiTestCase
 {
+    use HidesShorts;
     use RequestsRules;
     use RoutesSocialApis;
     use SwitchesListCache;
+
+    private EntityManagerInterface $entityManager;
 
     protected function setUp(): void
     {
@@ -452,8 +455,9 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
     private function subscribeWithShort(User $reader, string $slug): Entry
     {
         $short = $this->subscribeWithPost($reader, $slug);
-        $short->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
-        $this->entityManager()->flush();
+        $this->entityManager = $this->entityManager();
+        $this->recordAsShort($short);
+        $this->entityManager->flush();
 
         return $short;
     }

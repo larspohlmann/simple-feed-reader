@@ -11,7 +11,6 @@ use App\Entity\EntryCategory;
 use App\Entity\EntryGuid;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
-use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -31,6 +30,7 @@ use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryShareFixtures;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SharedLinks;
@@ -41,6 +41,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedPostRepositoryTest extends DbTestCase
 {
+    use HidesShorts;
     use NamesLabels;
 
     private const string AT = '2026-10-17 10:00:00';
@@ -136,7 +137,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $entry->recordText($entry->getText()->withSummary('Summary'));
         $entry->recordText($entry->getText()->withContentHtml('<p>Body</p>'));
         $entry->setAuthor(new EntryAuthor('Jane', 'https://jane.example', null));
-        $entry->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
+        $this->recordAsShort($entry);
         $this->entityManager->flush();
 
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
