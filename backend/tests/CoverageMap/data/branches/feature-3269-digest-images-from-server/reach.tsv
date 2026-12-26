@@ -1,0 +1,719 @@
+src/Controller/Api/DigestImageCheckController.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+src/Controller/Api/DigestImageController.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+src/Controller/Attribute/ListCacheEffect.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Doctrine/ContentWrite/ContentWriteConnection.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/ContentWrite/ContentWriteDriver.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/ContentWrite/ContentWriteMiddleware.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/ContentWrite/ContentWriteStatement.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Doctrine/ContentWrite/WrittenTables.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/SqliteConnectionSetupDriver.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/SqliteConnectionSetupMiddleware.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Doctrine/UserDefaultLabelListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Doctrine/UserSettingsRowsListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Doctrine/ViewedImpliesHiddenListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Dto/Constraint/DigestImageAddress.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/DependencyInjection/TestContainerTagParityTest.php
+	tests/Dto/Me/CheckDigestImageAddressRequestTest.php
+	tests/Dto/Me/UpdateDigestRequestTest.php
+src/Dto/Me/CheckDigestImageAddressRequest.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Dto/Me/CheckDigestImageAddressRequestTest.php
+src/Entity/AccountLimits.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Entity/DigestSettings.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Entity/InstanceSetting.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Entity/KeyedByUser.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Entity/Label.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Entity/PersistedId.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Entity/User.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Enum/RunStatus.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/TrendingStoryHistoryRepositoryTest.php
+	tests/Service/Curation/Summary/SummaryWriterTest.php
+	tests/Service/Library/EntryList/EntryListRowEnricherTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+src/EventListener/AddUserIdClaimOnTokenIssueListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/EventListener/ApiExceptionListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/CorsListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/DeferredMailFlushListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/InsecureProductionConfigGuardListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/JwtFailureResponseListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/EventListener/ListCacheInvalidationListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/LokiFlushListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/ReaderVersionHeaderListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/RecommendationDrainOnTerminateListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/RequestIdListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/EventListener/StampLastLoginOnTokenIssueListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Http/DigestImageResponse.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/EntryJson.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/EntryListPageJson.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/EntryPage.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/ForeignImageResponse.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Controller/Api/ImageProxyControllerTest.php
+	tests/Http/ProxiedImageResponseTest.php
+src/Http/LinkCardJson.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ApiProblem.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/AccountProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/AiProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/AuthProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/BackupProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/BlueskyProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/CatalogProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/ChapterProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/CommentsProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/DiscoveryProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/EpubExportProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/FeedDirectoryProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/ImageProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/LabelProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/MailProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/OAuthProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/OpmlProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeyChallengeProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeyRegistrationProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeySignInProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/PreviewProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/RateLimitProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/ReaderProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/RecommendationRunProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/RequestProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/RuleProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SelfUpdateProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SettingsProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialInteractionProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialMediaProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/StoryAiProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SubscriptionProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/SummaryProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/TagProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ExceptionProblems/TrendingProblems.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/Factory/ProblemResponseFactory.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/MessageProblem.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ProblemCatalog.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/Problem/ResolvedProblem.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/QuotedPostJson.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Http/ThreadPostJson.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Kernel.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Security/DigestImageAccessControlTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePoolWiringTest.php
+src/Repository/DateOrderedPage.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/DiscussionVoteRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/DuplicateCollapseDql.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryCategoryRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryDuplicateAttacher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryLabelRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryListRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryProjection.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/EntryScopePredicates.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/GrafanaSettingsRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/InstanceSettingRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/LemmyPostRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/LinkCardRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/MailSendFailureRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/MailServerSettingsRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/ProfileRunRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/ProxyServerSettingsRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/RecommendationRunRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/RelatedStoryEntryListRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/RowIds.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SavedEntryOriginRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SavedSearchEntryRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SearchTermsPredicateBuilder.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/ShareEnrichmentRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SocialAccountRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SocialLikeRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/SubscriptionScopeRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/ThreadChainRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/TrendingStoryEntryListRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/UserChangeRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Repository/UserRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Repository/WorkerHeartbeatRepository.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Security/InvalidatePasswordChangeTokensListener.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Security/TrialExpiryGuard.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Security/UserChecker.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Content/ArticleSite/ArticleSites.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Content/ArticleSite/SiteIcon/CachedSiteIcon.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Content/Reader/ReaderUrlSignature.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Curation/Recommendation/Run/RecommendationDrainSpawner.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Curation/Recommendation/Run/WorkerPresence.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Clock/NaiveUtcClock.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Crypto/InstanceSecretCipher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Process/DetachedConsoleCommandLine.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Process/DetachedProcessLauncher/DetachedProcessLauncher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/RateLimit/Exception/RateLimitedException.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Foundation/RateLimit/RateLimitGuard.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Foundation/Sanitize/ServedHtmlSanitizer.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Sanitize/Support/EntryHtmlPolicy.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/Url/Support/AbsoluteHttpUrl.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Foundation/Url/Support/UrlOrigin.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Foundation/UserChanges/UserChanges.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/TrendingStoryHistoryRepositoryTest.php
+	tests/Service/Curation/Summary/SummaryWriterTest.php
+	tests/Service/Library/EntryList/EntryListRowEnricherTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+src/Service/Library/EntryList/ConnectedAccountStates.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/EntryList/EntryListRowEnricher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/EntryList/EntryStories.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/CurrentListPages.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/DeclaredWrites.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListCacheKeys.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListCacheMarks.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListCachePool.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListCacheStores.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListContentWrites.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListOpens.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListPageFiller.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListPageRebuilder.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/ListPageStore.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Library/ListCache/Model/ListCacheWriteEffect.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Library/ListCache/ReaderWrites.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Backup/AccountLineNormalizer.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Operations/Backup/EntryLineNormalizer.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Operations/Grafana/Crypto/GrafanaApiKeyCipher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Grafana/EffectiveGrafanaSettings.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Grafana/GrafanaEnvDefaults.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Grafana/GrafanaSettingsCache.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Grafana/SettingsLokiEndpoint.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/Loki/Factory/LokiSinkFactory.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/Loki/LokiClient.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Entity/EntryChaptersPersistenceTest.php
+	tests/Entity/EntryShareReclassifyPersistenceTest.php
+	tests/Repository/DigestSettingsRepositoryTest.php
+	tests/Repository/ExistingGuidHashesForFeedTest.php
+	tests/Repository/MutedEntryCountsTest.php
+	tests/Repository/SocialNotificationRepositoryTest.php
+	tests/Service/Content/LinkCard/ShareLinkCardsTest.php
+	tests/Service/Curation/Ai/ModelCatalog/ModelCatalogWiringTest.php
+	tests/Service/Curation/Recommendation/Profile/ProfileConnectionsTest.php
+	tests/Service/Curation/StoryAi/StoryWritingConnectionsTest.php
+	tests/Service/Curation/YourStream/YourStreamWordSweepTest.php
+	tests/Service/Foundation/Text/MarkdownHtmlTest.php
+	tests/Service/Ingestion/Refresh/FeedBodyParserWiringTest.php
+	tests/Service/Library/Reading/ForYouMarkReadServiceTest.php
+	tests/Service/Library/Reading/YourStreamMarkReadServiceTest.php
+	tests/Service/Library/SavedPosts/SavedPostRescueTest.php
+	tests/Service/Library/Tag/TagEditorTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/FeedLineTest.php
+	tests/Service/Operations/Worker/StartDueProfileRunsTest.php
+	tests/Service/Social/Notification/NotificationSeenMarkerTest.php
+	tests/Service/Social/Social/ConfirmedDeletionTest.php
+	tests/Service/Social/Social/SocialCountsTest.php
+src/Service/Operations/Logging/Loki/LokiSink/DirectLokiSink.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/Loki/LokiSink/SpoolLokiSink.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/RequestIdProvider.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Logging/RequestLogProcessor.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePoolWiringTest.php
+src/Service/Operations/Maintenance/MaintenanceSweep/DigestImagesTickSweep.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestImagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Dto/Me/CheckDigestImageAddressRequestTest.php
+	tests/PrivateVolumeMountTest.php
+	tests/Security/DigestImageAccessControlTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestImagesTickSweepTest.php
+	tests/Service/Operations/Worker/PruneDigestImagesTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePoolWiringTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageStoreTest.php
+	tests/Service/Outbound/Mail/Digest/EmbeddedDigestImagesTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Operations/Settings/InstanceSettings.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Settings/PublicBaseUrl/ConfiguredPublicBaseUrl.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Operations/Worker/PruneDigestImages.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestImagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/PruneDigestImagesTest.php
+src/Service/Outbound/Fetch/CrossFamilyFailover.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/DnsResolver/NativeDnsResolver.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+src/Service/Outbound/Fetch/Exception/FetchException.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Exception/RedirectChainException.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Exception/ResponseTooLargeException.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/FailoverRequestSender.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/IpValidator.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Model/GuardedUrlModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Model/RepeatSafety.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Model/ResponseSizeLimit.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Pass/FailoverRequest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Pass/LandedResponse.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Pass/RedirectBudget.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/RedirectFollower.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Support/EgressOptions.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Support/ResponseHeader.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/Support/UrlResolver.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Fetch/UrlGuard.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Image/GuardedImageDownloader/GuardedImageDownloader.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Image/Model/DownloadedImageModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Image/Support/ImageType.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Image/Support/MediaType.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Mail/DeferredMailer.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Digest/DigestBrandLogo.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Mail/Digest/DigestImageAddressCheck.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+src/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparer.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/DigestImageStore.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageStoreTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/DigestLinkBuilder.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/EmbeddedDigestImages.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/EmbeddedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/LinkedDigestImages.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestEntryModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestGroupModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestImageKind.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestImageModel.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageAddressCheckTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageStoreTest.php
+	tests/Service/Outbound/Mail/Digest/EmbeddedDigestImagesTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestImageSetModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/EmbeddedDigestImagesTest.php
+	tests/Service/Outbound/Mail/Digest/LinkedDigestImagesTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestPartModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+src/Service/Outbound/Mail/Digest/Model/EmbeddedImageModel.php
+	tests/Service/Outbound/Mail/Digest/DigestImagePreparer/DigestImagePreparerTest.php
+	tests/Service/Outbound/Mail/Digest/EmbeddedDigestImagesTest.php
+src/Service/Outbound/Mail/MailFailureRecorder/MailDeliveryHealth.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettings.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Settings/Crypto/MailPasswordCipher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Settings/MailFallback.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Transport/DynamicMailTransport.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Transport/Factory/ActiveMailTransportFactory.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Mail/Transport/Factory/DynamicMailTransportFactory.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Proxy/ConfiguredProxySource/StoredProxy.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Outbound/Proxy/Crypto/ProxyPasswordCipher.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Social/AuthorHandle/AuthorHandles.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Social/Social/ProfileFeeds.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
+src/Service/Social/Social/SocialPostAddresses.php
+	tests/Controller/Api/DigestImageCheckControllerTest.php
+	tests/Controller/Api/DigestImageControllerTest.php
