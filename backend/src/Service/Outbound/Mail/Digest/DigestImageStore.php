@@ -7,6 +7,7 @@ namespace App\Service\Outbound\Mail\Digest;
 use App\Service\Outbound\Mail\Digest\Exception\DigestImageNotFoundException;
 use App\Service\Outbound\Mail\Digest\Exception\DigestImageNotStoredException;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 
@@ -46,7 +47,7 @@ final readonly class DigestImageStore
     {
         $hash = substr(hash('sha256', $bytes, true), 0, self::NAME_HASH_BYTES);
 
-        return rtrim(strtr(base64_encode($hash), '+/', '-_'), '=');
+        return Base64UrlSafe::encodeUnpadded($hash);
     }
 
     private function keyFor(string $name): string

@@ -16,6 +16,13 @@ abstract class FetchException extends \RuntimeException
         );
     }
 
+    public function isSsrfBlocked(): bool
+    {
+        return $this->hasCauseMatching(
+            static fn (\Throwable $cause): bool => $cause instanceof SsrfBlockedException,
+        );
+    }
+
     public function isPossiblyDelivered(): bool
     {
         return $this->hasCauseMatching(

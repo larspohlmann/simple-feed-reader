@@ -7,22 +7,14 @@ namespace App\Tests\Service\Outbound\Mail\Digest\Factory;
 use App\Entity\DigestSettings;
 use App\Enum\DigestFormat;
 use App\Enum\DigestImageDelivery;
-use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
-use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
-use App\Service\Outbound\Image\Model\DownloadedImageModel;
 use App\Service\Outbound\Mail\Digest\DigestBrandLogo;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
-use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparer;
 use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparerInterface;
-use App\Service\Outbound\Mail\Digest\DigestImageStore;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
-use App\Service\Outbound\Mail\Digest\EmbeddedDigestImages;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\LinkedDigestImages;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
@@ -34,8 +26,6 @@ use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\UnsavedUserSettings;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Translator;
@@ -157,33 +147,16 @@ final class DigestMailFactoryTest extends TestCase
 
     public function testALinkedMailCarriesOnlyTheLogo(): void
     {
-        $downloader = $this->createStub(GuardedImageDownloaderInterface::class);
-        $downloader->method('download')->willReturn(new DownloadedImageModel('u', 'RAW', 'image/jpeg'));
-        $resizer = $this->createStub(ImageResizerInterface::class);
-        $resizer->method('coverJpeg')->willReturn('JPG');
-        $store = new DigestImageStore(new ArrayAdapter());
-        $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));
-        $preparer = new DigestImagePreparer(
-            $downloader,
-            $resizer,
-            new NullLogger(),
-            new EmbeddedDigestImages(),
-            new LinkedDigestImages($store, $links, new NullLogger()),
-        );
-        $settings = $this->settings(DigestFormat::Html);
-        $settings->setImageDelivery(DigestImageDelivery::Linked);
+        $address = 'https://reader.example/api/digest-images/picture';
         $entry = new DigestEntryModel('Post', 'Feed', '', 'https://e/1', null, 'https://cdn/1.jpg', null);
         $model = new DigestModel([self::buildPart(new DigestGroupModel('rust', 1, [$entry], ''))], 1, '');
 
-        $email = $this->factoryPreparingWith($preparer)->build($settings, $model);
+        $email = $this->factory(new DigestImageSetModel([], ['https://cdn/1.jpg' => $address]))
+            ->build($this->settings(DigestFormat::Html), $model);
 
         $filenames = array_map(static fn ($part) => $part->getFilename(), $email->getAttachments());
         self::assertSame([DigestHtmlRenderer::LOGO_CID], $filenames);
-        $name = $store->saveImage(new DigestImageModel('JPG', 'image/jpeg'));
-        self::assertStringContainsString(
-            'src="https://reader.example/api/digest-images/' . $name . '"',
-            (string) $email->getHtmlBody(),
-        );
+        self::assertStringContainsString('src="' . $address . '"', (string) $email->getHtmlBody());
     }
 
     public function testAPlainTextDigestNeverPreparesImages(): void

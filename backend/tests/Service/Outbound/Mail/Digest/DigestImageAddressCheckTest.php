@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
-use App\Service\Operations\Settings\PublicBaseUrl\PublicBaseUrlInterface;
 use App\Service\Outbound\Fetch\IpValidator;
 use App\Service\Outbound\Fetch\UrlGuard;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloader;
@@ -14,6 +13,7 @@ use App\Service\Outbound\Mail\Digest\DigestImageStore;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageAddressVerdict;
 use App\Tests\Support\FetchWiring;
+use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\NoEgressProxy;
 use App\Tests\Support\StaticDnsResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -162,13 +162,11 @@ final class DigestImageAddressCheckTest extends TestCase
     private function check(MockHttpClient $client): DigestImageAddressCheck
     {
         $urlGuard = new UrlGuard(new StaticDnsResolver(self::DNS), new IpValidator());
-        $publicBaseUrl = self::createStub(PublicBaseUrlInterface::class);
-        $publicBaseUrl->method('get')->willReturn('https://feeds.example.com');
 
         return new DigestImageAddressCheck(
             new DigestBrandLogo(\dirname(__DIR__, 5)),
             $this->images,
-            new DigestLinkBuilder($publicBaseUrl),
+            new DigestLinkBuilder(new FixedPublicBaseUrl('https://feeds.example.com')),
             new GuardedImageDownloader(
                 FetchWiring::redirectFollower($client, $this->noEgressProxy(), $urlGuard),
                 'TestAgent/1.0',

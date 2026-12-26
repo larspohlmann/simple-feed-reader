@@ -8,6 +8,14 @@
   }
 }
 
+@mixin url-field {
+  width: 40ch;
+
+  @media (width <= bp.$bp-sm) {
+    width: 100%;
+  }
+}
+
 @mixin credential-field-beside-button {
   flex: 1 1 auto;
   min-width: 0;

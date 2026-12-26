@@ -13,11 +13,7 @@ final class DigestImageResponse
 
     public static function from(DigestImageModel $image): Response
     {
-        $response = new Response($image->bytes, Response::HTTP_OK, [
-            'Content-Type' => $image->contentType,
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
+        $response = ForeignImageResponse::from($image->bytes, $image->contentType);
         $response->setCache(['public' => true, 'immutable' => true, 'max_age' => self::MAX_AGE_SECONDS]);
 
         return $response;

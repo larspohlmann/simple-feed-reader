@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/callout';
+@use '../../shared/settings/field-width';
 @include callout.callout;
 
 :host {
@@ -15,14 +16,10 @@
 }
 
 .address {
-  width: 40ch;
+  @include field-width.url-field;
 }
 
 @media (width <= bp.$bp-sm) {
-  .address {
-    width: 100%;
-  }
-
   .warning {
     flex-wrap: wrap;
   }

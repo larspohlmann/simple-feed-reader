@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Mail\Digest;
 
+use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Outbound\Fetch\Exception\RedirectChainException;
-use App\Service\Outbound\Fetch\Exception\SsrfBlockedException;
 use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageAddressVerdict;
@@ -48,14 +48,11 @@ final readonly class DigestImageAddressCheck
 
     private function readFailure(GuardedImageUnavailableException $failure): DigestImageAddressVerdict
     {
-        // The redirect follower wraps every failure, so a blocked target has to be found before the wrapper is read.
-        for ($cause = $failure->getPrevious(); null !== $cause; $cause = $cause->getPrevious()) {
-            if ($cause instanceof SsrfBlockedException) {
-                return DigestImageAddressVerdict::NotPublic;
-            }
+        $cause = $failure->getPrevious();
+        if ($cause instanceof FetchException && $cause->isSsrfBlocked()) {
+            return DigestImageAddressVerdict::NotPublic;
         }
 
-        $cause = $failure->getPrevious();
         $answeredWrongly = null === $cause
             || ($cause instanceof RedirectChainException && !$cause->causedByTransportFailure());
 
