@@ -260,6 +260,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await openTrending(page, { magazineStyle: 'airy' });
       const title = airyTitles(page).first();
       await title.locator('.synopsis-toggle').click();
+      await expect(title.locator('.synopsis-row')).toHaveClass(/expanded/);
       const synopsis = title.locator('.synopsis');
 
       await expect(synopsis).toHaveCSS('text-align', 'center');
