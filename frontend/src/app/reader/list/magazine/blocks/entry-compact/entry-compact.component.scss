@@ -12,6 +12,8 @@
   align-items: baseline;
   padding: var(--card-pad) var(--card-pad-x);
   cursor: pointer;
+
+  @include magazine-card.opener-hover;
 }
 
 /* Hover is a pointer affordance, gated to devices that actually have one:
@@ -20,11 +22,6 @@
 @media (hover: hover) {
   .compact:hover {
     background: var(--card-hover-bg);
-  }
-
-  .compact:hover .title {
-    text-decoration: var(--card-hover-decoration);
-    text-underline-offset: 3px;
   }
 }
 

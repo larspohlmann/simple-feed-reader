@@ -15,20 +15,28 @@
   padding: calc(var(--card-pad) + var(--card-lead, 0rem)) var(--card-pad) var(--card-pad);
 }
 
-// Included in a chrome card's own rule; $with-post false for a block never given a post.
-// Hover is pointer-only: a touch tap fires :hover, which must not highlight a card during
-// a drag-scroll (#704).
-@mixin card-states($with-post: true) {
+// Underlines the text a click on the card opens; not while the pointer is on a link or button
+// of the card's own, which goes elsewhere (#3272).
+@mixin opener-hover($opener: '.title') {
   @media (hover: hover) {
-    &:hover {
-      --rim-base: var(--border-strong);
-    }
-
-    &:hover .title {
+    &:hover:not(:has(:is(a, button, [role='button']):hover)) #{$opener} {
       text-decoration: var(--card-hover-decoration);
       text-underline-offset: 3px;
     }
   }
+}
+
+// Included in a chrome card's own rule; $with-post false for a block never given a post.
+// Hover is pointer-only: a touch tap fires :hover, which must not highlight a card during
+// a drag-scroll (#704).
+@mixin card-states($with-post: true, $opener: '.title') {
+  @media (hover: hover) {
+    &:hover {
+      --rim-base: var(--border-strong);
+    }
+  }
+
+  @include opener-hover($opener);
 
   @if $with-post {
     .title.post {
