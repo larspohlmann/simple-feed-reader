@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Search\Model;
 
+use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 
 /**
@@ -18,14 +19,13 @@ final readonly class EntrySearchResultModel
     /**
      * @param list<EntryListRow> $rows
      * @param list<string>       $matchedWords
-     * @param EntryListRow|null  $continuationRow the entry the next cursor resumes past, when the indexed search
-     *                                            shows fewer rows than the engine paged (EntryPage)
+     * @param EntryCursor|null   $resumeAfter where the next page starts, when that is not the last row (EntryPage)
      */
     public function __construct(
         public array $rows,
         public array $matchedWords,
         ?int $matchCount = null,
-        public ?EntryListRow $continuationRow = null,
+        public ?EntryCursor $resumeAfter = null,
     ) {
         $this->matchCount = $matchCount ?? \count($rows);
     }
@@ -40,6 +40,6 @@ final readonly class EntrySearchResultModel
     #[\NoDiscard]
     public function withRows(array $rows): self
     {
-        return new self($rows, $this->matchedWords, $this->matchCount, $this->continuationRow);
+        return new self($rows, $this->matchedWords, $this->matchCount, $this->resumeAfter);
     }
 }

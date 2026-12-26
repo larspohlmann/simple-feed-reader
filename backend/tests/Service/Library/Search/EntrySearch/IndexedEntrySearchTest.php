@@ -16,9 +16,11 @@ use App\Repository\EntryListRow;
 use App\Repository\EntrySearchQuery;
 use App\Repository\FeedRepository;
 use App\Service\Library\Search\EntrySearch\IndexedEntrySearch;
+use App\Service\Library\Search\Index\SearchIndexReader\SearchIndexReaderInterface;
 use App\Service\Library\Search\Model\EntrySearchResultModel;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
+use App\Tests\Service\Library\Search\FakePagedSearchIndex;
 use App\Tests\Service\Library\Search\FakeSearchIndexReader;
 use App\Tests\Support\HidesShorts;
 use App\Tests\Support\NetworkFeedSubscriptions;
@@ -80,7 +82,7 @@ final class IndexedEntrySearchTest extends DbTestCase
         return array_map(static fn (EntryListRow $row): string => $row->entry->getGuid(), $result->rows);
     }
 
-    private function search(FakeSearchIndexReader $reader, EntrySearchQuery $query): EntrySearchResultModel
+    private function search(SearchIndexReaderInterface $reader, EntrySearchQuery $query): EntrySearchResultModel
     {
         $entryListRepository = self::getContainer()->get(EntryListRepository::class);
         self::assertInstanceOf(EntryListRepository::class, $entryListRepository);
@@ -91,13 +93,39 @@ final class IndexedEntrySearchTest extends DbTestCase
         return (new IndexedEntrySearch($reader, $feedRepository, $entryListRepository))->search($query);
     }
 
-    private function searchIds(int ...$entryIds): EntrySearchResultModel
-    {
-        return $this->search(new FakeSearchIndexReader(entryIds: array_values($entryIds)), new EntrySearchQuery(
+    private function pageQuery(
+        int $limit,
+        ListOrder $order = ListOrder::NewestFirst,
+        ?EntryCursor $cursor = null,
+    ): EntrySearchQuery {
+        return new EntrySearchQuery(
             userId: $this->user->requireId(),
             terms: SearchTermsModel::fromInput('angular'),
-            limit: \count($entryIds),
-        ));
+            cursor: $cursor,
+            limit: $limit,
+            order: $order,
+        );
+    }
+
+    private static function buildIndex(Entry ...$newestFirst): FakePagedSearchIndex
+    {
+        return new FakePagedSearchIndex(array_map(self::buildPosition(...), array_values($newestFirst)));
+    }
+
+    private static function buildPosition(Entry $entry): EntryCursor
+    {
+        return new EntryCursor($entry->getEffectiveDate(), $entry->requireId());
+    }
+
+    /** @return list<EntryCursor> newest first, none of them stored */
+    private static function buildGhosts(int $count): array
+    {
+        $at = new \DateTimeImmutable('2026-07-10T00:00:00Z');
+
+        return array_map(
+            static fn (int $id): EntryCursor => new EntryCursor($at, $id),
+            range(1_000_000 + $count, 1_000_001),
+        );
     }
 
     public function testTheQueryTermsAndLimitReachTheReader(): void
@@ -259,10 +287,9 @@ final class IndexedEntrySearchTest extends DbTestCase
 
         self::assertSame(['unread'], $this->guids($result));
         self::assertSame(3, $result->matchCount, 'The engine match count survives the unread filter.');
-        self::assertNotNull($result->continuationRow);
         self::assertSame(
-            'read-older',
-            $result->continuationRow->entry->getGuid(),
+            $readOlder->requireId(),
+            $result->resumeAfter?->id,
             'The page must resume past the last candidate the engine returned, read or not.',
         );
     }
@@ -286,29 +313,6 @@ final class IndexedEntrySearchTest extends DbTestCase
         self::assertSame(['read', 'unread'], $this->guids($result));
     }
 
-    /** A fully read page shows no row, but the engine may hold older unread matches: resume past the last candidate. */
-    public function testAFullyReadPageStillCarriesAContinuationRow(): void
-    {
-        $read = $this->entry('read');
-        $this->markRead($read);
-
-        $reader = new FakeSearchIndexReader(entryIds: [$read->requireId()]);
-
-        $result = $this->search($reader, new EntrySearchQuery(
-            userId: $this->user->requireId(),
-            terms: SearchTermsModel::fromInput('angular'),
-            limit: 1,
-            unread: true,
-        ));
-
-        self::assertSame([], $result->rows, 'Every candidate on the page was read.');
-        self::assertNotNull(
-            $result->continuationRow,
-            'A fully-read page must still name where to resume, or the list ends early.',
-        );
-        self::assertSame('read', $result->continuationRow->entry->getGuid());
-    }
-
     public function testAnOldestFirstPageIsHydratedOldestFirstAndResumesAfterItsNewestRow(): void
     {
         $newer = $this->entry('newer', '2026-07-12T00:00:00Z');
@@ -330,82 +334,115 @@ final class IndexedEntrySearchTest extends DbTestCase
         self::assertNotNull($reader->received);
         self::assertSame(ListOrder::OldestFirst, $reader->received->order);
         self::assertSame(['older-lower-id', 'older-higher-id', 'newer'], $this->guids($result));
-        self::assertSame('newer', $result->continuationRow?->entry->getGuid());
+        self::assertSame($newer->requireId(), $result->resumeAfter?->id);
     }
 
-    #[DataProvider('provideOrdersAndTheirLastHit')]
-    public function testAPageOfHiddenEntriesResumesPastItsLastHit(ListOrder $order, string $lastHit): void
+    /** @param list<string> $guidsInOrder */
+    #[DataProvider('provideOrders')]
+    public function testAPageOfHiddenEntriesIsWalkedPast(ListOrder $order, array $guidsInOrder): void
     {
-        $newer = $this->entry('newer', '2026-07-12T00:00:00Z');
-        $older = $this->entry('older', '2026-07-10T00:00:00Z');
-        $newer->getLocation()->markShort();
-        $older->getLocation()->markShort();
+        $entries = [
+            $this->entry('newest', '2026-07-15T00:00:00Z'),
+            $this->entry('short-1', '2026-07-14T00:00:00Z'),
+            $this->entry('short-2', '2026-07-13T00:00:00Z'),
+            $this->entry('oldest', '2026-07-12T00:00:00Z'),
+        ];
+        $entries[1]->getLocation()->markShort();
+        $entries[2]->getLocation()->markShort();
         $this->hideShorts($this->user);
+        $index = self::buildIndex(...$entries);
 
-        $result = $this->search(
-            new FakeSearchIndexReader(entryIds: [$newer->requireId(), $older->requireId()]),
-            new EntrySearchQuery(
-                userId: $this->user->requireId(),
-                terms: SearchTermsModel::fromInput('short'),
-                limit: 2,
-                order: $order,
-            ),
-        );
+        $first = $this->search($index, $this->pageQuery(1, $order));
+        $second = $this->search($index, $this->pageQuery(1, $order, $first->resumeAfter));
 
-        self::assertSame([], $result->rows);
-        self::assertSame(2, $result->matchCount);
-        self::assertSame($lastHit, $result->continuationRow?->entry->getGuid());
+        self::assertSame([$guidsInOrder[0]], $this->guids($first));
+        self::assertSame([$guidsInOrder[1]], $this->guids($second));
+        self::assertCount(4, $index->searches);
+        self::assertSame(['page 4'], $second->matchedWords);
+        self::assertSame(1, $second->matchCount);
     }
 
-    /** @return iterable<string, array{ListOrder, string}> */
-    public static function provideOrdersAndTheirLastHit(): iterable
+    /** @return iterable<string, array{ListOrder, list<string>}> */
+    public static function provideOrders(): iterable
     {
-        yield 'newest first' => [ListOrder::NewestFirst, 'older'];
-        yield 'oldest first' => [ListOrder::OldestFirst, 'newer'];
+        yield 'newest first' => [ListOrder::NewestFirst, ['newest', 'oldest']];
+        yield 'oldest first' => [ListOrder::OldestFirst, ['oldest', 'newest']];
     }
 
-    public function testAGhostIdDoesNotMoveTheResumePointOfAHiddenPage(): void
+    public function testAnUnreadSearchWalksPastAPageOfReadEntries(): void
     {
-        $short = $this->persistShort($this->feed, 'short');
-        $this->hideShorts($this->user);
+        $read = $this->entry('read', '2026-07-12T00:00:00Z');
+        $this->markRead($read);
+        $unread = $this->entry('unread', '2026-07-11T00:00:00Z');
 
-        $result = $this->searchIds($short->requireId(), $short->requireId() + 1_000_000);
+        $result = $this->search(self::buildIndex($read, $unread), new EntrySearchQuery(
+            userId: $this->user->requireId(),
+            terms: SearchTermsModel::fromInput('angular'),
+            limit: 1,
+            unread: true,
+        ));
 
-        self::assertSame([], $result->rows);
-        self::assertSame($short->requireId(), $result->continuationRow?->entry->requireId());
+        self::assertSame(['unread'], $this->guids($result));
+        self::assertSame($unread->requireId(), $result->resumeAfter?->id);
     }
 
-    public function testAPageOfGhostIdsAloneHasNoResumePoint(): void
+    public function testAPageOfGhostIdsIsWalkedPast(): void
     {
-        $result = $this->searchIds(1_000_000, 1_000_001);
+        $entry = $this->entry('hit', '2026-07-12T00:00:00Z');
+        $ghost = new EntryCursor(new \DateTimeImmutable('2026-07-13T00:00:00Z'), 1_000_000);
+        $index = new FakePagedSearchIndex([$ghost, self::buildPosition($entry)]);
 
-        self::assertSame([], $result->rows);
-        self::assertNull($result->continuationRow);
+        self::assertSame(['hit'], $this->guids($this->search($index, $this->pageQuery(1))));
     }
 
-    public function testAnEntryOutsideTheCallersFeedsIsNoResumePoint(): void
+    public function testAnEntryOutsideTheCallersFeedsIsWalkedPastAndNeverShown(): void
     {
         $foreignFeed = new Feed('https://foreign.example.com/feed.xml');
         $this->entityManager->persist($foreignFeed);
         $foreign = $this->persistShort($foreignFeed, 'foreign');
-        $this->hideShorts($this->user);
+        $own = $this->entry('own', '2026-07-12T00:00:00Z');
 
-        $result = $this->searchIds($foreign->requireId());
+        $result = $this->search(self::buildIndex($foreign, $own), $this->pageQuery(1));
 
-        self::assertSame([], $result->rows);
-        self::assertNull($result->continuationRow);
+        self::assertSame(['own'], $this->guids($result));
     }
 
-    public function testAPageWithARowLeftResumesPastThatRowAndNotPastTheHiddenOnes(): void
+    public function testTheWalkEndsAtAPageTheEngineCouldNotFill(): void
+    {
+        $index = new FakePagedSearchIndex(self::buildGhosts(3));
+
+        $result = $this->search($index, $this->pageQuery(2));
+
+        self::assertSame([], $result->rows);
+        self::assertSame(1, $result->matchCount, 'Below the limit, so the page ends the list.');
+        self::assertCount(2, $index->searches);
+    }
+
+    public function testTheWalkStopsAfterTenEnginePagesAndNamesWhereToGoOn(): void
+    {
+        $ghosts = self::buildGhosts(25);
+        $index = new FakePagedSearchIndex($ghosts);
+
+        $result = $this->search($index, $this->pageQuery(2));
+
+        self::assertSame([], $result->rows);
+        self::assertCount(10, $index->searches);
+        self::assertSame(2, $result->matchCount);
+        self::assertSame($ghosts[19], $result->resumeAfter);
+    }
+
+    public function testAPageWithARowLeftResumesPastThatRowAndAsksTheEngineOnce(): void
     {
         $visible = $this->entry('visible', '2026-11-30T00:00:00Z');
         $short = $this->persistShort($this->feed, 'short');
         $this->hideShorts($this->user);
+        $index = self::buildIndex($visible, $short);
 
-        $result = $this->searchIds($visible->requireId(), $short->requireId());
+        $result = $this->search($index, $this->pageQuery(2));
 
         self::assertSame(['visible'], $this->guids($result));
-        self::assertSame('visible', $result->continuationRow?->entry->getGuid());
+        self::assertEquals(self::buildPosition($visible), $result->resumeAfter);
+        self::assertCount(1, $index->searches);
     }
 
     public function testAUserWithNoSubscriptionsReturnsEmptyWithoutAskingTheEngine(): void

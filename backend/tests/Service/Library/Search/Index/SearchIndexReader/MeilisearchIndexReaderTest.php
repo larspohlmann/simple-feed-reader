@@ -13,6 +13,7 @@ use App\Service\Library\Search\Index\SearchIndexReader\MeilisearchIndexReader;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Service\Library\Search\SearchEngineCapability;
 use App\Tests\Support\CapturesMeilisearchRequests;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -191,12 +192,12 @@ final class MeilisearchIndexReaderTest extends TestCase
         );
     }
 
-    public function testFindRetrievesOnlyIdAndHighlightsTitleAndSummary(): void
+    public function testFindRetrievesIdAndDateAndHighlightsTitleAndSummary(): void
     {
         $this->index($this->clientCapturing(new MockResponse('{"hits":[]}')))->find($this->search());
 
         $decoded = $this->capturedJsonObject();
-        self::assertSame(['id'], $decoded['attributesToRetrieve']);
+        self::assertSame(['id', 'effectiveDate'], $decoded['attributesToRetrieve']);
         self::assertSame(['title', 'summary'], $decoded['attributesToHighlight']);
         // Sentinel tags, not <mark>: see MeilisearchIndexReader::HIGHLIGHT_START.
         self::assertSame('[[sfr:hl]]', $decoded['highlightPreTag']);
@@ -228,6 +229,33 @@ final class MeilisearchIndexReaderTest extends TestCase
         $matches = $this->index($client)->find($this->search());
 
         self::assertSame([9, 3, 17], $matches->entryIds);
+    }
+
+    public function testFindNamesThePositionOfTheLastHit(): void
+    {
+        $client = new MockHttpClient(new MockResponse(
+            '{"hits":[{"id":9,"effectiveDate":200},{"id":3,"effectiveDate":100}]}',
+        ));
+
+        $lastHit = $this->index($client)->find($this->search())->lastHit;
+
+        self::assertEquals(new EntryCursor(new \DateTimeImmutable('@100'), 3), $lastHit);
+    }
+
+    #[DataProvider('provideAnswersWithoutALastPosition')]
+    public function testAnAnswerWithoutAReadableLastHitNamesNoPosition(string $hits): void
+    {
+        $client = new MockHttpClient(new MockResponse('{"hits":' . $hits . '}'));
+
+        self::assertNull($this->index($client)->find($this->search())->lastHit);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function provideAnswersWithoutALastPosition(): iterable
+    {
+        yield 'no hit' => ['[]'];
+        yield 'no date' => ['[{"id":3}]'];
+        yield 'no id' => ['[{"effectiveDate":100}]'];
     }
 
     public function testMatchedWordsAreExtractedFromTheHighlightTagsDeduplicatedCasePreserved(): void

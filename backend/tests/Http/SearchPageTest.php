@@ -96,12 +96,13 @@ final class SearchPageTest extends TestCase
     }
 
     /**
-     * SearchPage forwards the continuation row, so the cursor resumes past the last hydrated candidate, not the last
-     * shown row; otherwise a page whose tail was read re-reads it or, when empty, stops.
+     * SearchPage forwards where the search says to resume, so a page whose tail was read does not re-read it, and an
+     * empty one does not stop.
      */
-    public function testTheContinuationRowDecidesTheCursor(): void
+    public function testTheResumePointDecidesTheCursor(): void
     {
-        $result = new EntrySearchResultModel([], ['angular'], matchCount: 1, continuationRow: $this->row(4));
+        $resumeAfter = new EntryCursor(new \DateTimeImmutable('2026-07-10T00:00:00Z'), 4);
+        $result = new EntrySearchResultModel([], ['angular'], matchCount: 1, resumeAfter: $resumeAfter);
 
         $page = JsonMappers::searchPage()->from($result, 1);
 

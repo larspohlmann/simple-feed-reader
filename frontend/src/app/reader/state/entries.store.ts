@@ -1,18 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import {
-  EMPTY,
   Observable,
   Subject,
   Subscription,
   catchError,
-  expand,
   finalize,
   from,
   map,
   of,
   switchMap,
-  takeLast,
   throwError,
 } from 'rxjs';
 import { wireTimestamp } from '../../core/wire-timestamp';
@@ -39,9 +36,6 @@ interface FirstPage {
   readonly page: ListPage;
   readonly stored: boolean;
 }
-
-/** An unread search over a well-read archive could otherwise walk thousands of hits for one load. */
-const MAX_REQUESTS_PER_LOAD = 10;
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
 export type StateSaveOutcome = Partial<StateActOutcome>;
@@ -135,7 +129,7 @@ export class EntriesStore {
   }
 
   private firstPage(query: EntryQuery): Observable<FirstPage> {
-    const requested = this.pagePastEmptyOnes(query).pipe(map((page) => ({ page, stored: false })));
+    const requested = this.api.entries(query).pipe(map((page) => ({ page, stored: false })));
     if (query.view !== 'kept') return requested;
     if (this.offline()) return this.storedKeptPage(query, requested);
     return requested.pipe(
@@ -143,19 +137,6 @@ export class EntriesStore {
         const failure = throwError(() => error);
         return error.status === 0 ? this.storedKeptPage(query, failure) : failure;
       }),
-    );
-  }
-
-  /** A page can lose all its entries on the server and still name a cursor: the first page after it that holds some,
-   *  else the last one asked for. */
-  private pagePastEmptyOnes(query: EntryQuery, cursor?: string): Observable<ListPage> {
-    return this.api.entries(query, cursor).pipe(
-      expand(({ items, nextCursor }, answered) =>
-        items.length === 0 && nextCursor !== null && answered + 1 < MAX_REQUESTS_PER_LOAD
-          ? this.api.entries(query, nextCursor)
-          : EMPTY,
-      ),
-      takeLast(1),
     );
   }
 
@@ -214,7 +195,7 @@ export class EntriesStore {
     if (!cursor || !query || this.loading() || this.loadingMore()) return;
     this.loadingMore.set(true);
     this.failure.abandonRetry();
-    this.listRequest = this.pagePastEmptyOnes(query, cursor).subscribe({
+    this.listRequest = this.api.entries(query, cursor).subscribe({
       next: (page) => {
         this.keep([...this.heldItems(), ...this.cachedWithState(page.items)], this.unlisted());
         this.nextCursor.set(page.nextCursor);

@@ -589,101 +589,22 @@ describe('EntriesStore', () => {
     ctrl.expectNone((request) => request.url === 'https://api.test/api/entries');
   });
 
-  describe('pages without entries but a cursor (#3283)', () => {
-    const ENTRIES_URL = 'https://api.test/api/entries';
-    const listedIds = () => store.entries().map((listedEntry) => listedEntry.id);
-    const expectFirstPage = () =>
-      ctrl.expectOne((request) => request.url === ENTRIES_URL && !request.params.has('cursor'));
-    const expectPageAfter = (cursor: string) =>
-      ctrl.expectOne(
-        (request) => request.url === ENTRIES_URL && request.params.get('cursor') === cursor,
-      );
+  it('pages on past pages that hold no entries but a cursor (#3283)', () => {
+    store.load({ view: 'unread' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [], nextCursor: 'C1' });
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.params.get('cursor') === 'C1')
+      .flush({ entries: [], nextCursor: 'C2' });
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.params.get('cursor') === 'C2')
+      .flush({ entries: [entry(1)], nextCursor: null });
 
-    it('goes on to the next page at once and keeps loading until rows arrive', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [], nextCursor: 'C1', matchedWords: ['dropped'] });
-      expect(store.loading()).toBe(true);
-
-      expectPageAfter('C1').flush({
-        entries: [entry(1)],
-        nextCursor: 'C2',
-        matchedWords: ['shown'],
-      });
-
-      expect(listedIds()).toEqual([1]);
-      expect(store.loading()).toBe(false);
-      expect(store.nextCursor()).toBe('C2');
-      expect(store.matchedWords()).toEqual(['shown']);
-    });
-
-    it('ends on an empty last page', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [], nextCursor: 'C1' });
-      expectPageAfter('C1').flush({ entries: [], nextCursor: null });
-
-      expect(listedIds()).toEqual([]);
-      expect(store.loading()).toBe(false);
-      expect(store.nextCursor()).toBeNull();
-    });
-
-    it('goes on from loadMore too', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [entry(1)], nextCursor: 'C1' });
-
-      store.loadMore();
-      expectPageAfter('C1').flush({ entries: [], nextCursor: 'C2' });
-      expect(store.loadingMore()).toBe(true);
-      expect(listedIds()).toEqual([1]);
-      expectPageAfter('C2').flush({ entries: [entry(2)], nextCursor: null });
-
-      expect(listedIds()).toEqual([1, 2]);
-      expect(store.loadingMore()).toBe(false);
-      expect(store.nextCursor()).toBeNull();
-    });
-
-    it('stops after ten requests and leaves the cursor to the next loadMore', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [], nextCursor: 'C1' });
-      for (let answered = 1; answered < 10; answered++) {
-        expect(store.loading()).toBe(true);
-        expectPageAfter(`C${answered}`).flush({ entries: [], nextCursor: `C${answered + 1}` });
-      }
-
-      ctrl.expectNone((request) => request.url === ENTRIES_URL);
-      expect(store.loading()).toBe(false);
-      expect(store.nextCursor()).toBe('C10');
-
-      store.loadMore();
-      expectPageAfter('C10').flush({ entries: [entry(1)], nextCursor: null });
-      expect(listedIds()).toEqual([1]);
-    });
-
-    it('drops the walk when another list loads', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [], nextCursor: 'C1' });
-      const abandoned = expectPageAfter('C1');
-
-      store.load({ view: 'all' });
-
-      expect(abandoned.cancelled).toBe(true);
-      expectFirstPage().flush({ entries: [entry(2)], nextCursor: null });
-      expect(listedIds()).toEqual([2]);
-      expect(store.loading()).toBe(false);
-    });
-
-    it('reports an error on the way and retries the load', () => {
-      store.load({ view: 'unread' });
-      expectFirstPage().flush({ entries: [], nextCursor: 'C1' });
-      expectPageAfter('C1').flush({ title: 'nope' }, { status: 500, statusText: 'Server Error' });
-
-      expect(store.error()).not.toBeNull();
-      expect(store.loading()).toBe(false);
-
-      store.retry();
-      expectFirstPage().flush({ entries: [entry(1)], nextCursor: null });
-      expect(store.error()).toBeNull();
-      expect(listedIds()).toEqual([1]);
-    });
+    expect(store.entries().map((listedEntry) => listedEntry.id)).toEqual([1]);
+    expect(store.nextCursor()).toBeNull();
   });
 
   // #91: a viewport-scaled prefetch margin fires the sentinel much earlier and

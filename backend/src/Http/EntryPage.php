@@ -76,8 +76,8 @@ final readonly class EntryPage
 
     /**
      * As from(), for a read that can return fewer rows than it matched (search drops ghost ids, hidden entries and, in
-     * an unread search, read ones): $matchCount decides whether a next page exists, and the read resumes past
-     * $continuationRow, so a page whose rows were all dropped still advances.
+     * an unread search, read ones): $matchCount decides whether a next page exists, and it starts after $resumeAfter,
+     * else after the last row, so a page whose rows were all dropped still advances.
      *
      * @param list<EntryListRow> $rows
      *
@@ -88,14 +88,13 @@ final readonly class EntryPage
         int $limit,
         int $matchCount,
         EntryListSort $sort,
-        ?EntryListRow $continuationRow = null,
+        ?EntryCursor $resumeAfter = null,
     ): array {
-        $resumeAfter = $continuationRow ?? array_last($rows);
-        $nextCursor = $matchCount >= $limit ? self::cursorFromRow($resumeAfter, $sort) : null;
+        $nextStart = $matchCount >= $limit ? $resumeAfter ?? self::buildPosition(array_last($rows), $sort) : null;
 
         return [
             'entries' => array_map(fn ($row) => $this->entryJson->listRow($row), $rows),
-            'nextCursor' => $nextCursor,
+            'nextCursor' => $nextStart === null ? null : EntryCursor::encode($nextStart->sortInstant, $nextStart->id),
         ];
     }
 
@@ -109,14 +108,8 @@ final readonly class EntryPage
         return ['kind' => $reason->kind->value, 'term' => $reason->term];
     }
 
-    private static function cursorFromRow(?EntryListRow $row, EntryListSort $sort): ?string
+    private static function buildPosition(?EntryListRow $row, EntryListSort $sort): ?EntryCursor
     {
-        // The caller's feeds hold none of the matches: no row to resume past, so the list ends. The next
-        // app:search:reindex clears the ghost ids.
-        if ($row === null) {
-            return null;
-        }
-
-        return EntryCursor::encode($sort->requireInstant($row), $row->entry->requireId());
+        return $row === null ? null : new EntryCursor($sort->requireInstant($row), $row->entry->requireId());
     }
 }

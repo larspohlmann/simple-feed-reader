@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Search\Index\SearchIndexReader;
 
+use App\Pagination\EntryCursor;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
 use App\Service\Library\Search\Index\MeilisearchRequests;
 use App\Service\Library\Search\Index\Model\IndexMatchesModel;
@@ -63,8 +64,8 @@ final readonly class MeilisearchIndexReader implements SearchIndexReaderInterfac
             // Every term must match; the default ("last") drops trailing terms until something matches.
             'matchingStrategy' => 'all',
             'limit' => $search->limit,
-            // `_formatted` carries title and summary from attributesToHighlight alone, so only the id is retrieved.
-            'attributesToRetrieve' => ['id'],
+            // `_formatted` carries title and summary from attributesToHighlight alone; only the position is retrieved.
+            'attributesToRetrieve' => ['id', 'effectiveDate'],
             'attributesToHighlight' => ['title', 'summary'],
             'highlightPreTag' => self::HIGHLIGHT_START,
             'highlightPostTag' => self::HIGHLIGHT_END,
@@ -167,7 +168,23 @@ final readonly class MeilisearchIndexReader implements SearchIndexReaderInterfac
         /** @var list<array<mixed>> $hits */
         $hits = array_values(array_filter($rawHits, static fn (mixed $hit): bool => \is_array($hit)));
 
-        return new IndexMatchesModel($this->collectEntryIds($hits), $this->collectMatchedWords($hits));
+        return new IndexMatchesModel(
+            $this->collectEntryIds($hits),
+            $this->collectMatchedWords($hits),
+            self::parsePosition(array_last($hits) ?? []),
+        );
+    }
+
+    /** @param array<mixed> $hit */
+    private static function parsePosition(array $hit): ?EntryCursor
+    {
+        $id = $hit['id'] ?? null;
+        $timestamp = $hit['effectiveDate'] ?? null;
+        if (!\is_int($id) || !\is_int($timestamp)) {
+            return null;
+        }
+
+        return new EntryCursor(new \DateTimeImmutable('@' . $timestamp), $id);
     }
 
     /**

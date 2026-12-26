@@ -13,16 +13,21 @@ use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
+use App\Pagination\EntryCursor;
 use App\Repository\DatabaseSavedSearchMatcher;
 use App\Repository\EntryListRepository;
 use App\Repository\FeedRepository;
 use App\Repository\SavedSearchEntryMembershipRepository;
+use App\Service\Library\Search\EntrySearch\EntrySearchInterface;
+use App\Service\Library\Search\EntrySearch\IndexedEntrySearch;
 use App\Service\Library\Search\EntrySearch\LikeEntrySearch;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
 use App\Service\Library\Search\Membership\SavedSearchMatcher\SavedSearchMatcherInterface;
 use App\Service\Library\Search\Membership\SavedSearchResultFill;
 use App\Service\Library\Search\Model\SavedSearchDefinitionModel;
 use App\Tests\DbTestCase;
+use App\Tests\Service\Library\Search\FakePagedSearchIndex;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\RecordingSavedSearchMatcher;
@@ -33,6 +38,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class SavedSearchResultFillTest extends DbTestCase
 {
+    use HidesShorts;
     use RequiresServices;
 
     private User $user;
@@ -174,6 +180,28 @@ final class SavedSearchResultFillTest extends DbTestCase
         self::assertSame([], $this->memberEntryIds($search));
     }
 
+    public function testAFirstEnginePageOfHiddenHitsFillsFromALaterOne(): void
+    {
+        $shown = $this->entry('Climate report');
+        $hits = [new EntryCursor($shown->getEffectiveDate(), $shown->requireId())];
+        for ($minute = 1; $minute <= 100; $minute++) {
+            $short = $this->entry('Climate short ' . $minute, $minute);
+            $short->getLocation()->markShort();
+            array_unshift($hits, new EntryCursor($short->getEffectiveDate(), $short->requireId()));
+        }
+        $this->hideShorts($this->user);
+        $search = $this->search('climate');
+        $engine = new IndexedEntrySearch(
+            new FakePagedSearchIndex($hits),
+            $this->requireFromContainer(FeedRepository::class),
+            $this->requireFromContainer(EntryListRepository::class),
+        );
+
+        $this->fill(entrySearch: $engine)->fillFromSearchResult($search);
+
+        self::assertSame([$shown->requireId()], $this->memberEntryIds($search));
+    }
+
     public function testOnlyWhatTheMatcherConfirmsIsStored(): void
     {
         $confirmed = $this->entry('Climate report');
@@ -211,11 +239,13 @@ final class SavedSearchResultFillTest extends DbTestCase
         self::assertSame($failure, $this->logger->records[0]['context']['exception']);
     }
 
-    private function fill(?SavedSearchMatcherInterface $matcher = null): SavedSearchResultFill
-    {
+    private function fill(
+        ?SavedSearchMatcherInterface $matcher = null,
+        ?EntrySearchInterface $entrySearch = null,
+    ): SavedSearchResultFill {
         return new SavedSearchResultFill(
             $this->requireFromContainer(FeedRepository::class),
-            new LikeEntrySearch($this->requireFromContainer(EntryListRepository::class)),
+            $entrySearch ?? new LikeEntrySearch($this->requireFromContainer(EntryListRepository::class)),
             $matcher ?? $this->requireFromContainer(DatabaseSavedSearchMatcher::class),
             $this->requireFromContainer(SavedSearchEntryMembershipRepository::class),
             new MockClock('2026-07-12T00:00:00Z'),

@@ -119,7 +119,8 @@ Response:
 `title` and `summary` come back in full even though `attributesToRetrieve`
 listed only `id`. This is what lets `MeilisearchIndexReader::searchPayload()` ask
 for highlighted title/summary without paying to retrieve either field's
-full value on every reply — `attributesToRetrieve` stays `['id']`.
+full value on every reply — `attributesToRetrieve` stays `['id', 'effectiveDate']`,
+the position the next page starts from.
 
 Two side notes worth keeping in mind when reading a hit: `_formatted`
 stringifies every field it echoes (`"id": "1"`, not `1`), and a
@@ -200,7 +201,7 @@ Confirmed facts:
   "sort": ["effectiveDate:desc", "id:desc"],
   "matchingStrategy": "all",
   "limit": 20,
-  "attributesToRetrieve": ["id"],
+  "attributesToRetrieve": ["id", "effectiveDate"],
   "attributesToHighlight": ["title", "summary"],
   "highlightPreTag": "[[sfr:hl]]",
   "highlightPostTag": "[[/sfr:hl]]"

@@ -42,4 +42,9 @@ final readonly class IndexSearchModel
     {
         return new self($terms, null, null, \count($entryIds), $entryIds);
     }
+    #[\NoDiscard]
+    public function after(EntryCursor $cursor): self
+    {
+        return clone($this, ['cursor' => $cursor]);
+    }
 }
