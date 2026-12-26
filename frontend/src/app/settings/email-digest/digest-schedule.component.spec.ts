@@ -192,6 +192,20 @@ describe('DigestScheduleComponent', () => {
       expect(element.querySelector('[data-testid="digest-weekday"]')).not.toBeNull();
     });
 
+    it.each([
+      ['digest-cadence', en.settings.emailDigest.cadence],
+      ['digest-format', en.settings.emailDigest.format],
+      ['digest-send-hour', en.settings.emailDigest.sendHour],
+      ['digest-weekday', en.settings.emailDigest.weekday],
+    ])('names the select by its row title (%s)', (testId, title) => {
+      const fixture = mount(userWithDigest({ cadence: 'weekly' }));
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        `[data-testid="${testId}"]`,
+      )!;
+
+      expect(Array.from(select.labels).map((label) => label.textContent)).toEqual([title]);
+    });
+
     it('says so when a change could not be saved, until one is', () => {
       const fixture = mount(user());
       const banner = () =>
