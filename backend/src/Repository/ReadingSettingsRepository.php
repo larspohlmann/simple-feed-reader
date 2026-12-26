@@ -18,9 +18,4 @@ final class ReadingSettingsRepository extends ServiceEntityRepository
     {
         parent::__construct($registry, ReadingSettings::class);
     }
-
-    public function isHidingShorts(int $userId): bool
-    {
-        return $this->find($userId)?->isHidingShorts() ?? false;
-    }
 }

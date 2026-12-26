@@ -33,10 +33,19 @@ final class MutedEntryDql
     public static function buildNotMuted(string $entryAlias): string
     {
         return \sprintf(
-            '((NOT EXISTS (%s) AND NOT %s) OR %s)',
+            '(NOT %s OR %s)',
+            self::buildUnwanted($entryAlias),
+            self::buildExemptCondition($entryAlias),
+        );
+    }
+
+    /** A rule mutes it, or it is a Short and :user hides those; whether an exemption brings it back is not asked. */
+    public static function buildUnwanted(string $entryAlias): string
+    {
+        return \sprintf(
+            '(EXISTS (%s) OR %s)',
             self::buildMutedRowQuery($entryAlias),
             self::buildUnwantedShortCondition($entryAlias),
-            self::buildExemptCondition($entryAlias),
         );
     }
 

@@ -65,11 +65,10 @@ reader dirty too.
 - **Large batches:** a call that changes more than 500 entry states (`ReaderWrites::MAX_PATCHED_STATES`) records
   `ReaderWide`, and a page with more than 500 state changes since its stamp is a miss, which bounds the patch cost.
 - **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute and shows a hidden
-  YouTube Short, so it records `ReaderWide` only when the entry, or a copy of its item, is muted, or the entry is a
-  Short and the reader hides Shorts (`MuteExemptionWrites`: one muted-entry lookup per write, and for a Short first
-  the reader's settings, which spares that lookup when they hide Shorts).
-  Deleting a label does so when a muted entry, or such a Short, carries it by hand, and discarding an unprotected saved post records
-  `ReaderWide`.
+  YouTube Short, so it records `ReaderWide` only when the entry, or a copy of its item, is muted or is a Short while
+  the reader hides Shorts (`MuteExemptionWrites`, one lookup per write through `MutedEntryDql::buildUnwanted()`).
+  Deleting a label does so when a muted entry, or such a Short, carries it by hand, and discarding an unprotected
+  saved post records `ReaderWide`.
 - **Failed writes:** in a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), a
   non-2xx response after a write to a reader table records `ReaderWide`, since the service may have committed rows
   it never recorded. A failed request that touched no reader table records nothing.
@@ -136,8 +135,8 @@ A hit costs one indexed `user_change` read (`idx_user_change_user`); a fill cost
 open rewrites the reader's opens at most hourly per view, and the `users` item at most hourly per reader, since a
 repeat inside the hour changes nothing. A rebuild of N dirty readers costs one read per opened page and two builds
 per view that missed, all views after a content write, and stops at its deadline: 50 s in the worker, the tick's
-own deadline on Strato. A mute-exemption write adds one muted-entry lookup (for a Short, the reader's settings
-too), and a read-state spread one copy-id select.
+own deadline on Strato. A mute-exemption write adds one lookup of the entry and its copies, and a read-state spread
+one copy-id select.
 
 ## Clearing and warming
 

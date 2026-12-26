@@ -91,6 +91,23 @@ final class MuteExemptionWritesTest extends DbTestCase
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
+    public function testAnExemptionChangeOnACopyOfAHiddenShortRecordsReaderWide(): void
+    {
+        $user = $this->user('exemption-short-copy@example.com');
+        $this->hideShorts($user);
+        $item = CanonicalItems::buildItem(CanonicalItemKind::Mastodon, 'mastodon:exemption-short-copy');
+        $this->entityManager->persist($item);
+        $entry = $this->persistEntry($this->persistFeed('https://exemption.example/a.xml'), 'liked');
+        $short = $this->persistShort($this->persistFeed('https://exemption.example/b.xml'), 'short');
+        $entry->linkTo($item);
+        $short->linkTo($item);
+        $this->entityManager->flush();
+
+        $this->exemptionWrites()->recordExemptionChange($user->requireId(), $entry);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
+    }
+
     public function testAnExemptionChangeOnAShortRecordsNothingWhileShortsShow(): void
     {
         $user = $this->user('exemption-short-shown@example.com');
