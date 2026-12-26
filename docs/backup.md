@@ -363,6 +363,7 @@ article mark, each label, each included social network, each social network kept
 | Field | Why the file leaves it out |
 |---|---|
 | `location.urlHash` | A value the application calculates from the article address, which the file already carries. The restore calculates it again for each article. Therefore it is never old, and the format never has to drop it later. |
+| `location.isShort` | Whether the article address is a YouTube Short. The file already carries the address, and the restore calculates the mark again for each article. |
 | `location.articleHash` | The article an entry is about: an outlet article's own address, or for a post, where its first link card lands. The restore calculates it again from the restored articles and their cards. |
 | `image.urlHash` | A value the application calculates from the image address, which the file already carries. The restore calculates it again for each article, so it is never old. |
 | `image.checkedAt` | The time at which this instance judged the image. A restored image was not judged here, so the field stays empty. An empty field does not put the image into the check queue. |

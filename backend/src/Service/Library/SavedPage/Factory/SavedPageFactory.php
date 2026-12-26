@@ -13,6 +13,7 @@ use App\Entity\SavedEntryOrigin;
 use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\Url\Support\YouTubeUrl;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Ingestion\Ingest\EntryImageWriter;
 use App\Service\Ingestion\Ingest\Support\EntrySnippet;
@@ -48,6 +49,9 @@ final readonly class SavedPageFactory
             $now,
             $this->urlNormalizer->hash($url),
         );
+        if (YouTubeUrl::isShort($entry->getUrl())) {
+            $entry->getLocation()->markShort();
+        }
         $entry->setAuthor(new EntryAuthor(self::cut($page->byline, self::AUTHOR_MAX)));
         $entry->setPublishedAt($page->publishedAt);
         $entry->recordText($this->buildText($page));

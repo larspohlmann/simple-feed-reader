@@ -13,6 +13,7 @@ use App\Enum\SourceFormat;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\TrackingFreeUrl;
+use App\Service\Foundation\Url\Support\YouTubeUrl;
 use App\Service\Ingestion\Ingest\EntryImageWriter;
 use App\Service\Ingestion\Ingest\FeedBodyImageVersions;
 use App\Service\Ingestion\Ingest\Model\IncomingEntryModel;
@@ -50,6 +51,9 @@ final readonly class IngestedEntryFactory
             EntryEffectiveDate::for($parsed->publishedAt, $context),
             $incoming->urlHash,
         );
+        if (YouTubeUrl::isShort($entry->getUrl())) {
+            $entry->getLocation()->markShort();
+        }
         $entry->setHeadline($parsed->headline);
         $entry->setAuthor(new EntryAuthor(
             self::cut($parsed->author, self::AUTHOR_MAX),
