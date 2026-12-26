@@ -72,7 +72,7 @@ const user = (digest: DigestConfig, timezone = 'UTC'): CurrentUser => ({
     trendingEnabled: true,
     confirmMarkRead: true,
     articleLinkMenu: false,
-    hideShorts: false,
+    hiddenTraits: {},
   },
   ai: {
     ready: false,

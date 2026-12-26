@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LANGS } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
+import { EntryTrait } from '../../core/preferences/entry-trait';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
 import { HiddenEntriesReload } from '../../reader/state/hidden-entries-reload.service';
@@ -36,7 +37,7 @@ export class PreferencesSectionComponent {
   readonly languages = LANGS;
   private readonly hiddenEntriesReload = inject(HiddenEntriesReload);
 
-  setHideShorts(hide: boolean): void {
-    this.preferences.setHideShorts(hide, () => this.hiddenEntriesReload.reload());
+  setTraitHidden(trait: EntryTrait, hidden: boolean): void {
+    this.preferences.setTraitHidden(trait, hidden, () => this.hiddenEntriesReload.reload());
   }
 }

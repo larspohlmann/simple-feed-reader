@@ -220,7 +220,7 @@ describe('PreferencesSectionComponent', () => {
 
     (fixture.nativeElement.querySelector('#hide-shorts-toggle') as HTMLInputElement).click();
 
-    expect(write).toHaveBeenCalledWith({ hideShorts: true });
+    expect(write).toHaveBeenCalledWith({ hiddenTraits: { youtube_short: true } });
     expect(hiddenEntriesReload.reload).not.toHaveBeenCalled();
 
     fixture.destroy();

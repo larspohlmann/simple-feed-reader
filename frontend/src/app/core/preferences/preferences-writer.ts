@@ -1,5 +1,6 @@
 import { InjectionToken, WritableSignal } from '@angular/core';
 import { Observable, of } from 'rxjs';
+import { HiddenTraits } from './entry-trait';
 import { Handedness } from './handedness';
 import { MagazineStyle } from './magazine-style';
 import { ReadingWidth } from './reading-width';
@@ -16,7 +17,7 @@ export interface ReadingPreferences {
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
   articleLinkMenu: boolean;
-  hideShorts: boolean;
+  hiddenTraits: HiddenTraits;
 }
 
 /**

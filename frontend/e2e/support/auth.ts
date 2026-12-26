@@ -140,7 +140,7 @@ export const ACCOUNT_PREFERENCES = {
   trendingEnabled: true,
   confirmMarkRead: true,
   articleLinkMenu: false,
-  hideShorts: false,
+  hiddenTraits: {},
 };
 
 /** Fields a stubbed `/api/me` answers over the stub profile, the preferences one by one. */

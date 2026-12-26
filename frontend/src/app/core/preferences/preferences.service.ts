@@ -2,6 +2,7 @@ import { Injectable, computed, inject, linkedSignal, signal } from '@angular/cor
 import { CurrentUser } from '../auth/auth.service';
 import { TokenStore } from '../auth/token.store';
 import { userIdClaim } from '../auth/user-id-claim';
+import { EntryTrait, HiddenTraits } from './entry-trait';
 import { PREFERENCES_WRITER, writeTracked } from './preferences-writer';
 import { readDeviceValue, userDeviceKey, writeDeviceValue } from './user-device-storage';
 
@@ -59,9 +60,9 @@ export class PreferencesService {
   readonly articleLinkMenu = this.linkMenuEnabled.asReadonly();
   readonly articleLinkMenuSaveFailed = signal(false);
 
-  private readonly hidingShorts = signal(false);
-  readonly hideShorts = this.hidingShorts.asReadonly();
-  readonly hideShortsSaveFailed = signal(false);
+  private readonly hidden = signal<HiddenTraits>({});
+  readonly hiddenTraits = this.hidden.asReadonly();
+  readonly hiddenTraitsSaveFailed = signal(false);
 
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
@@ -91,9 +92,13 @@ export class PreferencesService {
     );
   }
 
-  setHideShorts(hide: boolean, onSaved: () => void): void {
-    this.hidingShorts.set(hide);
-    writeTracked(this.writer, { hideShorts: hide }, { failed: this.hideShortsSaveFailed, onSaved });
+  setTraitHidden(trait: EntryTrait, hidden: boolean, onSaved: () => void): void {
+    this.hidden.update((traits) => ({ ...traits, [trait]: hidden }));
+    writeTracked(
+      this.writer,
+      { hiddenTraits: { [trait]: hidden } },
+      { failed: this.hiddenTraitsSaveFailed, onSaved },
+    );
   }
 
   /**
@@ -106,7 +111,7 @@ export class PreferencesService {
     this.applyTrending(user.preferences.trendingEnabled ?? true);
     this.confirmingMarkRead.set(user.preferences.confirmMarkRead ?? true);
     this.linkMenuEnabled.set(user.preferences.articleLinkMenu ?? false);
-    this.hidingShorts.set(user.preferences.hideShorts ?? false);
+    this.hidden.set(user.preferences.hiddenTraits ?? {});
   }
 
   /**
@@ -126,8 +131,8 @@ export class PreferencesService {
     this.confirmMarkReadSaveFailed.set(false);
     this.linkMenuEnabled.set(false);
     this.articleLinkMenuSaveFailed.set(false);
-    this.hidingShorts.set(false);
-    this.hideShortsSaveFailed.set(false);
+    this.hidden.set({});
+    this.hiddenTraitsSaveFailed.set(false);
   }
 
   private applyTrending(enabled: boolean): void {
