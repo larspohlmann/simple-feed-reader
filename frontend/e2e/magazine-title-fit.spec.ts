@@ -2,12 +2,12 @@ import { expect, Page, test } from '@playwright/test';
 import type { EntryDto } from '../src/app/reader/models';
 import { aLinkCard } from '../src/testing/entry-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
-import { measureToken } from './support/first-line';
+import { countTextLines, measureToken } from './support/first-line';
 import { stubMagazine } from './support/icon-rows';
 import { inlineSvg } from './support/images';
 import { DESKTOP, PHONE } from './support/picture-card';
 import { entryWire } from './support/reader';
-import { fontSizeOf, linesAtSize, linesOf } from './support/title-fit';
+import { fontSizeOf, linesAtSize, overflowOf } from './support/title-fit';
 
 const LONG_TITLE =
   "Pakistan shuts Al Jazeera's Islamabad bureau after taking issue with separatist attack coverage";
@@ -76,13 +76,8 @@ test.describe('the titles of the biggest cards (#3287)', () => {
 
       expect(await linesAtSize(long, 'var(--fs-title)')).toBeGreaterThan(3);
       await expect.poll(() => fontSizeOf(long)).toBeCloseTo(smallest, 1);
-      expect(await linesOf(long)).toBeLessThan(await linesAtSize(long, 'var(--fs-xl)'));
-      expect(
-        await long.evaluate((element) => ({
-          x: element.scrollWidth - element.clientWidth,
-          y: element.scrollHeight - element.clientHeight,
-        })),
-      ).toEqual({ x: 0, y: 0 });
+      expect(await countTextLines(long)).toBeLessThan(await linesAtSize(long, 'var(--fs-xl)'));
+      expect(await overflowOf(long)).toEqual({ x: 0, y: 0 });
     });
 
     test(`a short one on a ${name} keeps the biggest size`, async ({ page }) => {

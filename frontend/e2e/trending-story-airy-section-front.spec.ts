@@ -1,4 +1,5 @@
 import { expect, Locator, Page, test } from '@playwright/test';
+import { nextFrames } from './support/animations';
 import {
   ACCOUNT_PREFERENCES,
   presetLocalStorage,
@@ -6,10 +7,10 @@ import {
   stubMePreferences,
 } from './support/auth';
 import { resolveColour } from './support/colour';
-import { expectTheme, measureToken, type ThemeName } from './support/first-line';
-import { boxOf } from './support/geometry';
+import { countTextLines, measureToken, settle, type ThemeName } from './support/first-line';
+import { boxOf, centreY } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
-import { fontSizeOf, linesAtSize, linesOf } from './support/title-fit';
+import { fontSizeOf, linesAtSize, overflowOf } from './support/title-fit';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type { StoryPageDto, TrendingStoryDto } from '../src/app/reader/trending/trending.models';
@@ -231,8 +232,7 @@ async function expectOnOneLine(foot: Locator): Promise<void> {
   const shortLabel = '.short-window:not(.bare-numbers) .window-short';
   const middles: number[] = [];
   for (const part of await foot.locator(`${longLabel}, ${shortLabel}, .count, button`).all()) {
-    const box = await boxOf(part);
-    middles.push(box.y + box.height / 2);
+    middles.push(await centreY(part));
   }
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
 }
@@ -437,7 +437,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
 
       expect(await fontSizeOf(short)).toBeCloseTo(phoneSize, 1);
       await expect.poll(() => fontSizeOf(long)).toBeLessThan(phoneSize);
-      expect(await linesOf(long)).toBeLessThanOrEqual(3);
+      expect(await countTextLines(long)).toBeLessThanOrEqual(3);
     });
 
     test('stops at the smallest step and cuts nothing off', async ({ page }) => {
@@ -447,13 +447,8 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
 
       const smallest = await measureToken(endless, 'var(--fs-title-sm)');
       await expect.poll(() => fontSizeOf(endless)).toBeCloseTo(smallest, 1);
-      expect(await linesOf(endless)).toBeGreaterThan(3);
-      expect(
-        await endless.evaluate((element) => ({
-          x: element.scrollWidth - element.clientWidth,
-          y: element.scrollHeight - element.clientHeight,
-        })),
-      ).toEqual({ x: 0, y: 0 });
+      expect(await countTextLines(endless)).toBeGreaterThan(3);
+      expect(await overflowOf(endless)).toEqual({ x: 0, y: 0 });
       expectInsideColumn(await boxOf(endless), await boxOf(airyTitles(page).nth(1)));
     });
 
@@ -516,10 +511,9 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
           await openTrending(page, { theme, magazineStyle, otherTitles: [DESKTOP_TITLE] });
           const title = page.locator('.rows.magazine app-story-title .title').nth(1);
           await expect(title).toHaveText(DESKTOP_TITLE);
-          await expectTheme(page, theme);
-          await page.evaluate(() => document.fonts.ready);
+          await settle(page, theme);
 
-          await expect.poll(() => linesOf(title)).toBeLessThanOrEqual(3);
+          await expect.poll(() => countTextLines(title)).toBeLessThanOrEqual(3);
           const worn = await fontSizeOf(title);
           expect(worn).toBeGreaterThan(await measureToken(title, 'var(--fs-title-sm)'));
           for (const size of SIZES) {
@@ -542,13 +536,12 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(title).toHaveText(long);
       const fullSize = await fontSizeOf(title);
       const card = airyTitles(page).nth(1);
-      const widenTo = (width: number) =>
-        card.evaluate(async (element, maxWidth) => {
+      const widenTo = async (width: number) => {
+        await card.evaluate((element, maxWidth) => {
           element.style.maxWidth = `${maxWidth}px`;
-          for (let frame = 0; frame < 3; frame++) {
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-          }
         }, width);
+        await nextFrames(page);
+      };
       const { width: fullWidth } = await boxOf(card);
 
       await widenTo(320);
