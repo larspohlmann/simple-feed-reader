@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ActiveDictionary } from '../../core/i18n/active-dictionary';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
+import { DigestService } from '../../core/preferences/digest.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { problemText } from '../../core/problem';
 import { LabelsStore } from '../../reader/labels/labels.store';
@@ -13,6 +14,7 @@ import { injectNameCollator } from '../rules/name-collator';
 import { LabelRuleDto } from '../rules/rules-api';
 import { DEFAULT_ORDER, sortRules } from '../rules/rules-order';
 import { RulesStore } from '../rules/rules.store';
+import { DigestImageExplanationComponent } from './digest-image-explanation.component';
 import { DigestScheduleComponent } from './digest-schedule.component';
 import { DigestSourceComponent, DigestSourceRow } from './digest-source.component';
 import { DigestTestMailComponent } from './digest-test-mail.component';
@@ -21,6 +23,7 @@ import { DigestTestMailComponent } from './digest-test-mail.component';
 @Component({
   selector: 'app-email-digest-section',
   imports: [
+    DigestImageExplanationComponent,
     DigestScheduleComponent,
     DigestSourceComponent,
     DigestTestMailComponent,
@@ -36,11 +39,15 @@ export class EmailDigestSectionComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly dictionary = inject(ActiveDictionary);
   private readonly collator = injectNameCollator();
+  private readonly format = inject(DigestService).format;
   protected readonly searches = inject(SavedSearchesStore);
   protected readonly stories = inject(FollowedStoriesStore);
   protected readonly rules = inject(RulesStore);
 
   protected readonly availability = inject(DigestAvailabilityService).state;
+  protected readonly explainsImages = computed(
+    () => this.availability() !== 'mailDisabled' && this.format() === 'html',
+  );
   protected readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
 
   protected readonly searchRows = computed<DigestSourceRow[]>(() =>

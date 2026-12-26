@@ -1,8 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
+import {
+  DIGEST_WRITER,
+  DigestConfig,
+  DigestImageCheckResult,
+} from '../../core/preferences/digest-writer';
 import { DigestService } from '../../core/preferences/digest.service';
 import { DigestScheduleComponent } from './digest-schedule.component';
 import en from '../../../../public/i18n/en.json';
@@ -25,6 +30,9 @@ function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
         sendHour: 8,
         weekday: 1,
         format: 'html',
+        imageDelivery: 'embedded',
+        imageBaseUrl: null,
+        imageBaseUrlDefault: 'https://reader.example.com',
         timezone: 'Europe/Berlin',
       },
       passkeyOfferAnswered: true,
@@ -51,17 +59,36 @@ function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
   };
 }
 
+function userWithDigest(digest: Partial<DigestConfig>, overrides: Partial<CurrentUser> = {}) {
+  const { preferences } = user();
+  return user({
+    preferences: { ...preferences, digest: { ...preferences.digest, ...digest } },
+    ...overrides,
+  });
+}
+
 describe('DigestScheduleComponent', () => {
   let resendVerification: jest.Mock;
+  let write: jest.Mock;
+  let checkImageAddress: jest.Mock;
+  let checks: Subject<DigestImageCheckResult>[];
   let digest: DigestService;
 
   function mount(signedInUser: CurrentUser) {
     TestBed.resetTestingModule();
     resendVerification = jest.fn().mockReturnValue(of(undefined));
+    write = jest.fn().mockReturnValue(of(true));
+    checks = [];
+    checkImageAddress = jest.fn(() => {
+      const check = new Subject<DigestImageCheckResult>();
+      checks.push(check);
+      return check;
+    });
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
         { provide: AuthService, useValue: { user: signal(signedInUser), resendVerification } },
+        { provide: DIGEST_WRITER, useValue: { write, checkImageAddress } },
       ],
     });
     digest = TestBed.inject(DigestService);
@@ -213,6 +240,318 @@ describe('DigestScheduleComponent', () => {
       fixture.detectChanges();
 
       expect(digest.weekday()).toBe(5);
+    });
+  });
+
+  describe('images', () => {
+    let fixture: ReturnType<typeof mount>;
+
+    const LINKED: Partial<DigestConfig> = { imageDelivery: 'linked' };
+    const texts = en.settings.emailDigest;
+
+    const control = <T extends HTMLElement>(testId: string): T | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`);
+    const images = () => control<HTMLSelectElement>('digest-images');
+    const address = () => control<HTMLInputElement>('digest-image-address');
+    const status = () => control('digest-image-check')?.textContent?.trim();
+    const statusIcon = () =>
+      control('digest-image-check')?.querySelector('app-icon')?.textContent?.trim();
+    const alert = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent?.trim();
+    const controlOrder = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('select, input'),
+      ).map((element) => element.dataset['testid']);
+
+    function choose(testId: string, value: string): void {
+      const select = control<HTMLSelectElement>(testId)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    function type(value: string): void {
+      address()!.value = value;
+      address()!.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function enter(value: string): void {
+      type(value);
+      address()!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    function finish(check: Subject<DigestImageCheckResult>, result: DigestImageCheckResult): void {
+      check.next(result);
+      fixture.detectChanges();
+    }
+
+    describe('where they come from', () => {
+      it('is chosen directly under the format, for HTML', () => {
+        fixture = mount(user());
+
+        expect(controlOrder().slice(2)).toEqual([
+          'digest-format',
+          'digest-images',
+          'digest-send-hour',
+        ]);
+        expect(images()!.value).toBe('embedded');
+        expect(Array.from(images()!.options).map((option) => option.text.trim())).toEqual([
+          'In the email',
+          'From the server',
+        ]);
+      });
+
+      it('is no question for plain text', () => {
+        fixture = mount(userWithDigest({ format: 'text', imageDelivery: 'linked' }));
+
+        expect(images()).toBeNull();
+        expect(address()).toBeNull();
+      });
+
+      it('is written when changed', () => {
+        fixture = mount(user());
+
+        choose('digest-images', 'linked');
+
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledWith(expect.objectContaining({ imageDelivery: 'linked' }));
+      });
+
+      it('cannot be changed while the address is unverified', () => {
+        fixture = mount(userWithDigest(LINKED, { emailVerified: false }));
+
+        expect(images()!.disabled).toBe(true);
+        expect(address()!.disabled).toBe(true);
+      });
+
+      it('is kept over a switch to plain text and back', () => {
+        fixture = mount(userWithDigest(LINKED));
+
+        choose('digest-format', 'text');
+        choose('digest-format', 'html');
+
+        expect(images()!.value).toBe('linked');
+        expect(digest.imageDelivery()).toBe('linked');
+      });
+    });
+
+    describe('their address', () => {
+      it('is asked for directly under the choice, only for images from the server', () => {
+        fixture = mount(user());
+        expect(address()).toBeNull();
+
+        choose('digest-images', 'linked');
+
+        expect(controlOrder().slice(3)).toEqual([
+          'digest-images',
+          'digest-image-address',
+          'digest-send-hour',
+        ]);
+        expect(address()!.labels![0].textContent).toBe(texts.imageAddress);
+      });
+
+      it('shows the default address while it is empty', () => {
+        fixture = mount(userWithDigest(LINKED));
+
+        expect(address()!.value).toBe('');
+        expect(address()!.placeholder).toBe('https://reader.example.com');
+      });
+
+      it('is written when the field is left', () => {
+        fixture = mount(userWithDigest(LINKED));
+
+        type('https://images.example.com');
+        expect(write).not.toHaveBeenCalled();
+        enter('https://images.example.com');
+
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledWith(
+          expect.objectContaining({ imageBaseUrl: 'https://images.example.com' }),
+        );
+      });
+
+      it.each(['', '  '])('is written as none when left empty (%j)', (empty) => {
+        fixture = mount(userWithDigest({ ...LINKED, imageBaseUrl: 'https://images.example.com' }));
+
+        enter(empty);
+
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledWith(expect.objectContaining({ imageBaseUrl: null }));
+      });
+
+      it('shows the address as it was saved', () => {
+        fixture = mount(userWithDigest(LINKED));
+
+        enter('https://images.example.com/reader//');
+
+        expect(digest.imageBaseUrl()).toBe('https://images.example.com/reader');
+        expect(address()!.value).toBe('https://images.example.com/reader');
+      });
+
+      it.each(['https://images.example.com', 'https://images.example.com/'])(
+        'is not written again when unchanged (%s)',
+        (unchanged) => {
+          fixture = mount(
+            userWithDigest({ ...LINKED, imageBaseUrl: 'https://images.example.com' }),
+          );
+
+          enter(unchanged);
+
+          expect(write).not.toHaveBeenCalled();
+          expect(checkImageAddress).not.toHaveBeenCalled();
+          expect(address()!.value).toBe('https://images.example.com');
+        },
+      );
+
+      it.each([
+        'images.example.com',
+        'ftp://example.com',
+        'https://example.com/?view=all',
+        'https://example.com/#x',
+        'https://user:pass@example.com',
+      ])('is refused when the server would refuse it (%s)', (invalid) => {
+        fixture = mount(userWithDigest(LINKED));
+
+        enter(invalid);
+
+        expect(alert()).toBe(texts.imageAddressInvalid);
+        expect(address()!.getAttribute('aria-invalid')).toBe('true');
+        expect(address()!.value).toBe(invalid);
+        expect(write).not.toHaveBeenCalled();
+        expect(checkImageAddress).not.toHaveBeenCalled();
+      });
+
+      it('loses its error once it is corrected', () => {
+        fixture = mount(userWithDigest(LINKED));
+        enter('images.example.com');
+
+        type('https://images.example.com');
+
+        expect(alert()).toBeUndefined();
+        expect(address()!.getAttribute('aria-invalid')).toBe('false');
+      });
+
+      it('shows no error before the field is left', () => {
+        fixture = mount(userWithDigest(LINKED));
+
+        type('https:');
+
+        expect(alert()).toBeUndefined();
+      });
+    });
+
+    describe('the check of their address', () => {
+      it('does not run when the page opens', () => {
+        fixture = mount(userWithDigest({ ...LINKED, imageBaseUrl: 'https://images.example.com' }));
+
+        expect(checkImageAddress).not.toHaveBeenCalled();
+        expect(status()).toBe('');
+      });
+
+      it.each([null, 'https://images.example.com'])(
+        'runs once for the current address when the server is chosen (%s)',
+        (imageBaseUrl) => {
+          fixture = mount(userWithDigest({ imageBaseUrl }));
+
+          choose('digest-images', 'linked');
+
+          expect(checkImageAddress.mock.calls).toEqual([[imageBaseUrl]]);
+        },
+      );
+
+      it.each([
+        ['https://new.example.com', 'https://new.example.com'],
+        ['', null],
+      ])('runs once for a new address (%j)', (entered, imageBaseUrl) => {
+        fixture = mount(userWithDigest({ ...LINKED, imageBaseUrl: 'https://old.example.com' }));
+
+        enter(entered);
+
+        expect(checkImageAddress.mock.calls).toEqual([[imageBaseUrl]]);
+      });
+
+      it('does not wait for the address to be saved', () => {
+        fixture = mount(userWithDigest(LINKED));
+        write.mockReturnValue(new Subject<boolean>());
+
+        enter('https://images.example.com');
+
+        expect(checkImageAddress).toHaveBeenCalledTimes(1);
+      });
+
+      it('disables nothing while it runs', () => {
+        fixture = mount(user());
+
+        choose('digest-images', 'linked');
+
+        expect(status()).toContain(texts.imageCheck.running);
+        expect((fixture.nativeElement as HTMLElement).querySelector(':disabled')).toBeNull();
+      });
+
+      it.each<[DigestImageCheckResult, string]>([
+        ['works', 'check_circle'],
+        ['not_public', 'info'],
+        ['no_answer', 'info'],
+        ['wrong_answer', 'info'],
+        ['failed', 'info'],
+      ])('says so while it runs, then its result (%s)', (result, icon) => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        expect(control('digest-image-check')!.getAttribute('role')).toBe('status');
+        expect(status()).toContain(texts.imageCheck.running);
+
+        finish(checks[0], result);
+
+        expect(status()).toContain(texts.imageCheck[result]);
+        expect(status()).not.toContain(texts.imageCheck.running);
+        expect(statusIcon()).toBe(icon);
+      });
+
+      it('drops the result of a check that a newer one replaced', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        enter('https://images.example.com');
+
+        finish(checks[0], 'wrong_answer');
+        expect(status()).toContain(texts.imageCheck.running);
+
+        finish(checks[1], 'works');
+        expect(status()).toContain(texts.imageCheck.works);
+      });
+
+      it('hides its result while the field holds an address that is refused', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        finish(checks[0], 'works');
+
+        enter('images.example.com');
+
+        expect(status()).toBe('');
+      });
+
+      it('leaves no result behind once the images are in the email', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        finish(checks[0], 'works');
+
+        choose('digest-images', 'embedded');
+        expect(control('digest-image-check')).toBeNull();
+        digest.setImageDelivery('linked');
+        fixture.detectChanges();
+
+        expect(status()).toBe('');
+      });
+
+      it('drops a running check once the images are in the email', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+
+        choose('digest-images', 'embedded');
+
+        expect(checks[0].observed).toBe(false);
+      });
     });
   });
 });

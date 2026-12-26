@@ -1,0 +1,13 @@
+@use '../../theme/breakpoints' as bp;
+@use '../../theme/callout';
+@include callout.callout;
+
+.address {
+  width: 40ch;
+}
+
+@media (width <= bp.$bp-sm) {
+  .address {
+    width: 100%;
+  }
+}

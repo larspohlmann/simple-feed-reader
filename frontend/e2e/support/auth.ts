@@ -121,7 +121,17 @@ function isDisposed(error: unknown): boolean {
 /** An account's saved preferences with nothing switched on that a spec does not ask for. */
 export const ACCOUNT_PREFERENCES = {
   scrapeFallbackEnabled: false,
-  digest: { enabled: false, cadence: 'daily', sendHour: 8, weekday: 1, timezone: 'UTC' },
+  digest: {
+    enabled: false,
+    cadence: 'daily',
+    sendHour: 8,
+    weekday: 1,
+    timezone: 'UTC',
+    format: 'html',
+    imageDelivery: 'embedded',
+    imageBaseUrl: null,
+    imageBaseUrlDefault: 'https://reader.example.com',
+  },
   passkeyOfferAnswered: true,
   magazineStyle: 'boxed',
   sidebarStyle: 'boxed',

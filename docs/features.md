@@ -42,7 +42,9 @@ screenshots; the [gallery](screenshots.md) has more.
   ⋯ menu of a saved search or followed story in the sidebar has the same switch,
   and so does the dialog of a label rule. The mail names its three parts (saved
   searches, followed stories, rules), lists each article once and holds up to 60
-  articles, 20 per section.
+  articles, 20 per section. Its images travel in the mail or load from the
+  server, which keeps them for 90 days, at an address of their own if you set
+  one.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,

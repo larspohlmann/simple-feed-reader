@@ -1,0 +1,32 @@
+<app-settings-row
+  [stackable]="true"
+  [title]="'settings.emailDigest.imageAddress' | transloco"
+  [description]="'settings.emailDigest.imageAddressHint' | transloco"
+  [error]="invalid() ? ('settings.emailDigest.imageAddressInvalid' | transloco) : null"
+  labelFor="digest-image-address"
+>
+  <input
+    id="digest-image-address"
+    class="address"
+    type="url"
+    inputmode="url"
+    autocomplete="off"
+    autocapitalize="none"
+    data-testid="digest-image-address"
+    [disabled]="disabled()"
+    [placeholder]="defaultAddress()"
+    [value]="typed()"
+    [attr.aria-invalid]="invalid()"
+    (input)="onInput($event)"
+    (change)="onChange($event)"
+  />
+</app-settings-row>
+
+<div role="status" data-testid="digest-image-check">
+  @if (checkStatus(); as status) {
+    <div class="callout">
+      <app-icon [name]="status === 'works' ? 'check_circle' : 'info'" size="sm" />
+      <span>{{ 'settings.emailDigest.imageCheck.' + status | transloco }}</span>
+    </div>
+  }
+</div>

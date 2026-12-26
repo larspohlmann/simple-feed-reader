@@ -1529,7 +1529,7 @@ disclosures.
 | `headless` | `boolean` | `false` — omits the whole header |
 
 A `headless` group omits the whole header: the panel then continues the titled group above it
-(Settings › Offline and Settings › AI put their explanation in a headless group below their controls).
+(Settings › Offline, Settings › AI and Settings › Email digest put their explanation in a headless group below their controls).
 A titled group always renders its header, even while its translated title is still empty.
 
 ```html
@@ -2807,7 +2807,9 @@ app.
 persist confirmed by the one global toast. A text or number field is
 dirty-tracked behind the `<app-settings-save-bar>`'s explicit Save, with the
 "unsaved changes" indicator until the user saves. This is the settled save
-model for settings; do not mix the two on one control.
+model for settings; do not mix the two on one control. One exception: the image
+address of the email digest saves when the field is left, like the rest of its
+page, and a check of the address follows (#3269).
 
 **Feature sections compose the primitives, they never restyle.** The Grouped
 look lives in the `shared/settings/` primitives and the tokens. A feature

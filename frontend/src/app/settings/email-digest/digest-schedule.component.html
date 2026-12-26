@@ -58,6 +58,27 @@
       </select>
     </app-settings-row>
 
+    @if (digest.format() === 'html') {
+      <app-settings-row [stackable]="true" [title]="'settings.emailDigest.images' | transloco">
+        <select
+          data-testid="digest-images"
+          [disabled]="controlsDisabled()"
+          (change)="onImages($event)"
+        >
+          <option value="embedded" [selected]="digest.imageDelivery() === 'embedded'">
+            {{ 'settings.emailDigest.imagesEmbedded' | transloco }}
+          </option>
+          <option value="linked" [selected]="digest.imageDelivery() === 'linked'">
+            {{ 'settings.emailDigest.imagesLinked' | transloco }}
+          </option>
+        </select>
+      </app-settings-row>
+
+      @if (digest.imageDelivery() === 'linked') {
+        <app-digest-image-address [disabled]="controlsDisabled()" />
+      }
+    }
+
     <app-settings-row
       [stackable]="true"
       [title]="'settings.emailDigest.sendHour' | transloco"
