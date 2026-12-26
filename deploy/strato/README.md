@@ -22,12 +22,15 @@ certificate is the only alternative and it costs money.
     .env.local               secrets; symlinked into each release
     config/jwt/              signing keypair; symlinked into each release
     var/log/                 outlives a release
-    var/cache-pools/         rate limiter, ALTCHA replay, OAuth state, login codes
+    var/cache-pools/         rate limiter, ALTCHA replay, OAuth state, login codes, digest images
 ```
 
 The log is one file per host and day, `var/log/prod-<host>-YYYY-MM-DD.log` (#1878): appends from
 several hosts to one file on this storage corrupt it. Search a day across hosts with
 `grep -h … shared/var/log/prod-*-YYYY-MM-DD.log`.
+
+Emptying `var/cache-pools/` also removes the images that digest mails already sent load from the server (#3269). They cannot
+be restored.
 
 Symfony derives its base path from `SCRIPT_NAME`, so no route carries a `/reader` prefix and
 none needs to. Angular gets its `/reader/` base href from the `strato` build configuration.
