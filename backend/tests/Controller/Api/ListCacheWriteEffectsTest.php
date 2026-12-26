@@ -6,6 +6,7 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
 use App\Entity\EntryMarks;
+use App\Entity\EntryTraits;
 use App\Entity\InstanceSettingsUpdate;
 use App\Entity\Label;
 use App\Entity\MutedEntry;
@@ -14,6 +15,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Enum\DebugAudience;
+use App\Enum\EntryTrait;
 use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\RuleAction;
@@ -450,7 +452,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
     private function subscribeWithShort(User $reader, string $slug): Entry
     {
         $short = $this->subscribeWithPost($reader, $slug);
-        $short->getLocation()->markShort();
+        $short->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
         $this->entityManager()->flush();
 
         return $short;

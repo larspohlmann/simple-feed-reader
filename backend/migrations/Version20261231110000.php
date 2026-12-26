@@ -11,11 +11,11 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\Migrations\AbstractMigration;
 
-final class Version20261231090000 extends AbstractMigration
+final class Version20261231110000 extends AbstractMigration
 {
     private const string INDEX = 'idx_entry_feed_root';
     private const string OLD_INDEX_COLUMNS = 'feed_id, parent_id, effective_date, canonical_item_id';
-    private const string NEW_INDEX_COLUMNS = self::OLD_INDEX_COLUMNS . ', is_short';
+    private const string NEW_INDEX_COLUMNS = self::OLD_INDEX_COLUMNS . ', traits';
 
     private const array ORIGINS = [
         'http://www.youtube.com', 'http://youtube.com', 'http://m.youtube.com',
@@ -24,18 +24,18 @@ final class Version20261231090000 extends AbstractMigration
 
     public function getDescription(): string
     {
-        return 'Mark each entry that is a YouTube Short (#3283).';
+        return 'Store the traits of each entry, and mark the YouTube Shorts (#3285).';
     }
 
     public function up(Schema $schema): void
     {
         $this->requireSupportedPlatform();
         $entries = $this->describeEntries();
-        $this->skipIf($this->hasMarkInIndex($entries), 'Already applied.');
+        $this->skipIf($this->hasTraitsInIndex($entries), 'Already applied.');
 
-        if (!$entries->hasColumn('is_short')) {
-            $type = DatabasePlatform::isMySql($this->connection) ? 'TINYINT(1)' : 'BOOLEAN';
-            $this->addSql(\sprintf('ALTER TABLE entry ADD COLUMN is_short %s DEFAULT 0 NOT NULL', $type));
+        if (!$entries->hasColumn('traits')) {
+            $type = DatabasePlatform::isMySql($this->connection) ? 'INT' : 'INTEGER';
+            $this->addSql(\sprintf('ALTER TABLE entry ADD COLUMN traits %s DEFAULT 0 NOT NULL', $type));
         }
         $this->markStoredShorts();
         $this->replaceIndex($entries, self::NEW_INDEX_COLUMNS);
@@ -45,10 +45,10 @@ final class Version20261231090000 extends AbstractMigration
     {
         $this->requireSupportedPlatform();
         $entries = $this->describeEntries();
-        $this->skipIf(!$entries->hasColumn('is_short'), 'Not applied.');
+        $this->skipIf(!$entries->hasColumn('traits'), 'Not applied.');
 
         $this->replaceIndex($entries, self::OLD_INDEX_COLUMNS);
-        $this->addSql('ALTER TABLE entry DROP COLUMN is_short');
+        $this->addSql('ALTER TABLE entry DROP COLUMN traits');
     }
 
     /** MySQL commits each DDL statement, so a transaction would protect nothing there. */
@@ -64,7 +64,7 @@ final class Version20261231090000 extends AbstractMigration
             static fn (string $origin): string => \sprintf("url LIKE '%s/shorts/___________%%'", $origin),
             self::ORIGINS,
         );
-        $this->addSql('UPDATE entry SET is_short = 1 WHERE ' . implode(' OR ', $matches));
+        $this->addSql('UPDATE entry SET traits = 1 WHERE ' . implode(' OR ', $matches));
     }
 
     /** SQLite changes the index on its own, so the table and its search triggers are not rebuilt. */
@@ -83,12 +83,12 @@ final class Version20261231090000 extends AbstractMigration
         $this->addSql(\sprintf('CREATE INDEX %s ON entry (%s)', self::INDEX, $columns));
     }
 
-    private function hasMarkInIndex(Table $entries): bool
+    private function hasTraitsInIndex(Table $entries): bool
     {
         return $entries->hasIndex(self::INDEX) && array_any(
             $entries->getIndex(self::INDEX)->getIndexedColumns(),
             static fn (IndexedColumn $column): bool
-                => $column->getColumnName()->getIdentifier()->getValue() === 'is_short',
+                => $column->getColumnName()->getIdentifier()->getValue() === 'traits',
         );
     }
 

@@ -12,6 +12,7 @@ use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
 use App\Entity\SavedEntryOrigin;
+use App\Enum\EntryTrait;
 use App\Enum\ShareKind;
 use App\Repository\EntryBatchInserter;
 use App\Repository\LinkCardRepository;
@@ -265,7 +266,7 @@ final class EntryBatchInserterTest extends DbTestCase
         $this->entityManager->clear();
         $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feedId]);
         self::assertInstanceOf(Entry::class, $entry);
-        self::assertSame($isShort, $entry->getLocation()->isShort());
+        self::assertSame($isShort, $entry->getLocation()->getTraits()->has(EntryTrait::YouTubeShort));
     }
 
     public function testRecomputesTheImageUrlHashForEveryInsertedRow(): void

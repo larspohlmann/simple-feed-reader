@@ -648,6 +648,12 @@ final class AccountRestorerTest extends DbTestCase
             ReadingSettings::class,
             $sourceRows['readingSettings'],
             $targetRows['readingSettings'],
+            ['hiddenTraits.bits'],
+        );
+        self::assertNotSame(0, $sourceRows['readingSettings']->getHiddenTraits()->toBits());
+        self::assertEquals(
+            $sourceRows['readingSettings']->getHiddenTraits(),
+            $targetRows['readingSettings']->getHiddenTraits(),
         );
         $this->assertFieldsRoundTripped(
             SharingSettings::class,

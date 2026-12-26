@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\Entry;
+use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Enum\EntryTrait;
 
 /** Shorts, and the preference that leaves them out. For a test case with an $entityManager. */
 trait HidesShorts
@@ -28,11 +30,16 @@ trait HidesShorts
         $videoId ??= uniqid('short-', true);
         $url = 'https://www.youtube.com/shorts/' . $videoId;
         $short = new Entry($feed, $videoId, $url, $title, $published, $published, hash('sha256', $url));
-        $short->getLocation()->markShort();
+        $this->recordAsShort($short);
         $this->entityManager->persist($short);
         $this->entityManager->flush();
 
         return $short;
+    }
+
+    private function recordAsShort(Entry $entry): void
+    {
+        $entry->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
     }
 
     private function storeHidingShorts(User $user, bool $hiding): void

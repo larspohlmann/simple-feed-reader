@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
@@ -47,8 +48,14 @@ final class ReadingSettings
     #[ORM\Column(name: 'article_link_menu', options: ['default' => false])]
     private bool $articleLinkMenuEnabled = false;
 
-    #[ORM\Column(name: 'hide_shorts', options: ['default' => false])]
-    private bool $hidingShorts = false;
+    #[ORM\Embedded(class: EntryTraits::class, columnPrefix: 'hidden_')]
+    private EntryTraits $hiddenTraits;
+
+    public function __construct(User $user)
+    {
+        $this->user = $user;
+        $this->hiddenTraits = new EntryTraits();
+    }
 
     public function apply(ReadingSettingsChange $change): void
     {
@@ -61,7 +68,7 @@ final class ReadingSettings
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
         $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
         $this->articleLinkMenuEnabled = $change->articleLinkMenu ?? $this->articleLinkMenuEnabled;
-        $this->hidingShorts = $change->hideShorts ?? $this->hidingShorts;
+        $this->setHidingShorts($change->hideShorts ?? $this->isHidingShorts());
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -156,11 +163,24 @@ final class ReadingSettings
 
     public function isHidingShorts(): bool
     {
-        return $this->hidingShorts;
+        return $this->hiddenTraits->has(EntryTrait::YouTubeShort);
     }
 
     public function setHidingShorts(bool $hiding): void
     {
-        $this->hidingShorts = $hiding;
+        $shorts = EntryTraits::fromTraits(EntryTrait::YouTubeShort);
+        $this->hiddenTraits = $this->hiddenTraits->changedBy(
+            $hiding ? new EntryTraitsChange(added: $shorts) : new EntryTraitsChange(removed: $shorts),
+        );
+    }
+
+    public function getHiddenTraits(): EntryTraits
+    {
+        return $this->hiddenTraits;
+    }
+
+    public function setHiddenTraits(EntryTraits $traits): void
+    {
+        $this->hiddenTraits = $traits;
     }
 }

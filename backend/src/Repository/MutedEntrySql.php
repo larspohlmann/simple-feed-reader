@@ -8,8 +8,8 @@ use App\Enum\VoteScore;
 
 /**
  * The native-SQL twin of MutedEntryDql, for Trending's DBAL reads: a muted_entry row of the reader in `$userColumn`,
- * or a YouTube Short while their preference hides those, unless they starred, kept, liked, shared or labelled the
- * entry by hand. Keep the conditions in step with MutedEntryDql.
+ * or a trait that reader hides, unless they starred, kept, liked, shared or labelled the entry by hand. Keep the
+ * conditions in step with MutedEntryDql.
  */
 final class MutedEntrySql
 {
@@ -24,16 +24,16 @@ final class MutedEntrySql
             . ' AND %1$s_muted.entry_id = %1$s.id) AND NOT %3$s) OR %4$s)',
             $entryAlias,
             $userColumn,
-            self::buildUnwantedShortCondition($entryAlias, $userColumn),
+            self::buildHiddenTraitCondition($entryAlias, $userColumn),
             self::buildExemptCondition($entryAlias, $userColumn),
         );
     }
 
-    private static function buildUnwantedShortCondition(string $entryAlias, string $userColumn): string
+    private static function buildHiddenTraitCondition(string $entryAlias, string $userColumn): string
     {
         return \sprintf(
-            '(%1$s.is_short = 1 AND EXISTS (SELECT 1 FROM user_reading_settings %1$s_settings'
-            . ' WHERE %1$s_settings.user_id = %2$s AND %1$s_settings.hide_shorts = 1))',
+            '(%1$s.traits <> 0 AND EXISTS (SELECT 1 FROM user_reading_settings %1$s_settings'
+            . ' WHERE %1$s_settings.user_id = %2$s AND (%1$s_settings.hidden_traits & %1$s.traits) <> 0))',
             $entryAlias,
             $userColumn,
         );

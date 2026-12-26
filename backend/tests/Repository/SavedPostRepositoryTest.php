@@ -11,6 +11,7 @@ use App\Entity\EntryCategory;
 use App\Entity\EntryGuid;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
+use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -20,6 +21,7 @@ use App\Entity\SharedLink;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
+use App\Enum\EntryTrait;
 use App\Enum\SourceFormat;
 use App\Repository\EntryRepository;
 use App\Repository\LinkCardRepository;
@@ -134,7 +136,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $entry->recordText($entry->getText()->withSummary('Summary'));
         $entry->recordText($entry->getText()->withContentHtml('<p>Body</p>'));
         $entry->setAuthor(new EntryAuthor('Jane', 'https://jane.example', null));
-        $entry->getLocation()->markShort();
+        $entry->getLocation()->recordTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
         $this->entityManager->flush();
 
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
@@ -148,7 +150,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame($saved->requireId(), $copy->getFeed()->requireId());
         self::assertSame('guid-1', $copy->getGuid());
         self::assertSame('https://copied.example/1', $copy->getUrl());
-        self::assertTrue($copy->getLocation()->isShort());
+        self::assertTrue($copy->getLocation()->getTraits()->has(EntryTrait::YouTubeShort));
         self::assertSame('Summary', $copy->getText()->getSummary());
         self::assertSame('<p>Body</p>', $copy->getText()->getContentHtml());
         self::assertSame('Jane', $copy->getAuthor()->getName());

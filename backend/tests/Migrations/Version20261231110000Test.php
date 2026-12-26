@@ -8,11 +8,11 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Exception\SkipMigration;
-use DoctrineMigrations\Version20261231090000;
+use DoctrineMigrations\Version20261231110000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
-final class Version20261231090000Test extends TestCase
+final class Version20261231110000Test extends TestCase
 {
     private const array SHORTS = [
         'https://www.youtube.com/shorts/dQw4w9WgXcQ',
@@ -31,7 +31,7 @@ final class Version20261231090000Test extends TestCase
     protected function setUp(): void
     {
         // Migration classes are deliberately excluded from Composer's autoloader (doctrine_migrations.yaml).
-        require_once \dirname(__DIR__, 2) . '/migrations/Version20261231090000.php';
+        require_once \dirname(__DIR__, 2) . '/migrations/Version20261231110000.php';
         $this->connection = $this->openSeededDatabase();
     }
 
@@ -42,11 +42,11 @@ final class Version20261231090000Test extends TestCase
         $this->assertShortsMarked($this->connection);
     }
 
-    public function testUpAddsTheMarkToTheCountIndex(): void
+    public function testUpAddsTheTraitsToTheCountIndex(): void
     {
         $this->migrateUp($this->connection);
 
-        $this->assertIndexCarriesTheMark($this->connection);
+        $this->assertIndexCarriesTheTraits($this->connection);
     }
 
     public function testUpSkipsWhenAlreadyApplied(): void
@@ -94,7 +94,7 @@ final class Version20261231090000Test extends TestCase
             $this->migrateUp($connection);
 
             $this->assertShortsMarked($connection);
-            $this->assertIndexCarriesTheMark($connection);
+            $this->assertIndexCarriesTheTraits($connection);
         }
     }
 
@@ -102,14 +102,14 @@ final class Version20261231090000Test extends TestCase
     {
         self::assertSame(
             self::SHORTS,
-            $connection->fetchFirstColumn('SELECT url FROM entry WHERE is_short = 1 ORDER BY id'),
+            $connection->fetchFirstColumn('SELECT url FROM entry WHERE traits = 1 ORDER BY id'),
         );
     }
 
-    private function assertIndexCarriesTheMark(Connection $connection): void
+    private function assertIndexCarriesTheTraits(Connection $connection): void
     {
         self::assertSame(
-            ['feed_id', 'parent_id', 'effective_date', 'canonical_item_id', 'is_short'],
+            ['feed_id', 'parent_id', 'effective_date', 'canonical_item_id', 'traits'],
             $connection->fetchFirstColumn("SELECT name FROM pragma_index_info('idx_entry_feed_root') ORDER BY seqno"),
         );
     }
@@ -139,12 +139,12 @@ final class Version20261231090000Test extends TestCase
         $this->execute($connection, $migration);
     }
 
-    private function buildMigration(Connection $connection): Version20261231090000
+    private function buildMigration(Connection $connection): Version20261231110000
     {
-        return new Version20261231090000($connection, new NullLogger());
+        return new Version20261231110000($connection, new NullLogger());
     }
 
-    private function execute(Connection $connection, Version20261231090000 $migration): void
+    private function execute(Connection $connection, Version20261231110000 $migration): void
     {
         foreach ($migration->getSql() as $query) {
             $connection->executeStatement($query->getStatement());

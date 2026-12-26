@@ -10,6 +10,7 @@ use App\Entity\Entry;
 use App\Entity\EntryChapter;
 use App\Entity\Feed;
 use App\Entity\Headline;
+use App\Enum\EntryTrait;
 use App\Enum\FeedLanguage;
 use App\Enum\SourceFormat;
 use App\Service\Foundation\Html\DesktopViewport;
@@ -142,7 +143,7 @@ final class IngestedEntryFactoryTest extends TestCase
     #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
     public function testMarksAShort(string $url, bool $isShort): void
     {
-        self::assertSame($isShort, $this->entryAt($url)->getLocation()->isShort());
+        self::assertSame($isShort, $this->entryAt($url)->getLocation()->getTraits()->has(EntryTrait::YouTubeShort));
     }
 
     private function entryAt(string $url): Entry

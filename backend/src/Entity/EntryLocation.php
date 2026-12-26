@@ -19,8 +19,13 @@ final class EntryLocation
     #[ORM\Column(name: 'article_hash', length: 64, nullable: true)]
     private ?string $articleHash = null;
 
-    #[ORM\Column(name: 'is_short', options: ['default' => false])]
-    private bool $isShort = false;
+    #[ORM\Embedded(class: EntryTraits::class, columnPrefix: false)]
+    private EntryTraits $traits;
+
+    public function __construct()
+    {
+        $this->traits = new EntryTraits();
+    }
 
     public function store(?string $url, ?string $urlHash): void
     {
@@ -53,13 +58,13 @@ final class EntryLocation
         $this->articleHash = $this->urlHash;
     }
 
-    public function isShort(): bool
+    public function getTraits(): EntryTraits
     {
-        return $this->isShort;
+        return $this->traits;
     }
 
-    public function markShort(): void
+    public function recordTraits(EntryTraits $traits): void
     {
-        $this->isShort = true;
+        $this->traits = $traits;
     }
 }

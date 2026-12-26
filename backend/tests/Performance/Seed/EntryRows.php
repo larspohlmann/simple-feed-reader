@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Seed;
 
+use App\Enum\EntryTrait;
+
 /** Turns drafts, oldest first, into entry rows, numbering them as it goes so a reply finds its root's id. */
 final class EntryRows
 {
     public const array COLUMNS = [
         'id', 'guid', 'guid_hash', 'url', 'url_hash', 'title', 'title_derived', 'author', 'summary', 'content_html',
         'published_at', 'created_at', 'effective_date', 'feed_id', 'image_url', 'image_url_hash', 'canonical_item_id',
-        'article_hash', 'parent_id', 'language', 'comment_count', 'is_short',
+        'article_hash', 'parent_id', 'language', 'comment_count', 'traits',
     ];
 
     /** Every nth entry of a feed on no network is a YouTube Short: about 2 % of the dataset. */
@@ -114,7 +116,7 @@ final class EntryRows
             $draft->parentOrdinal === null ? null : $this->idsByFeedOrdinal[$feed->id][$draft->parentOrdinal],
             $random->isChance(0.08) ? $random->pickFrom(['en', 'de']) : null,
             $feed->isOnNetwork() ? $random->pickInt(0, 30) : null,
-            (int) $isShort,
+            $isShort ? EntryTrait::YouTubeShort->bit() : 0,
         ];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Seed;
 
+use App\Enum\EntryTrait;
 use App\Enum\SourceFormat;
 
 /** Four users, 980 feeds (some on a network, a few of them profiles) and each user's subscriptions. */
@@ -111,11 +112,11 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
         $directoryScopeRows = [];
         foreach (array_keys(self::SUBSCRIPTIONS_PER_USER) as $userId) {
             $userRows[] = [$userId];
-            $readingRows[] = [$userId, (int) ($userId === $context->mainUserId())];
+            $readingRows[] = [$userId, $userId === $context->mainUserId() ? EntryTrait::YouTubeShort->bit() : 0];
             $sharingRows[] = [$userId, '[]'];
             $directoryScopeRows[] = [$userId, '[]', '[]'];
         }
-        $context->inserter->insertRows('user_reading_settings', ['user_id', 'hide_shorts'], $readingRows);
+        $context->inserter->insertRows('user_reading_settings', ['user_id', 'hidden_traits'], $readingRows);
         $context->inserter->insertRows('user_digest_settings', ['user_id'], $userRows);
         $context->inserter->insertRows('user_sharing_settings', ['user_id', 'hidden_targets'], $sharingRows);
         $context->inserter->insertRows(

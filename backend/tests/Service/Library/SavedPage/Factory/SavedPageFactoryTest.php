@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\SavedPage\Factory;
 
 use App\Entity\Feed;
+use App\Enum\EntryTrait;
 use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -28,7 +29,7 @@ final class SavedPageFactoryTest extends TestCase
 
         $entry = $this->factory()->createEntry(new Feed('saved:1'), $url, $page);
 
-        self::assertSame($isShort, $entry->getLocation()->isShort());
+        self::assertSame($isShort, $entry->getLocation()->getTraits()->has(EntryTrait::YouTubeShort));
     }
 
     private function factory(): SavedPageFactory
