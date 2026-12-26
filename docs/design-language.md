@@ -568,7 +568,7 @@ actions share one line, also once a follow adds the envelope: where they do not 
 shares keep only glyph and number, and at last "24h" goes too (#3287). "+4 in 2 h"
 always keeps its words. In the list layout on a narrow phone a followed
 rising story with three-digit counts still wraps. Trending is
-planned `ranked` (#3287), so a small picture gets a smaller block and never costs a
+planned with `keepsOrder` (#3287), so a small picture gets a smaller block and never costs a
 story its place. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block
 divider's place, the synopsis is italic, Hide, Follow and the digest envelope

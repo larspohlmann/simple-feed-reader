@@ -39,8 +39,8 @@ export interface MagazinePlanInput {
   complete: boolean;
   /** Subscriptions whose runs never collapse into a group widget. */
   uncollapsibleSources?: ReadonlySet<number>;
-  /** The order is the list's ranking: no entry moves ahead of another. */
-  ranked?: boolean;
+  /** No entry moves ahead of another: the order itself says something. */
+  keepsOrder?: boolean;
 }
 
 /** The fixed leading window for the template-FAMILY choice
@@ -114,7 +114,7 @@ interface PlanPass {
   readonly complete: boolean;
   readonly collapseEnabled: boolean;
   readonly uncollapsibleSources: ReadonlySet<number>;
-  readonly ranked: boolean;
+  readonly keepsOrder: boolean;
   readonly blocks: MagazineBlock[];
   page: number;
 }
@@ -132,7 +132,7 @@ export function planMagazine(input: MagazinePlanInput): MagazineBlock[] {
 }
 
 function startPass(input: MagazinePlanInput): PlanPass {
-  const { items, grouping, complete, ranked = false } = input;
+  const { items, grouping, complete, keepsOrder = false } = input;
   const { uncollapsibleSources = new Set<number>() } = input;
   const cards = items.map((item) => ({ entry: leadOf(item), story: storyOf(item) }));
   const entries = cards.map(({ entry }) => entry);
@@ -140,13 +140,13 @@ function startPass(input: MagazinePlanInput): PlanPass {
   return {
     // Land the reader on a picture: the image family pulls the nearest image entry
     // to the front when the first are image-less. The text family opens on a
-    // headline by design, and a ranked list opens on its first, so both keep strict order.
-    ordered: useTextFamily || ranked ? cards : leadWithImage(cards),
+    // headline by design, and a list that keeps its order opens on its first.
+    ordered: useTextFamily || keepsOrder ? cards : leadWithImage(cards),
     family: useTextFamily ? TEXT_FAMILY : IMAGE_FAMILY,
     complete,
     collapseEnabled: grouping && activeSourceCount(entries) >= MIN_VIEW_SOURCES,
     uncollapsibleSources,
-    ranked,
+    keepsOrder,
     blocks: [],
     page: 0,
   };
@@ -276,7 +276,7 @@ function layOutPage(
     layout,
   );
   const budgeted = withinBudget(wanted, layout, (kind) => DEMOTION[kind]);
-  if (!pass.ranked) reachAhead(budgeted, slice, layout);
+  if (!pass.keepsOrder) reachAhead(budgeted, slice, layout);
   const assigned = withinBudget(settleSlots(budgeted, slice, layout), layout, (kind, position) =>
     settle(DEMOTION[kind], slice[position].entry, layout),
   );

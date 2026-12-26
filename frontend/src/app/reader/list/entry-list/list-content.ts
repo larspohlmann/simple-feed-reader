@@ -11,7 +11,7 @@ import {
 import { planMagazine } from '../magazine/magazine-planner';
 import { REVEAL_STEP, isAppendedPage } from '../paging';
 import { ListItem, leadOf } from '../../state/list-item';
-import { Selection, isSingleStreamView, listOrderOf, trendingWindowOf } from '../../query/query';
+import { Selection, isSingleStreamView, listOrderOf } from '../../query/query';
 import { sameMembers } from '../../state/same-members';
 import { isSavedFeed, isSocialFeed } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
@@ -85,7 +85,7 @@ export class ListContent {
     const viewRules = {
       grouping: !isSingleStreamView(this.options.selection()),
       uncollapsibleSources: this.uncollapsibleSources(),
-      ranked: trendingWindowOf(this.options.selection()) !== null,
+      keepsOrder: this.options.selection().kind === 'trending',
     };
     const complete = !this.options.hasMore() && this.fullyRevealed();
     const segments = this.segments();
