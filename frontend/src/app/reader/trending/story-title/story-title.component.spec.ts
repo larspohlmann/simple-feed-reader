@@ -168,7 +168,7 @@ describe('a rising story (#3279)', () => {
   });
 });
 
-describe('the label before the counts (#3279)', () => {
+describe('the form of the counts beside the buttons (#3279, #3287)', () => {
   const WIDTHS: readonly [string, number][] = [
     ['window', 70],
     ['window-short', 20],
@@ -188,8 +188,8 @@ describe('the label before the counts (#3279)', () => {
     return WIDTHS.find(([name]) => element.classList.contains(name))?.[1] ?? 0;
   }
 
-  /** The counts take 194px with the long label and 144px with the short one, two buttons 64px and three 96px.
-   *  A rising story's take 50px more, and 124px in numbers. */
+  /** The counts take 194px with the long label, 144px with the short one and 74px in numbers, a rising story's 50px
+   *  more each; two buttons take 64px, three 96px. */
   function mountOnLine(width: number, risingSources: number | null = null): HTMLElement {
     jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -213,9 +213,6 @@ describe('the label before the counts (#3279)', () => {
     return element;
   }
 
-  const isShort = (element: HTMLElement) =>
-    element.querySelector('app-story-source-count')!.classList.contains('short-window');
-
   const formOf = (element: HTMLElement) => {
     const { classList } = element.querySelector('app-story-source-count')!;
     if (classList.contains('numbers')) return 'numbers';
@@ -227,67 +224,48 @@ describe('the label before the counts (#3279)', () => {
     TestBed.tick();
   }
 
+  function unfollow(): void {
+    inDigest.set(null);
+    TestBed.tick();
+  }
+
   afterEach(() => jest.restoreAllMocks());
 
-  it.each([
-    { room: 'for everything', width: 300, before: false, followed: false },
-    { room: 'for everything but the envelope', width: 270, before: false, followed: true },
-    { room: 'for the envelope on a second line only', width: 230, before: false, followed: false },
-    { room: 'for less than the counts alone', width: 180, before: true, followed: true },
-  ])(
-    'with room $room, is short before a follow: $before, after: $followed',
-    ({ width, before, followed }) => {
-      const element = mountOnLine(width);
-      expect(isShort(element)).toBe(before);
+  describe.each([
+    { story: 'not rising', risingSources: null, extraWidth: 0 },
+    { story: 'rising', risingSources: 4, extraWidth: 50 },
+  ])('on a story that is $story', ({ risingSources, extraWidth }) => {
+    it.each([
+      { room: 'the long label', width: 290, before: 'long', followed: 'long' },
+      {
+        room: 'the long label until a follow',
+        width: 289,
+        before: 'long',
+        followed: 'short-window',
+      },
+      { room: 'the short label', width: 257, before: 'short-window', followed: 'short-window' },
+      {
+        room: 'the short label until a follow',
+        width: 239,
+        before: 'short-window',
+        followed: 'numbers',
+      },
+      { room: 'numbers', width: 207, before: 'numbers', followed: 'numbers' },
+      { room: 'less than numbers', width: 100, before: 'numbers', followed: 'numbers' },
+    ])(
+      'with room for $room, shows $before, $followed once followed and $before again after an unfollow',
+      ({ width, before, followed }) => {
+        const element = mountOnLine(width + extraWidth, risingSources);
+        expect(formOf(element)).toBe(before);
 
-      follow();
-      expect(isShort(element)).toBe(followed);
-    },
-  );
+        follow();
+        expect(formOf(element)).toBe(followed);
 
-  it.each([180, 230, 270, 300])(
-    'never turns the counts of a story that is not rising to numbers, on %ipx (#3287)',
-    (width) => {
-      const element = mountOnLine(width);
-      expect(formOf(element)).not.toBe('numbers');
-
-      follow();
-      expect(formOf(element)).not.toBe('numbers');
-    },
-  );
-
-  it.each([
-    { room: 'for everything', width: 340, before: 'long', followed: 'long' },
-    {
-      room: 'for the long label until a follow',
-      width: 310,
-      before: 'long',
-      followed: 'short-window',
-    },
-    { room: 'for the short label', width: 300, before: 'short-window', followed: 'short-window' },
-    {
-      room: 'for the short label until a follow',
-      width: 270,
-      before: 'short-window',
-      followed: 'numbers',
-    },
-    { room: 'for the numbers only', width: 220, before: 'numbers', followed: 'numbers' },
-    {
-      room: 'too small for numbers once followed',
-      width: 219,
-      before: 'short-window',
-      followed: 'short-window',
-    },
-  ])(
-    'with room $room, a rising story shows $before before a follow and $followed after (#3287)',
-    ({ width, before, followed }) => {
-      const element = mountOnLine(width, 4);
-      expect(formOf(element)).toBe(before);
-
-      follow();
-      expect(formOf(element)).toBe(followed);
-    },
-  );
+        unfollow();
+        expect(formOf(element)).toBe(before);
+      },
+    );
+  });
 
   it('keeps its label while the list is hidden and nothing has a size', () => {
     const element = mountOnLine(300);
@@ -295,38 +273,28 @@ describe('the label before the counts (#3279)', () => {
 
     follow();
 
-    expect(isShort(element)).toBe(false);
+    expect(formOf(element)).toBe('long');
   });
 
   it('is chosen anew for new counts', () => {
     const element = mountOnLine(270);
     follow();
-    expect(isShort(element)).toBe(true);
+    expect(formOf(element)).toBe('short-window');
 
     fixture.componentRef.setInput('story', aStory({ outletCount: 7, shareCount: 0 }));
     TestBed.tick();
 
-    expect(isShort(element)).toBe(false);
+    expect(formOf(element)).toBe('long');
   });
 
   it('is chosen anew for the other window, whose label has its own width', () => {
     const element = mountOnLine(270);
-    expect(isShort(element)).toBe(false);
+    expect(formOf(element)).toBe('long');
 
     trendingSelection.set({ kind: 'trending', window: 'week' });
     TestBed.tick();
 
-    expect(isShort(element)).toBe(true);
-  });
-
-  it('is long again once the envelope is gone', () => {
-    const element = mountOnLine(270);
-    follow();
-
-    inDigest.set(null);
-    TestBed.tick();
-
-    expect(isShort(element)).toBe(false);
+    expect(formOf(element)).toBe('short-window');
   });
 });
 

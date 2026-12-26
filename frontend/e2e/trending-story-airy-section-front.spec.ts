@@ -205,8 +205,10 @@ function expectInsideColumn(box: Box, column: Box): void {
 }
 
 async function expectOnOneLine(foot: Locator): Promise<void> {
+  const isShort = await foot.locator('.window-short').isVisible();
+  const windowLabel = isShort ? '.window-short' : '.window';
   const middles: number[] = [];
-  for (const part of await foot.locator('.count, button').all()) {
+  for (const part of await foot.locator(`${windowLabel}, .count, button`).all()) {
     const box = await boxOf(part);
     middles.push(box.y + box.height / 2);
   }
@@ -402,12 +404,28 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
   test.describe('narrow phone', () => {
     test.use({ viewport: { width: 360, height: 780 } });
 
+    test('a story with many sources and shares keeps one line at 120% text, also once followed (#3287)', async ({
+      page,
+    }) => {
+      await openTrending(page, { counts: TIGHT_COUNTS, digestOn: true, textSize: 120 });
+      const foot = airyTitles(page).first().locator('.story-foot');
+      await expectOnOneLine(foot);
+
+      await foot.getByRole('button', { name: 'Follow story' }).click();
+      await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
+      await expectOnOneLine(foot);
+
+      await foot.getByRole('button', { name: 'Unfollow story' }).click();
+      await expect(foot.getByRole('button', { name: 'Include in digest' })).toHaveCount(0);
+      await expectOnOneLine(foot);
+    });
+
     test('the widest counts and the actions stay inside the column', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy', counts: WIDEST_COUNTS, lang: 'es' });
       const foot = airyTitles(page).first().locator('.story-foot');
       const column = await boxOf(foot);
 
-      for (const part of await foot.locator('app-story-source-count, button').all()) {
+      for (const part of await foot.locator('.count, button').all()) {
         expectInsideColumn(await boxOf(part), column);
       }
     });
@@ -464,7 +482,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(counts.locator('.words').last()).toHaveText('compartido 123 veces');
       const column = await boxOf(counts);
 
-      for (const part of await counts.locator('.window, .count').all()) {
+      for (const part of await counts.locator('.window-short, .count').all()) {
         expectInsideColumn(await boxOf(part), column);
       }
     });

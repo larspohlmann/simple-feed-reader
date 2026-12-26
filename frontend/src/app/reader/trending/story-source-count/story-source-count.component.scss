@@ -1,19 +1,4 @@
-@use '../../../theme/breakpoints' as bp;
-
-@mixin numbers-for-words {
-  .words {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .number {
-    position: static;
-    visibility: visible;
-  }
-}
-
-/* Its own container (#2291): too narrow for the words, it shows the glyphs. Positioned, so its
-   overflow clips the hidden text, which never wraps. */
+/* Positioned, so its overflow clips the hidden text, which never wraps. */
 :host {
   position: relative;
   display: flex;
@@ -22,7 +7,6 @@
   gap: var(--space-1);
   min-width: 0;
   overflow: hidden;
-  container-type: inline-size;
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
@@ -42,38 +26,28 @@
 .window,
 .window-short,
 .words,
-.number,
 .separator {
   flex: none;
   white-space: nowrap;
 }
 
 .number {
-  position: absolute;
-  visibility: hidden;
+  display: none;
 }
 
-/* What does not show keeps its width, so the row can tell which form would fit. */
+/* The label that does not show keeps its width, so the row can tell which form would fit. */
 :host(:not(.short-window)) .window-short {
   position: absolute;
   visibility: hidden;
 }
 
-/* Clipped, so assistive tech still reads the long one. */
-:host(.short-window) .window {
+/* Clipped, so assistive tech still reads the long label and the words. */
+:host(.short-window) .window,
+:host(.numbers) .words {
   position: absolute;
   clip-path: inset(50%);
 }
 
-:host(.numbers) {
-  @include numbers-for-words;
-}
-
-@container (width < #{bp.$container-story-counts-narrow}) {
-  @include numbers-for-words;
-
-  /* Tells `measureLine()` that no form shows the words here. */
-  .count {
-    --narrow-counts: 1;
-  }
+:host(.numbers) .number {
+  display: inline;
 }
