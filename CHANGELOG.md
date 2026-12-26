@@ -10,6 +10,12 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds EPUB export, to read your saved articles on an e-reader with full text and images.
+
+**EPUB export.** Export Favorites, Kept or a label as an EPUB for your e-reader, with full text and images. You choose how old the articles may be and how many go in. The book is made in the background; download it from Settings → EPUB exports.
+
 ## [v1.17.0] - 2026-12-25
 
 ### Highlights
