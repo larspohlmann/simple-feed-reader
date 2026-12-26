@@ -22,6 +22,7 @@ import { StoryHeadlineComponent } from '../story-headline/story-headline.compone
 import { StoryActionsComponent } from '../story-actions/story-actions.component';
 import { StoryDatesComponent } from '../story-dates/story-dates.component';
 import {
+  COUNTS_FORMS,
   CountsForm,
   StorySourceCountComponent,
 } from '../story-source-count/story-source-count.component';
@@ -133,8 +134,7 @@ export class StoryTitleComponent {
 
   private pickForm(room: number): CountsForm {
     const widths = this.counts().measureLine();
-    if (widths.long <= room) return 'long';
-    return widths['short-window'] <= room ? 'short-window' : 'numbers';
+    return COUNTS_FORMS.find((form) => widths[form] <= room) ?? 'bare-numbers';
   }
 
   /** Measured only while cut to one line: open, the text never overflows its box. */

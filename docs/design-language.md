@@ -561,9 +561,9 @@ sources: "+4 in 2 h" in the flame's `--warning`, the sources first seen in the l
 2 hours, its tooltip the full sentence (#3287). In every layout the counts and the
 actions share one line, also once a follow adds the envelope: where they do not fit,
 "Last 24 h:" shortens to "24h" (#3279), and where that is not enough, sources and
-shares keep only glyph and number (#3287). "+4 in 2 h" always keeps its words. Only
-where even the numbers do not fit does the row wrap: a rising story with three-digit
-counts, or a followed one in the list layout at 360px and 120 % text. Trending is
+shares keep only glyph and number, and at last "24h" goes too (#3287). "+4 in 2 h"
+always keeps its words. In the list layout on a narrow phone a followed
+rising story with three-digit counts still wraps. Trending is
 planned `ranked` (#3287), so a small picture gets a smaller block and never costs a
 story its place. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block

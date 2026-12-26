@@ -188,8 +188,8 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
     return WIDTHS.find(([name]) => element.classList.contains(name))?.[1] ?? 0;
   }
 
-  /** The counts take 194px with the long label, 144px with the short one and 74px in numbers, a rising story's 50px
-   *  more each; two buttons take 64px, three 96px. */
+  /** The counts take 194px with the long label, 144px with the short one, 74px in numbers and 54px in bare ones, a
+   *  rising story's 50px more each; two buttons take 64px, three 96px. */
   function mountOnLine(width: number, risingSources: number | null = null): HTMLElement {
     jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -215,6 +215,7 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
 
   const formOf = (element: HTMLElement) => {
     const { classList } = element.querySelector('app-story-source-count')!;
+    if (classList.contains('bare-numbers')) return 'bare-numbers';
     if (classList.contains('numbers')) return 'numbers';
     return classList.contains('short-window') ? 'short-window' : 'long';
   };
@@ -251,7 +252,14 @@ describe('the form of the counts beside the buttons (#3279, #3287)', () => {
         followed: 'numbers',
       },
       { room: 'numbers', width: 207, before: 'numbers', followed: 'numbers' },
-      { room: 'less than numbers', width: 100, before: 'numbers', followed: 'numbers' },
+      { room: 'numbers until a follow', width: 169, before: 'numbers', followed: 'bare-numbers' },
+      { room: 'bare numbers only', width: 137, before: 'bare-numbers', followed: 'bare-numbers' },
+      {
+        room: 'less than bare numbers',
+        width: 100,
+        before: 'bare-numbers',
+        followed: 'bare-numbers',
+      },
     ])(
       'with room for $room, shows $before, $followed once followed and $before again after an unfollow',
       ({ width, before, followed }) => {

@@ -6,8 +6,9 @@ import { STORY_ICON } from '../story';
 import { StorySources, TrendingWindow } from '../trending.models';
 
 /** From widest to narrowest: `short-window` says "24h" for "Last 24 h:" (#3279), `numbers` also drops the words of
- *  sources and shares. Every story takes the first that fits beside its buttons, else `numbers` (#3287). */
-export type CountsForm = 'long' | 'short-window' | 'numbers';
+ *  sources and shares, `bare-numbers` the label too. A story takes the first that fits beside its buttons (#3287). */
+export const COUNTS_FORMS = ['long', 'short-window', 'numbers', 'bare-numbers'] as const;
+export type CountsForm = (typeof COUNTS_FORMS)[number];
 
 /** "Last 24 h: 7 sources · +4 in 2 h · 3 shares" on a Trending story (#2017, #2229, #3104, #3287). */
 @Component({
@@ -18,7 +19,8 @@ export type CountsForm = 'long' | 'short-window' | 'numbers';
   styleUrl: './story-source-count.component.scss',
   host: {
     '[class.short-window]': "form() !== 'long'",
-    '[class.numbers]': "form() === 'numbers'",
+    '[class.numbers]': "form() === 'numbers' || form() === 'bare-numbers'",
+    '[class.bare-numbers]': "form() === 'bare-numbers'",
   },
 })
 export class StorySourceCountComponent {
@@ -31,11 +33,13 @@ export class StorySourceCountComponent {
 
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  /** Its width on one line in each form with words, whichever shows: words and labels keep their box while hidden. */
-  measureLine(): Record<Exclude<CountsForm, 'numbers'>, number> {
+  /** Its width on one line in each form, whichever shows: what a form hides keeps its box. */
+  measureLine(): Record<CountsForm, number> {
     return {
       long: this.measureWithout('.window-short, .number'),
       'short-window': this.measureWithout('.window, .number'),
+      numbers: this.measureWithout('.window, .words'),
+      'bare-numbers': this.measureWithout('.window, .window-short, .words'),
     };
   }
 

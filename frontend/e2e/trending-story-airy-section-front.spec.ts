@@ -205,10 +205,10 @@ function expectInsideColumn(box: Box, column: Box): void {
 }
 
 async function expectOnOneLine(foot: Locator): Promise<void> {
-  const isShort = await foot.locator('.window-short').isVisible();
-  const windowLabel = isShort ? '.window-short' : '.window';
+  const longLabel = 'app-story-source-count:not(.short-window) .window';
+  const shortLabel = '.short-window:not(.bare-numbers) .window-short';
   const middles: number[] = [];
-  for (const part of await foot.locator(`${windowLabel}, .count, button`).all()) {
+  for (const part of await foot.locator(`${longLabel}, ${shortLabel}, .count, button`).all()) {
     const box = await boxOf(part);
     middles.push(box.y + box.height / 2);
   }
@@ -453,6 +453,26 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       for (const part of await counts.locator('.count').all()) {
         expectInsideColumn(await boxOf(part), column);
       }
+    });
+
+    test('the list layout keeps a rising story on one line at 120% text, also once followed (#3287)', async ({
+      page,
+    }) => {
+      await openTrending(page, {
+        layout: 'list',
+        counts: RISING_COUNTS,
+        digestOn: true,
+        textSize: 120,
+      });
+      const foot = page.locator('app-story-title .story-foot').first();
+      await expect(foot.locator('.window-short')).toBeVisible();
+      await expectOnOneLine(foot);
+
+      await foot.getByRole('button', { name: 'Follow story' }).click();
+      await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
+      await expectOnOneLine(foot);
+      await expect(foot.locator('.window-short')).toBeHidden();
+      await expect(foot.locator('.window')).toHaveCSS('clip-path', 'inset(50%)');
     });
 
     test('the date line with the widest total wraps inside the column', async ({ page }) => {

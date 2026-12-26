@@ -26,17 +26,16 @@
 .window,
 .window-short,
 .words,
+.number,
 .separator {
   flex: none;
   white-space: nowrap;
 }
 
-.number {
-  display: none;
-}
-
-/* The label that does not show keeps its width, so the row can tell which form would fit. */
-:host(:not(.short-window)) .window-short {
+/* What does not show keeps its width, so the row can tell which form would fit. */
+:host(:not(.short-window)) .window-short,
+:host(.bare-numbers) .window-short,
+:host(:not(.numbers)) .number {
   position: absolute;
   visibility: hidden;
 }
@@ -46,8 +45,4 @@
 :host(.numbers) .words {
   position: absolute;
   clip-path: inset(50%);
-}
-
-:host(.numbers) .number {
-  display: inline;
 }
