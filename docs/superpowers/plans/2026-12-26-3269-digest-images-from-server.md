@@ -6,9 +6,9 @@
 **Goal:** Each account chooses whether its HTML digest carries its images or loads them from the app server, which keeps
 them for 90 days.
 
-**Architecture:** One service downloads and shrinks the images as today. Then one of two carriers takes them: the embedded
+**Architecture:** One service downloads and shrinks the images as today. Then one of two services takes them: the embedded
 one makes mail parts, the linked one stores them in a cache pool and returns their addresses. Both return a
-`DigestImageSetModel` that knows the `src` of every image, so the templates do not care which one ran. A public endpoint
+`DigestImageSetModel` that knows the `src` of every image, so the templates do not care which one ran. The links start with the account's image address. A public endpoint
 reads the pool, and a daily planned task prunes it.
 
 **Tech Stack:** PHP 8.5, Symfony 8.1 (Cache, Scheduler, Mime), Doctrine ORM, Twig, PHPUnit; Angular 22, Transloco, Jest.
@@ -24,16 +24,17 @@ reads the pool, and a daily planned task prunes it.
 - The brand logo stays embedded in both modes. The text format is unchanged.
 - Texts in en, de, fr and es exactly as in the spec's tables.
 - No PHPStan rule changes or ignores, no new dependency. `composer cs`, `stan` and `md` clean on touched files.
-- Per task: only the covering tests plus cs/stan on the changed files. The full gates run once, in Task 6.
+- Per task: only the covering tests plus cs/stan on the changed files. The full gates run once, in Task 7.
 - Commits: `type(#3269): lower-case summary`, no attribution lines.
 
 ## Review Focus
 
 1. A picture sent on day 1 and again on day 80 must still show on day 100 (Task 2).
-2. The disk refuses to store an image: the mail still goes out, without that image (Task 3).
-3. A plain-text digest with `linked` chosen neither downloads nor stores images (Task 3).
+2. The disk refuses to store an image: the mail still goes out, without that image (Task 4).
+3. A plain-text digest with `linked` chosen neither downloads nor stores images (Task 4).
 4. A damaged or foreign cache entry answers `404`, never `500` (Task 2).
-5. The last user switches the digest off: stored images still expire and are removed (Task 4).
+5. The last user switches the digest off: stored images still expire and are removed (Task 5).
+6. The image address with a path, a trailing slash or nothing in it still gives working links (Task 3).
 
 ---
 
@@ -121,41 +122,75 @@ reads the pool, and a daily planned task prunes it.
   there is no limiter (Gmail fetches for many people from shared addresses).
 - [ ] **Step 5: Run again, expect green, and commit** `feat(#3269): digest images are stored for 90 days and served by name`
 
-### Task 3: The mail links or carries its images
+### Task 3: The image address in the backend
+
+**Files:**
+- Create: `backend/migrations/Version20261230100000.php`
+- Modify: `backend/src/Entity/DigestSettings.php`, `backend/src/Dto/Me/UpdateDigestRequest.php`,
+  `backend/src/Controller/Api/DigestSettingsController.php`,
+  `backend/src/Service/Outbound/Mail/Digest/Model/DigestConfigurationModel.php`,
+  `backend/src/Service/Outbound/Mail/Digest/DigestEnablement.php`, `backend/src/Http/MeJson.php` and what feeds it the
+  timezone, `backend/src/Service/Outbound/Mail/Digest/DigestLinkBuilder.php`, `docs/backup.md`
+- Test: `MeDigestControllerTest`, `UpdateDigestRequestTest`, `DigestSettingsTest`, `DigestEnablementTest`, `MeJsonTest`,
+  `DigestLinkBuilderTest`, and the fixtures that build the configuration
+
+**Interfaces:**
+- Produces: `DigestSettings::getImageBaseUrl(): ?string`, `setImageBaseUrl(?string $imageBaseUrl): void`;
+  `$imageBaseUrl` last in `DigestConfigurationModel` and `UpdateDigestRequest`;
+  `DigestLinkBuilder::imageUrl(string $name, ?string $imageBaseUrl): string` →
+  `<imageBaseUrl or public base URL>/api/digest-images/<name>`, one slash between them.
+- JSON: `imageBaseUrl` (string or null) and the read-only `imageBaseUrlDefault` (`PublicBaseUrlInterface::get()`), in this order
+  directly after `imageDelivery`.
+- Rules: `#[Assert\Url(requireTld: false)]` (http and https only) and `#[Assert\Length(max: 255)]`. An empty string is stored as
+  null, a trailing slash is dropped. The route maps with `FullReplacePayload::CONTEXT`, so a missing key is a `422`, not null.
+
+- [ ] **Step 1: Write the failing tests**
+  - `MeDigestControllerTest`: `https://images.example.com/reader/` is stored and answered as
+    `https://images.example.com/reader`; `''` and `null` answer `null`; the default is answered beside it. A `422` for the
+    missing key, `images.example.com`, `ftp://example.com`, `javascript:alert(1)` and 256 characters (data provider).
+  - `DigestLinkBuilderTest`: `imageUrl('abc', null)` with the base `https://example.com/reader` →
+    `https://example.com/reader/api/digest-images/abc`; `imageUrl('abc', 'https://images.example.com')` →
+    `https://images.example.com/api/digest-images/abc`; `entryUrl(1)` still uses the public base URL.
+- [ ] **Step 2: Run them, expect failures.**
+- [ ] **Step 3: Implement.** Column `image_base_url VARCHAR(255) DEFAULT NULL`; the migration follows
+  `Version20261230090000`. The `DigestSettings` row in `docs/backup.md` also names the address.
+- [ ] **Step 4: Run again, expect green, and prove the migration** as in Task 1, Step 5.
+- [ ] **Step 5: Commit** `feat(#3269): an account can name the address its digest images load from`
+
+### Task 4: The mail links or carries its images
 
 **Files:**
 - Rename: `DigestImageEmbedder/` → `DigestImagePreparer/` (`DigestImagePreparerInterface`, `DigestImagePreparer`), with its test
-- Create in `backend/src/Service/Outbound/Mail/Digest/ImageCarrier/`: `ImageCarrierInterface.php`,
-  `EmbeddedImageCarrier.php`, `LinkedImageCarrier.php`
-- Modify: `Model/DigestImageSetModel.php`, `DigestHtmlRenderer.php`, `DigestLinkBuilder.php`, `Factory/DigestMailFactory.php`,
+- Create in `backend/src/Service/Outbound/Mail/Digest/`: `EmbeddedDigestImages.php`, `LinkedDigestImages.php`
+- Modify: `Model/DigestImageSetModel.php`, `DigestHtmlRenderer.php`, `Factory/DigestMailFactory.php`,
   `backend/templates/emails/digest/*.twig`
 - Test: the preparer, `DigestHtmlRendererTest`, `DigestMailFactoryTest`, `DigestMailerTest`, `SendTestDigestTest`, and one test
-  per carrier
+  each for the two new services
 
 **Interfaces:**
-- Consumes: `DigestImageDelivery` (Task 1); `DigestImageModel`, `DigestImageStore` (Task 2).
+- Consumes: `DigestSettings::getImageDelivery()` (Task 1); `DigestImageModel`, `DigestImageStore` (Task 2);
+  `DigestSettings::getImageBaseUrl()`, `DigestLinkBuilder::imageUrl()` (Task 3).
 - Produces:
-  - `DigestImagePreparerInterface::prepareImages(DigestModel $model, DigestImageDelivery $delivery): DigestImageSetModel`
-  - `ImageCarrierInterface::carryImages(array $images): DigestImageSetModel`, `@param array<string, DigestImageModel> $images`
-    by source URL
+  - `DigestImagePreparerInterface::prepareImages(DigestModel $model, DigestSettings $settings): DigestImageSetModel`
+  - `EmbeddedDigestImages::attachImages(array $images): DigestImageSetModel` and
+    `LinkedDigestImages::linkImages(array $images, ?string $imageBaseUrl): DigestImageSetModel`, both with
+    `@param array<string, DigestImageModel> $images` by source URL
   - `DigestImageSetModel(list<EmbeddedImageModel> $images, array<string, string> $sourceByUrl)` with
     `findSource(?string $url): ?string`, replacing `findCid()`
-  - `DigestLinkBuilder::imageUrl(string $name): string` → `<base>/api/digest-images/<name>`
 
-The preparer downloads and shrinks as today, skipping an image that fails, then hands the results to the carrier a `match`
-on the delivery selects. `EmbeddedImageCarrier` keeps the `img` + 16 hex characters of `xxh128` cid; its source is
-`cid:<cid>`. `LinkedImageCarrier` stores each image, returns no parts, and on `DigestImageNotStoredException` logs a warning with
+The preparer downloads and shrinks as today, skipping an image that fails, then a `match` on the
+account's delivery hands the results to one of the two services. `EmbeddedDigestImages` keeps the `img` + 16 hex characters of `xxh128` cid; its source is
+`cid:<cid>`. `LinkedDigestImages` stores each image, returns no parts, and on `DigestImageNotStoredException` logs a warning with
 the URL and goes on. The template context keys become `imageSource` and `faviconSource`, used as the whole `src`.
 
 - [ ] **Step 1: Write the failing tests**
-  - `EmbeddedImageCarrierTest`: one part per image; source `'cid:img' . substr(hash('xxh128', $url), 0, 16)`.
-  - `LinkedImageCarrierTest::testEveryImageIsStoredAndLinked`: no parts; source
-    `https://reader.example/api/digest-images/<name>`; `requireImage(<name>)` returns the bytes.
-  - `LinkedImageCarrierTest::testAPictureUsedByTwoArticlesIsStoredOnce`: two URLs with equal bytes share one source.
-  - `LinkedImageCarrierTest::testAnImageThatCannotBeStoredIsLeftOut`: its source is null, the next image's is not, one warning.
-  - `DigestImagePreparerTest`: today's cases move over; the delivery picks the carrier (data provider, both cases).
-  - `DigestLinkBuilderTest`: `imageUrl('abc')` for a base with a path, `https://example.com/reader` →
-    `https://example.com/reader/api/digest-images/abc`.
+  - `EmbeddedDigestImagesTest`: one part per image; source `'cid:img' . substr(hash('xxh128', $url), 0, 16)`.
+  - `LinkedDigestImagesTest::testEveryImageIsStoredAndLinked`: no parts; source
+    `https://reader.example/api/digest-images/<name>` without an image address, below the image address with one;
+    `requireImage(<name>)` returns the bytes.
+  - `LinkedDigestImagesTest::testAPictureUsedByTwoArticlesIsStoredOnce`: two URLs with equal bytes share one source.
+  - `LinkedDigestImagesTest::testAnImageThatCannotBeStoredIsLeftOut`: its source is null, the next image's is not, one warning.
+  - `DigestImagePreparerTest`: today's cases move over; the delivery decides which service gets the images (data provider).
   - `DigestMailFactoryTest::testALinkedMailCarriesOnlyTheLogo`: one attachment, `digestlogo`; the HTML holds the link.
   - `DigestMailFactoryTest`: the text format with `Linked` never calls the preparer (`$this->never()`).
   - `DigestHtmlRendererTest::testAFullMailStaysBelowGmailsClip` runs for both kinds of source with a data provider, the
@@ -163,13 +198,13 @@ the URL and goes on. The template context keys become `imageSource` and `favicon
     `assertLessThan(100 * 1024, \strlen($html))`: 2 KB under the clip leaves room for a longer server address.
 - [ ] **Step 2: Run, expect failures.** `php bin/phpunit tests/Service/Outbound/Mail/Digest`. Quote the clip test's size for
   links; about 105,800 bytes is expected.
-- [ ] **Step 3: Implement the carriers, preparer, set model, renderer, link builder and factory.**
+- [ ] **Step 3: Implement the two services, preparer, set model, renderer and factory.**
 - [ ] **Step 4: Get the clip test green** with Twig whitespace control (`{%-`, `-%}`) in `_card.html.twig` and `_group.html.twig`.
   If that is not enough, drop `class` attributes that the inliner has already turned into styles and no media query uses
   (`card-title` stays: a test counts it). Text, styles and article limits do not change.
 - [ ] **Step 5: Run again, expect green, and commit** `feat(#3269): a digest can link its images instead of carrying them`
 
-### Task 4: The daily clean-up
+### Task 5: The daily clean-up
 
 **Files:**
 - Create: `backend/src/Service/Operations/Worker/PruneDigestImages.php`,
@@ -204,7 +239,7 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   resumen"; `'digest_image_prune'` joins `PlannedTaskNameDto`.
 - [ ] **Step 4: Run again, expect green, and commit** `feat(#3269): expired digest images are removed once a day`
 
-### Task 5: The row and the explanation
+### Task 6: The rows and the explanation
 
 **Files:**
 - Create in `frontend/src/app/settings/email-digest/`: `digest-image-explanation.component.{ts,html,scss,spec.ts}`
@@ -213,11 +248,13 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   `frontend/public/i18n/{en,de,fr,es}.json`, every spec fixture `tsc` names, `docs/features.md`
 
 **Interfaces:**
-- Consumes: `preferences.digest.imageDelivery` (Task 1).
-- Produces: `DigestConfig.imageDelivery: 'embedded' | 'linked'`; `DigestService.imageDelivery` (signal, default `'embedded'`) and
-  `setImageDelivery(imageDelivery)`; `<app-digest-image-explanation />`.
+- Consumes: `preferences.digest.imageDelivery` (Task 1), `imageBaseUrl` and `imageBaseUrlDefault` (Task 3).
+- Produces: `DigestConfig.imageDelivery: 'embedded' | 'linked'` and `imageBaseUrl: string | null`; read-only
+  `UserDigestPreferences.imageBaseUrlDefault: string`, handled like `timezone`; `DigestService.imageDelivery` (signal, default `'embedded'`) and
+  `setImageDelivery(imageDelivery)`; signals `imageBaseUrl`, `imageBaseUrlDefault` and `setImageBaseUrl(imageBaseUrl)`;
+  `<app-digest-image-explanation />`.
 - Dictionary keys under `settings.emailDigest`: `images`, `imagesEmbedded`, `imagesLinked`, `explainImagesEmbedded`,
-  `explainImagesLinked`, with the spec's texts verbatim.
+  `explainImagesLinked`, `imageAddress`, `imageAddressHint`, `imageAddressInvalid`, with the spec's texts verbatim.
 
 - [ ] **Step 1: Write the failing tests**
   - `digest.service.spec.ts`: the default is `embedded`; `setImageDelivery('linked')` writes the whole configuration with
@@ -225,23 +262,29 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
   - `digest-schedule.component.spec.ts`: `[data-testid="digest-images"]` directly follows the format row for HTML, is absent
     for `text`, writes `linked` on change, and is disabled while the address is unverified. Switching HTML → text → HTML
     keeps `linked`.
+  - `digest-schedule.component.spec.ts`: `[data-testid="digest-image-address"]` directly follows the images row, only for HTML with
+    `linked`; its placeholder is the default address. Leaving the field with `https://images.example.com` writes it, leaving it
+    empty writes `null`, an unchanged value writes nothing. `images.example.com` and `ftp://example.com` show the error on the
+    row and write nothing; correcting the value clears the error.
   - `email-digest-section.component.spec.ts`: the explanation is the last group of the page for HTML, and absent for `text` and
     while mail is disabled.
   - `digest-image-explanation.component.spec.ts`: two `dt` and two `dd` with the English texts.
 - [ ] **Step 2: Run, expect failures.** `docker compose exec -T frontend npm test -- email-digest digest.service`
-- [ ] **Step 3: Implement.** The row is a stackable `app-settings-row` with a `select`, like Format. The explanation is a
+- [ ] **Step 3: Implement.** The row is a stackable `app-settings-row` with a `select`, like Format; the
+  address is a stackable row with a text input that saves on `change`. The explanation is a
   `dl` in `<app-settings-group headless>` at the end of the section, styled with `theme/_explanation.scss` like
   `offline-explanation.component.scss`. `docs/features.md` adds one sentence to the email digest item: images travel in the
-  mail or load from the server, which keeps them for 90 days.
+  mail or load from the server, which keeps them for 90 days, at an address of their own if you set one.
 - [ ] **Step 4: Run again, expect green; also `npm run typecheck:app`, `typecheck:spec` and
   `typecheck:e2e` in the container**
 - [ ] **Step 5: Commit** `feat(#3269): settings choose and explain where digest images come from`
 
-### Task 6: Check the real thing, then the gates
+### Task 7: Check the real thing, then the gates
 
 - [ ] **Step 1: Send both mails for real.** With the dev stack, send one test digest per choice to Mailpit only (one-off
   process with `MAILER_FORCE_FALLBACK=1`), and restore the account's digest settings afterwards. Check: the linked mail shows
-  its images; its source has one inline part, the logo; every image address answers `200` without a login. Quote the raw size
+  its images; its source has one inline part, the logo; every image address answers `200` without a login.
+  Repeat the linked one with an image address set: only the image links use it. Quote the raw size
   of both mails.
 - [ ] **Step 2: Compare the two mails by eye**, desktop and 375 px wide. The trimmed markup must look like the mail before
   this branch.

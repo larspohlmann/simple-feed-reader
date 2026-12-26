@@ -11,6 +11,7 @@ setting to load the images from the app server instead, with the pros and cons o
 - The server stores the images. It keeps them for 90 days.
 - They are stored in a Symfony cache pool.
 - The settings page describes both choices; the texts are below.
+- The Email digest page has a public address used only for these images (added 2026-12-26, during the build).
 
 ## Non-goals
 
@@ -59,10 +60,27 @@ page, and is hidden with the row.
 
 Gmail always, because Google's servers fetch the images, not the phone.
 
+## The image address
+
+A text field directly under "Images", shown only for HTML with "From the server". It is stored per account like every
+setting on this page, and only the image links use it: article links keep the public base URL. So the reader can stay on
+Tailscale while only the images are reachable from the internet. Empty means the public base URL, which the empty field
+shows as its placeholder; a wrong one such as `http://localhost:3333` is visible there.
+
+It takes a full `http` or `https` address of at most 255 characters, with a path if the app runs in one, and saves when the
+field is left. Anything else shows the error and is not saved. The server never calls the address.
+
+| | Label | Description | Error |
+|---|---|---|---|
+| en | Image address | The address your mail app loads images from. It must be reachable from the internet. Leave empty to use the one shown. | Enter a full address, for example https://reader.example.com. |
+| de | Adresse für Bilder | Die Adresse, von der deine Mail-App die Bilder lädt. Sie muss aus dem Internet erreichbar sein. Leer lassen, um die angezeigte zu verwenden. | Gib eine vollständige Adresse ein, zum Beispiel https://reader.example.com. |
+| fr | Adresse des images | L'adresse depuis laquelle votre application de messagerie charge les images. Elle doit être accessible depuis Internet. Laissez vide pour utiliser celle affichée. | Saisissez une adresse complète, par exemple https://reader.example.com. |
+| es | Dirección de las imágenes | La dirección desde la que tu aplicación de correo carga las imágenes. Debe ser accesible desde internet. Déjala vacía para usar la que se muestra. | Introduce una dirección completa, por ejemplo https://reader.example.com. |
+
 ## How it works
 
 **Sending.** The images are downloaded and shrunk as today. For "from the server" each result is stored, and the mail links
-to it below the public base URL every mail link uses. An image that cannot be downloaded or stored is left out, as
+to it below the account's image address. An image that cannot be downloaded or stored is left out, as
 today.
 
 **Storage.** One new filesystem pool with a lifetime of 90 days. An image is stored under a name made from its content (128
@@ -76,7 +94,9 @@ has no token, and the name cannot be guessed. The response is cacheable by anyon
 images also go after the last user switches the digest off.
 
 **API.** The digest settings in `/api/me` and `PATCH /api/me/digest` gain `imageDelivery`: `embedded` or `linked`. Required in
-the `PATCH`, like the other fields. One migration adds the column with the default `embedded`, on both engines.
+the `PATCH`, like the other fields. A migration adds the column with the default `embedded`, on both engines.
+The image address adds `imageBaseUrl` (a string or null, also required in the `PATCH`) and the read-only
+`imageBaseUrlDefault`, with a nullable column of its own.
 
 My calls:
 
