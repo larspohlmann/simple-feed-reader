@@ -18,8 +18,8 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * Your stream's list and mark-read reads: the entries the sweep matched for the caller that no rule
- * hides, while the subscription, its network and its tags are switched in for Your stream.
+ * Your stream's list and mark-read reads: the entries the sweep matched for the caller that MutedEntryDql does not
+ * leave out, while the subscription, its network and its tags are switched in for Your stream.
  *
  * @extends ServiceEntityRepository<Entry>
  */

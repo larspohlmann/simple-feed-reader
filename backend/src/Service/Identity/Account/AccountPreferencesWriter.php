@@ -12,6 +12,7 @@ use App\Repository\ReadingSettingsRepository;
 use App\Repository\SharingSettingsRepository;
 use App\Service\Identity\Account\Model\SharingSettingsModel;
 use App\Service\Identity\Passkey\PasskeyOffer;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Service\Outbound\Mail\Digest\DigestEnablement;
 use App\Service\Outbound\Mail\Digest\Model\DigestConfigurationModel;
 use App\Service\Sourcing\FeedDirectory\FeedDirectoryFiles;
@@ -29,6 +30,7 @@ final readonly class AccountPreferencesWriter
         private FeedDirectoryScopeRepository $feedDirectoryScopes,
         private FeedDirectoryFiles $feedDirectoryFiles,
         private EntityManagerInterface $entityManager,
+        private ReaderWrites $readerWrites,
     ) {
     }
 
@@ -40,8 +42,13 @@ final readonly class AccountPreferencesWriter
 
     public function changeReadingSettings(User $user, ReadingSettingsChange $change): void
     {
-        $this->readingSettings->forUser($user)->apply($change);
+        $settings = $this->readingSettings->forUser($user);
+        $wasHidingShorts = $settings->isHidingShorts();
+        $settings->apply($change);
         $this->entityManager->flush();
+        if ($settings->isHidingShorts() !== $wasHidingShorts) {
+            $this->readerWrites->recordReaderWide($user->requireId());
+        }
     }
 
     public function changeSharing(User $user, SharingSettingsModel $sharing): void

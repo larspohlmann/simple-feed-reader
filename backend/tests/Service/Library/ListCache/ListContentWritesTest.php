@@ -184,7 +184,7 @@ final class ListContentWritesTest extends DbTestCase
     public function testEveryWatchedTableIsSharedOrPerReaderNotBoth(): void
     {
         self::assertSame([], array_intersect(ListContentWrites::SHARED_TABLES, ListContentWrites::READER_TABLES));
-        self::assertCount(22, array_unique(ListContentWrites::WATCHED_TABLES));
+        self::assertCount(23, array_unique(ListContentWrites::WATCHED_TABLES));
     }
 
     /** @return iterable<string, array{ListCacheWriteEffect}> */

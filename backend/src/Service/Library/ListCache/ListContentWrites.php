@@ -39,6 +39,7 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
         'subscription',
         'subscription_tag',
         'tag',
+        'user_reading_settings',
     ];
 
     /** Every table a cached page reads; `ListContentWritesTest` fails when a page starts reading another. */

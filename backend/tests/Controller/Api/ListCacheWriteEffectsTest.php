@@ -18,6 +18,7 @@ use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
+use App\Enum\Theme;
 use App\Enum\UserChangeKind;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
@@ -210,6 +211,44 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame([self::LEMMY_LIKE], $this->routesAsked());
         self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testHidingShortsDropsTheReadersCachedPages(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'hide-shorts-pages@example.com');
+        $short = $this->subscribeWithShort($reader, 'hide-shorts-pages');
+        $this->showListSources();
+        self::assertFalse($this->findIsHidden($this->fetchUnreadPage($client), $short));
+
+        $this->changePreferences($client, ['hideShorts' => true]);
+        $page = $this->fetchUnreadPage($client);
+
+        self::assertNull($this->findIsHidden($page, $short));
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($reader->requireId()));
+    }
+
+    public function testHidingShortsLeavesTheContentTokenUnset(): void
+    {
+        $client = self::createClient();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $reader = $this->signIn($client, 'hide-shorts-token@example.com');
+        $this->subscribeWithShort($reader, 'hide-shorts-token');
+        $this->forgetContentChanges();
+
+        $this->changePreferences($client, ['hideShorts' => true]);
+
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAfterAThemeChangeTheListIsServedFromTheCache(): void
+    {
+        $this->assertPreferencesLeaveTheListCached(['theme' => Theme::Classic->value]);
+    }
+
+    public function testRepeatingTheStoredChoiceIsServedFromTheCache(): void
+    {
+        $this->assertPreferencesLeaveTheListCached(['hideShorts' => false]);
     }
 
     public function testAfterAnAdminSettingsSaveTheListIsServedFromTheCache(): void
@@ -406,6 +445,41 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $subscription = $fixtures->subscribe($reader, 'https://example.com/' . $slug . '.xml');
 
         return $fixtures->persistPost($subscription, $slug, '2026-11-27T08:00:00Z');
+    }
+
+    private function subscribeWithShort(User $reader, string $slug): Entry
+    {
+        $short = $this->subscribeWithPost($reader, $slug);
+        $short->getLocation()->markShort();
+        $this->entityManager()->flush();
+
+        return $short;
+    }
+
+    /** @param array<string, mixed> $preferences */
+    private function changePreferences(KernelBrowser $client, array $preferences): void
+    {
+        $this->sendJson($client, 'PATCH', '/api/me/preferences', $preferences);
+        self::assertResponseIsSuccessful();
+    }
+
+    /** @param array<string, mixed> $preferences */
+    private function assertPreferencesLeaveTheListCached(array $preferences): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $reader = $this->signIn($client, 'cached-after-preferences@example.com');
+        $this->subscribeWithShort($reader, 'cached-after-preferences');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+        $buildsBeforeTheWrite = $this->countingBuilds()->builds;
+
+        $this->changePreferences($client, $preferences);
+        self::assertNull($this->marks()->findUnseenContentToken());
+        $this->fetchUnreadPage($client);
+
+        self::assertSame($buildsBeforeTheWrite, $this->countingBuilds()->builds);
+        self::assertSame('cache', $client->getResponse()->headers->get('X-List-Source'));
     }
 
     private function renameSubscription(KernelBrowser $client, Subscription $subscription): void

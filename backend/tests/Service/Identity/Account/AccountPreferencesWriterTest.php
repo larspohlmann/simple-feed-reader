@@ -11,18 +11,21 @@ use App\Enum\DigestImageDelivery;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\SupportedLocale;
+use App\Enum\UserChangeKind;
 use App\Service\Identity\Account\AccountPreferencesWriter;
 use App\Service\Identity\Account\Model\SharingSettingsModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestConfigurationModel;
 use App\Service\Sourcing\FeedDirectory\Exception\InvalidFeedDirectoryScopeException;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\StoredUserSettings;
 
 final class AccountPreferencesWriterTest extends DbTestCase
 {
+    use ReadsListCacheServices;
     use ReloadsEntities;
     use SeedsUsers;
 
@@ -49,6 +52,19 @@ final class AccountPreferencesWriterTest extends DbTestCase
         self::assertSame(Handedness::Left, $reloaded->getHandedness());
         self::assertSame(MagazineStyle::Boxed, $reloaded->getMagazineStyle());
         self::assertTrue($reloaded->isTrendingEnabled());
+    }
+
+    public function testOnlyAChangeOfHideShortsMakesTheReadersListsStale(): void
+    {
+        $user = $this->user('prefs-hide-shorts@example.com');
+
+        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(handedness: Handedness::Left));
+        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(hideShorts: false));
+        self::assertSame([], $this->collectRecordedKinds($user->requireId()));
+
+        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(hideShorts: true));
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
+        self::assertTrue(StoredUserSettings::reading($this->entityManager, $this->reload($user))->isHidingShorts());
     }
 
     public function testChangeSharingPersistsAllThreeValues(): void

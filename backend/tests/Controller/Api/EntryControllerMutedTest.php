@@ -14,6 +14,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\RuleConditionKind;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
@@ -24,6 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EntryControllerMutedTest extends ApiTestCase
 {
+    use HidesShorts;
     use MutesEntries;
     use NamesLabels;
 
@@ -144,14 +146,21 @@ final class EntryControllerMutedTest extends ApiTestCase
 
     public function testARuleListsAsManyEntriesAsSettingsSaysItHides(): void
     {
-        $this->client->request('GET', '/api/me/rules', server: $this->headers);
-        $rules = $this->payload($this->client)['rules'];
-        self::assertIsArray($rules);
-        self::assertIsArray($rules[0]);
-
         $listed = self::collectIds($this->fetchList('muted=1&rule=' . $this->rule->requireId()));
 
-        self::assertCount(\is_int($rules[0]['matchCount']) ? $rules[0]['matchCount'] : -1, $listed);
+        self::assertCount($this->fetchRuleMatchCount(), $listed);
+    }
+
+    public function testAShortOnlyThePreferenceHidesIsOnNoMutedListAndInNoRulesCount(): void
+    {
+        $short = $this->persistShort($this->feed, 'Short');
+        $this->hideShorts($this->user);
+        $muted = $this->collectEntryIds([$this->newestMuted, $this->readMuted]);
+
+        self::assertNotContains($short->requireId(), self::collectIds($this->fetchList('view=all')));
+        self::assertSame($muted, self::collectIds($this->fetchList('muted=1')));
+        self::assertSame($muted, self::collectIds($this->fetchList('muted=1&rule=' . $this->rule->requireId())));
+        self::assertSame(\count($muted), $this->fetchRuleMatchCount());
     }
 
     public function testAnotherUsersRuleIsNotFound(): void
@@ -263,6 +272,16 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 
+    public function testADeepLinkOpensAHiddenShort(): void
+    {
+        $short = $this->persistShort($this->feed, 'Short');
+        $this->hideShorts($this->user);
+
+        $this->client->request('GET', '/api/entries/' . $short->requireId(), server: $this->headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+    }
+
     public function testAMutedRowOnTheMutedPageIsCompleted(): void
     {
         $this->client->request(
@@ -305,6 +324,17 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
 
         return $this->payload($this->client);
+    }
+
+    private function fetchRuleMatchCount(): int
+    {
+        $this->client->request('GET', '/api/me/rules', server: $this->headers);
+        $rules = $this->payload($this->client)['rules'];
+        self::assertIsArray($rules);
+        self::assertIsArray($rules[0]);
+        self::assertIsInt($rules[0]['matchCount']);
+
+        return $rules[0]['matchCount'];
     }
 
     private function subscribeTagged(Feed $feed): Subscription

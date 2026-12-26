@@ -27,7 +27,7 @@ final readonly class ReaderPreferencesController
     }
 
     /** Sharing, digest, feed-directory scope and locale keep their own routes: each has validation of its own. */
-    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/api/me/preferences', name: 'api_me_update_preferences', methods: ['PATCH'])]
     public function updatePreferences(
         #[CurrentUser] User $user,

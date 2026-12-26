@@ -16,6 +16,7 @@ use App\Repository\MutedEntryDql;
 use App\Repository\MutedEntrySql;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
@@ -24,10 +25,28 @@ use App\Tests\Support\StateMarks;
 /** MutedEntryDql and its native twin MutedEntrySql read one fixture set the same way. */
 final class MutedEntryPredicateParityTest extends DbTestCase
 {
+    use HidesShorts;
     use MutesEntries;
     use NamesLabels;
 
     private const string AT = '2026-11-29 12:00:00';
+
+    private const array EXEMPT = [
+        'starred',
+        'kept',
+        'local like',
+        'network like',
+        'Lemmy up-vote',
+        'shared',
+        'labelled',
+        'labelled by a rule and by hand',
+    ];
+
+    private const array NOT_EXEMPT = [
+        'Lemmy down-vote',
+        'labelled by a rule',
+        'starred and labelled by another user',
+    ];
 
     private User $user;
 
@@ -52,49 +71,12 @@ final class MutedEntryPredicateParityTest extends DbTestCase
 
         $this->remember('unmuted', $this->persistEntry($this->feed, 'Election unmuted'));
         $this->remember('muted', $this->persistMutedEntry('Election muted'));
-        $this->persistState($this->user, $this->persistMutedEntry('starred'), StateMarks::markFavorite(...));
-        $this->persistState($this->user, $this->persistMutedEntry('kept'), StateMarks::markKept(...));
-        $this->persistState(
-            $this->user,
-            $this->persistMutedEntry('local like'),
-            static fn (EntryState $state): EntryState => StateMarks::markLiked(
-                $state,
-                new \DateTimeImmutable(self::AT),
-            ),
-        );
-        $this->likeOnTheNetwork($this->persistMutedEntry('network like'));
-        $this->vote($this->persistMutedEntry('Lemmy up-vote'), VoteScore::Up);
-        $this->vote($this->persistMutedEntry('Lemmy down-vote'), VoteScore::Down);
-        EntryShareFixtures::share(
-            $this->entityManager,
-            $this->user,
-            $this->persistMutedEntry('shared'),
-            new \DateTimeImmutable(self::AT),
-        );
-        $this->entityManager->flush();
-        $this->label($this->user, $this->persistMutedEntry('labelled'));
-        $this->labelByRule($this->persistMutedEntry('labelled by a rule'));
-        $labelledTwice = $this->persistMutedEntry('labelled by a rule and by hand');
-        $this->labelByRule($labelledTwice);
-        $this->label($this->user, $labelledTwice);
-        $othersPick = $this->persistMutedEntry('starred and labelled by another user');
-        $this->persistState($this->other, $othersPick, StateMarks::markFavorite(...));
-        $this->label($this->other, $othersPick);
+        $this->persistPickedEntries($this->persistMutedEntry(...));
     }
 
     public function testTheDqlAndTheNativeSqlShowTheSameEntries(): void
     {
-        $visible = $this->collectIds(
-            'unmuted',
-            'starred',
-            'kept',
-            'local like',
-            'network like',
-            'Lemmy up-vote',
-            'shared',
-            'labelled',
-            'labelled by a rule and by hand',
-        );
+        $visible = $this->collectIds('unmuted', ...self::EXEMPT);
 
         self::assertSame($visible, $this->readDql(MutedEntryDql::buildNotMuted('e')));
         self::assertSame($visible, $this->readSql());
@@ -102,14 +84,36 @@ final class MutedEntryPredicateParityTest extends DbTestCase
 
     public function testTheMutedOnlyDqlShowsExactlyWhatTheTwinsHide(): void
     {
-        $hidden = $this->collectIds(
-            'muted',
-            'Lemmy down-vote',
-            'labelled by a rule',
-            'starred and labelled by another user',
-        );
+        $hidden = $this->collectIds('muted', ...self::NOT_EXEMPT);
 
         self::assertSame($hidden, $this->readDql(MutedEntryDql::buildMutedOnly('e')));
+
+        $this->persistShort($this->feed, 'Short no rule mutes');
+        $this->hideShorts($this->user);
+
+        self::assertSame($hidden, $this->readDql(MutedEntryDql::buildMutedOnly('e')));
+    }
+
+    public function testTheTwinsLeaveOutTheShortsTheirReaderHidesAndDidNotPick(): void
+    {
+        $this->replaceEntriesWithShorts();
+        $this->hideShorts($this->user);
+
+        $visible = $this->collectIds(...self::EXEMPT);
+
+        self::assertSame($visible, $this->readDql(MutedEntryDql::buildNotMuted('e')));
+        self::assertSame($visible, $this->readSql());
+    }
+
+    public function testTheTwinsShowEveryShortToAReaderWhoHidesNone(): void
+    {
+        $this->replaceEntriesWithShorts();
+        $this->hideShorts($this->other);
+
+        $visible = $this->collectIds('plain', ...self::EXEMPT, ...self::NOT_EXEMPT);
+
+        self::assertSame($visible, $this->readDql(MutedEntryDql::buildNotMuted('e')));
+        self::assertSame($visible, $this->readSql());
     }
 
     public function testARuleLabelDoesNotExemptFromAMute(): void
@@ -168,6 +172,39 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         $this->entryIds[$name] = $entry->requireId();
     }
 
+    /** @param \Closure(string): Entry $persistEntry stores and remembers the entry of that name */
+    private function persistPickedEntries(\Closure $persistEntry): void
+    {
+        $this->persistState($this->user, $persistEntry('starred'), StateMarks::markFavorite(...));
+        $this->persistState($this->user, $persistEntry('kept'), StateMarks::markKept(...));
+        $this->persistState(
+            $this->user,
+            $persistEntry('local like'),
+            static fn (EntryState $state): EntryState => StateMarks::markLiked(
+                $state,
+                new \DateTimeImmutable(self::AT),
+            ),
+        );
+        $this->likeOnTheNetwork($persistEntry('network like'));
+        $this->vote($persistEntry('Lemmy up-vote'), VoteScore::Up);
+        $this->vote($persistEntry('Lemmy down-vote'), VoteScore::Down);
+        EntryShareFixtures::share(
+            $this->entityManager,
+            $this->user,
+            $persistEntry('shared'),
+            new \DateTimeImmutable(self::AT),
+        );
+        $this->entityManager->flush();
+        $this->label($this->user, $persistEntry('labelled'));
+        $this->labelByRule($persistEntry('labelled by a rule'));
+        $labelledTwice = $persistEntry('labelled by a rule and by hand');
+        $this->labelByRule($labelledTwice);
+        $this->label($this->user, $labelledTwice);
+        $othersPick = $persistEntry('starred and labelled by another user');
+        $this->persistState($this->other, $othersPick, StateMarks::markFavorite(...));
+        $this->label($this->other, $othersPick);
+    }
+
     private function persistMutedEntry(string $name): Entry
     {
         $entry = $this->persistEntry($this->feed, 'Election ' . $name);
@@ -175,6 +212,20 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         $this->remember($name, $entry);
 
         return $entry;
+    }
+
+    /** The feed under test then holds Shorts that no rule mutes, one plain and one of each picked kind. */
+    private function replaceEntriesWithShorts(): void
+    {
+        $this->feed = $this->persistFeed('https://shorts-parity.example/feed.xml');
+        $persistNamedShort = function (string $name): Entry {
+            $short = $this->persistShort($this->feed, $name);
+            $this->remember($name, $short);
+
+            return $short;
+        };
+        $persistNamedShort('plain');
+        $this->persistPickedEntries($persistNamedShort);
     }
 
     private function label(User $owner, Entry $entry): void
