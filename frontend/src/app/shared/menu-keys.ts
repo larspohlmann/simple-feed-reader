@@ -1,7 +1,7 @@
 import { ConnectedPosition } from '@angular/cdk/overlay';
 
-/** A popover menu under its toolbar button or field, flush with its end edge, else above it. */
-export const TOOLBAR_MENU_POSITIONS: ConnectedPosition[] = [
+/** A popover menu under its button or field, flush with its end edge, else above it. */
+export const END_MENU_POSITIONS: ConnectedPosition[] = [
   { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
   { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
 ];

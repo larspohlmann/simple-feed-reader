@@ -5,7 +5,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { START_MENU_POSITIONS, TOOLBAR_MENU_POSITIONS } from '../menu-keys';
+import { START_MENU_POSITIONS, END_MENU_POSITIONS } from '../menu-keys';
 import { MenuSelectComponent, MenuSelectOption } from './menu-select.component';
 
 const FRUIT: MenuSelectOption<number>[] = [
@@ -143,7 +143,7 @@ describe('MenuSelectComponent', () => {
   describe('the list', () => {
     it.each([
       ['start', START_MENU_POSITIONS],
-      ['end', TOOLBAR_MENU_POSITIONS],
+      ['end', END_MENU_POSITIONS],
     ] as const)('opens flush with the %s edge of its field', (align, positions) => {
       mount((component) => component.align.set(align));
 

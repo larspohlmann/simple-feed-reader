@@ -18,7 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
 import { LabelGlyphComponent } from '../label-glyph/label-glyph.component';
-import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS, TOOLBAR_MENU_POSITIONS } from '../menu-keys';
+import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS, END_MENU_POSITIONS } from '../menu-keys';
 
 let nextId = 0;
 
@@ -77,7 +77,7 @@ export class MenuSelectComponent<T> {
   protected readonly errorId = `${this.listId}-error`;
 
   protected readonly positions = computed(() =>
-    this.align() === 'end' ? TOOLBAR_MENU_POSITIONS : START_MENU_POSITIONS,
+    this.align() === 'end' ? END_MENU_POSITIONS : START_MENU_POSITIONS,
   );
   protected readonly chosen = computed(
     () => this.options().find((option) => option.value === this.value()) ?? null,

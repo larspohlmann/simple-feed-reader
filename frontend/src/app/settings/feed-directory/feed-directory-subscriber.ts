@@ -15,7 +15,7 @@ import { SubscriptionDto } from '../../reader/models';
 import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { ActionSheetItem } from '../../shared/action-sheet/action-sheet.component';
 import { ActionSheet } from '../../shared/action-sheet/action-sheet.service';
-import { MENU_VIEWPORT_MARGIN, TOOLBAR_MENU_POSITIONS } from '../../shared/menu-keys';
+import { MENU_VIEWPORT_MARGIN, END_MENU_POSITIONS } from '../../shared/menu-keys';
 import { feedGroups, feedPath } from './feed-directory-feed-groups';
 import { FeedDirectoryFeed, shownFeeds } from './feed-directory-rows';
 import { FeedDirectoryStore } from './feed-directory.store';
@@ -92,7 +92,7 @@ export class FeedDirectorySubscriber implements OnDestroy {
       positionStrategy: this.overlay
         .position()
         .flexibleConnectedTo(anchor)
-        .withPositions(TOOLBAR_MENU_POSITIONS)
+        .withPositions(END_MENU_POSITIONS)
         .withViewportMargin(MENU_VIEWPORT_MARGIN),
       scrollStrategy: this.overlay.scrollStrategies.close(),
       hasBackdrop: true,

@@ -1793,7 +1793,7 @@ checklist is one part among three, sets all of them.
 
 `LabelMenu.open(entry, anchor, actions)` puts labels on an entry and takes them
 off. On a fine pointer it opens `app-label-menu-panel` as a popover at `anchor`
-(`TOOLBAR_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
+(`END_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
 above them from nine labels on, a "Show more" item past six labels (`cappedRows`, below), and a "New label…" item that turns into a name
 field (Enter creates and attaches; a taken name toasts and keeps the field). On
 a coarse pointer it opens the `<app-action-sheet>` with an `ActionSheetCheck` per
