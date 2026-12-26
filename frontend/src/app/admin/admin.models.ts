@@ -156,6 +156,7 @@ export type PlannedTaskNameDto =
   | 'planner_statistics'
   | 'list_pages'
   | 'social_cache_prune'
+  | 'digest_image_prune'
   | 'failed_message_purge'
   | 'entry_cleanup'
   | 'maintenance_tick';

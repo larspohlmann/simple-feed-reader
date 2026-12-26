@@ -8,6 +8,7 @@ use App\Enum\PlannedTask;
 use App\Http\MaintenanceTickJson;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
+use App\Service\Operations\Maintenance\MaintenanceSweep\DigestImagesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\DigestsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\EpubExportsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\HiddenProfilesTickSweep;
@@ -60,6 +61,7 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'plannerStatistics' => PlannerStatisticsTickSweep::class,
             'socialCaches' => SocialCachesTickSweep::class,
             'listPages' => ListPagesTickSweep::class,
+            'digestImages' => DigestImagesTickSweep::class,
             'epubExports' => EpubExportsTickSweep::class,
         ], $this->wiredSweeps());
     }

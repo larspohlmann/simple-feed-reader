@@ -1138,6 +1138,7 @@
         "planner_statistics": "Planner statistics",
         "list_pages": "List pages",
         "social_cache_prune": "Social cache cleanup",
+        "digest_image_prune": "Digest image cleanup",
         "failed_message_purge": "Failed message cleanup",
         "entry_cleanup": "Old entry cleanup",
         "maintenance_tick": "Maintenance tick"

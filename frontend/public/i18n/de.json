@@ -1138,6 +1138,7 @@
         "planner_statistics": "Planer-Statistik",
         "list_pages": "Listenseiten",
         "social_cache_prune": "Social-Caches aufräumen",
+        "digest_image_prune": "Digest-Bilder aufräumen",
         "failed_message_purge": "Fehlgeschlagene Nachrichten aufräumen",
         "entry_cleanup": "Alte Einträge aufräumen",
         "maintenance_tick": "Wartungs-Tick"

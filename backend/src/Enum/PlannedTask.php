@@ -29,6 +29,7 @@ enum PlannedTask: string
     case PlannerStatistics = 'planner_statistics';
     case ListPages = 'list_pages';
     case SocialCachePrune = 'social_cache_prune';
+    case DigestImagePrune = 'digest_image_prune';
     case FailedMessagePurge = 'failed_message_purge';
     case EntryCleanup = 'entry_cleanup';
     case MaintenanceTick = 'maintenance_tick';
@@ -60,6 +61,7 @@ enum PlannedTask: string
             self::Digests,
             self::SocialCachePrune => 3600,
             self::PlannerStatistics,
+            self::DigestImagePrune,
             self::FailedMessagePurge => 86400,
             self::MaintenanceTick => 0,
         };

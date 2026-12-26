@@ -1138,6 +1138,7 @@
         "planner_statistics": "Estadísticas del planificador",
         "list_pages": "Páginas de lista",
         "social_cache_prune": "Limpieza de cachés sociales",
+        "digest_image_prune": "Limpieza de imágenes del resumen",
         "failed_message_purge": "Limpieza de mensajes fallidos",
         "entry_cleanup": "Limpieza de entradas antiguas",
         "maintenance_tick": "Tick de mantenimiento"

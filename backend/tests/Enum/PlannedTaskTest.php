@@ -35,6 +35,7 @@ final class PlannedTaskTest extends TestCase
         self::assertSame(3600, PlannedTask::Digests->frequencySeconds());
         self::assertSame(3600, PlannedTask::SocialCachePrune->frequencySeconds());
         self::assertSame(86400, PlannedTask::PlannerStatistics->frequencySeconds());
+        self::assertSame(86400, PlannedTask::DigestImagePrune->frequencySeconds());
         self::assertSame(0, PlannedTask::MaintenanceTick->frequencySeconds());
     }
 }
