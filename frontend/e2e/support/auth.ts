@@ -13,6 +13,7 @@ export const STUB_PROFILE = {
   roles: [] as string[],
   preferences: {},
   catalog: { hasEntries: false },
+  mail: { enabled: false },
 };
 
 /** Carries a `userId` claim: without one, the reader holds its first list load for `/api/me`. */
