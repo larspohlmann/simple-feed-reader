@@ -28,6 +28,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 3,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertTrue($settings->isEnabled());
@@ -51,6 +52,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($now, $settings->getLastSentAt());
@@ -71,6 +73,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 5,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($seededAt, $settings->getLastSentAt());
@@ -90,6 +93,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertFalse($settings->isEnabled());
@@ -111,6 +115,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertFalse($settings->isEnabled());
@@ -135,6 +140,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($seededAt, $settings->getLastSentAt());
@@ -153,6 +159,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         $seededAt = $settings->getLastSentAt();
@@ -173,9 +180,11 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Html,
             imageDelivery: DigestImageDelivery::Linked,
+            imageBaseUrl: 'https://images.example.com',
         ));
 
         self::assertSame(DigestImageDelivery::Linked, $settings->getImageDelivery());
+        self::assertSame('https://images.example.com', $settings->getImageBaseUrl());
     }
 
     public function testApplyToSetsTheDigestFormat(): void
@@ -190,6 +199,7 @@ final class DigestEnablementTest extends TestCase
             weekday: 1,
             format: DigestFormat::Text,
             imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertSame(DigestFormat::Text, $settings->getFormat());

@@ -8,6 +8,7 @@ use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Me\SendTestDigestRequest;
 use App\Dto\Me\UpdateDigestRequest;
 use App\Entity\User;
+use App\Http\FullReplacePayload;
 use App\Http\MeProfileJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Identity\Account\AccountPreferencesWriter;
@@ -38,7 +39,7 @@ final readonly class DigestSettingsController
     #[Route('/api/me/digest', name: 'api_me_update_digest', methods: ['PATCH'])]
     public function updateDigest(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] UpdateDigestRequest $request,
+        #[MapRequestPayload(serializationContext: FullReplacePayload::CONTEXT)] UpdateDigestRequest $request,
     ): JsonResponse {
         $this->preferences->changeDigest($user, $request->toConfiguration());
 

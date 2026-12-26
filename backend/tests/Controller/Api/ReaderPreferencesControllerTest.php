@@ -103,6 +103,8 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                     'cadence' => 'daily',
                     'format' => 'html',
                     'imageDelivery' => 'embedded',
+                    'imageBaseUrl' => null,
+                    'imageBaseUrlDefault' => 'http://localhost:4200',
                     'sendHour' => 8,
                     'weekday' => 1,
                     'timezone' => 'UTC',

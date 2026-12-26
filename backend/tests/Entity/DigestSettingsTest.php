@@ -24,6 +24,7 @@ final class DigestSettingsTest extends TestCase
         self::assertSame(8, $settings->getSendHour());
         self::assertSame(1, $settings->getWeekday());
         self::assertNull($settings->getLastSentAt());
+        self::assertNull($settings->getImageBaseUrl());
     }
 
     public function testImagesAreEmbeddedByDefault(): void
@@ -42,6 +43,7 @@ final class DigestSettingsTest extends TestCase
         $settings->setSendHour(20);
         $settings->setWeekday(6);
         $settings->setLastSentAt($sentAt);
+        $settings->setImageBaseUrl('https://images.example.com');
 
         self::assertTrue($settings->isEnabled());
         self::assertSame(DigestCadence::Weekly, $settings->getCadence());
@@ -49,6 +51,7 @@ final class DigestSettingsTest extends TestCase
         self::assertSame(20, $settings->getSendHour());
         self::assertSame(6, $settings->getWeekday());
         self::assertSame($sentAt, $settings->getLastSentAt());
+        self::assertSame('https://images.example.com', $settings->getImageBaseUrl());
     }
 
     public function testItPointsBackAtItsUser(): void

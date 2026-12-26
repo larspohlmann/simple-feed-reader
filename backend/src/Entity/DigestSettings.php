@@ -30,6 +30,9 @@ final class DigestSettings
     #[ORM\Column(length: 10, enumType: DigestImageDelivery::class, options: ['default' => 'embedded'])]
     private DigestImageDelivery $imageDelivery = DigestImageDelivery::Embedded;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $imageBaseUrl = null;
+
     /** The local hour (0–23) the digest is sent, interpreted in the instance timezone. */
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 8])]
     private int $sendHour = 8;
@@ -80,6 +83,16 @@ final class DigestSettings
     public function setImageDelivery(DigestImageDelivery $imageDelivery): void
     {
         $this->imageDelivery = $imageDelivery;
+    }
+
+    public function getImageBaseUrl(): ?string
+    {
+        return $this->imageBaseUrl;
+    }
+
+    public function setImageBaseUrl(?string $imageBaseUrl): void
+    {
+        $this->imageBaseUrl = $imageBaseUrl;
     }
 
     public function getSendHour(): int

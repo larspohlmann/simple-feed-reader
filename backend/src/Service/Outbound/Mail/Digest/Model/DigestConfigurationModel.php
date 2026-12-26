@@ -17,6 +17,7 @@ final readonly class DigestConfigurationModel
         public int $weekday,
         public DigestFormat $format,
         public DigestImageDelivery $imageDelivery,
+        public ?string $imageBaseUrl,
     ) {
     }
 }

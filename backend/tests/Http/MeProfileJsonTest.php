@@ -18,6 +18,7 @@ use App\Service\Identity\Account\AccountSettings;
 use App\Service\Outbound\Mail\MailCapability;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EnablesMailInTests;
+use App\Tests\Support\FixedPublicBaseUrl;
 
 final class MeProfileJsonTest extends DbTestCase
 {
@@ -42,6 +43,7 @@ final class MeProfileJsonTest extends DbTestCase
                     $this->accountSettings()->loadSettings($user),
                     false,
                     'Europe/Berlin',
+                    'https://reader.example',
                 ),
                 'ai' => self::NO_ACTIVE_CONNECTION,
                 'catalog' => self::EMPTY_CATALOG,
@@ -58,7 +60,12 @@ final class MeProfileJsonTest extends DbTestCase
         self::assertSame(
             [
                 ...MeJson::profile($user, true),
-                'preferences' => MeJson::preferences($this->accountSettings()->loadSettings($user), false, 'UTC'),
+                'preferences' => MeJson::preferences(
+                    $this->accountSettings()->loadSettings($user),
+                    false,
+                    'UTC',
+                    'https://reader.example',
+                ),
                 'ai' => self::NO_ACTIVE_CONNECTION,
                 'catalog' => self::EMPTY_CATALOG,
             ],
@@ -79,7 +86,12 @@ final class MeProfileJsonTest extends DbTestCase
         self::assertSame(
             [
                 ...MeJson::profile($user, false),
-                'preferences' => MeJson::preferences($this->accountSettings()->loadSettings($user), false, 'UTC'),
+                'preferences' => MeJson::preferences(
+                    $this->accountSettings()->loadSettings($user),
+                    false,
+                    'UTC',
+                    'https://reader.example',
+                ),
                 'ai' => self::NO_ACTIVE_CONNECTION,
                 'catalog' => ['hasEntries' => true],
             ],
@@ -104,6 +116,7 @@ final class MeProfileJsonTest extends DbTestCase
             new ActiveAiJson(new RecommendationCapabilitiesJson($engines), $this->summarySettings()),
             $catalogFeeds,
             $instanceTimezone,
+            new FixedPublicBaseUrl('https://reader.example'),
         );
     }
 

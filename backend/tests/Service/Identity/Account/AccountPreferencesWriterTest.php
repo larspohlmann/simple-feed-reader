@@ -102,6 +102,7 @@ final class AccountPreferencesWriterTest extends DbTestCase
                 3,
                 DigestFormat::Text,
                 DigestImageDelivery::Embedded,
+                null,
             ),
         );
 

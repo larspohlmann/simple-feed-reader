@@ -29,6 +29,7 @@ final readonly class DigestEnablement
         $settings->setWeekday($configuration->weekday);
         $settings->setFormat($configuration->format);
         $settings->setImageDelivery($configuration->imageDelivery);
+        $settings->setImageBaseUrl($configuration->imageBaseUrl);
 
         if ($this->isFirstEnable($wasEnabled, $configuration->enabled, $settings)) {
             $settings->setLastSentAt($this->clock->now());

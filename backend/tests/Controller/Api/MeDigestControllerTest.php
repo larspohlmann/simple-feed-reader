@@ -22,6 +22,7 @@ final class MeDigestControllerTest extends ApiTestCase
         'weekday' => 1,
         'format' => 'html',
         'imageDelivery' => 'embedded',
+        'imageBaseUrl' => null,
     ];
 
     public function testTheDigestConfigurationCanBeUpdated(): void
@@ -37,6 +38,7 @@ final class MeDigestControllerTest extends ApiTestCase
             'weekday' => 3,
             'format' => 'html',
             'imageDelivery' => 'linked',
+            'imageBaseUrl' => null,
         ]);
 
         self::assertResponseIsSuccessful();
@@ -48,6 +50,8 @@ final class MeDigestControllerTest extends ApiTestCase
                 'cadence' => 'weekly',
                 'format' => 'html',
                 'imageDelivery' => 'linked',
+                'imageBaseUrl' => null,
+                'imageBaseUrlDefault' => 'http://localhost:4200',
                 'sendHour' => 9,
                 'weekday' => 3,
                 'timezone' => 'UTC',
@@ -162,6 +166,62 @@ final class MeDigestControllerTest extends ApiTestCase
         unset($configuration['imageDelivery']);
 
         $this->sendDigest($client, [...$configuration, ...$imageDelivery]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /** @return iterable<string, array{?string, ?string}> */
+    public static function acceptedImageBaseUrls(): iterable
+    {
+        yield 'trailing slash' => ['https://images.example.com/reader/', 'https://images.example.com/reader'];
+        yield 'host without a top-level domain' => ['http://nas:8080', 'http://nas:8080'];
+        yield 'empty' => ['', null];
+        yield 'null' => [null, null];
+    }
+
+    #[DataProvider('acceptedImageBaseUrls')]
+    public function testTheImageBaseUrlIsStoredAndAnsweredBesideItsDefault(?string $submitted, ?string $stored): void
+    {
+        $client = static::createClient();
+        $user = $this->factory()->create('digest-image-base@example.test');
+        $this->authenticate($client, $user);
+
+        $this->patchDigest($client, ['imageBaseUrl' => $submitted]);
+
+        self::assertResponseIsSuccessful();
+        $preferences = $this->payload($client)['preferences'];
+        self::assertIsArray($preferences);
+        $digest = $preferences['digest'];
+        self::assertIsArray($digest);
+        self::assertSame($stored, $digest['imageBaseUrl']);
+        self::assertSame('http://localhost:4200', $digest['imageBaseUrlDefault']);
+
+        $this->entityManager()->clear();
+        $reloaded = $this->users()->find($user->getId());
+        self::assertInstanceOf(User::class, $reloaded);
+        self::assertSame($stored, StoredUserSettings::digest($this->entityManager(), $reloaded)->getImageBaseUrl());
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function missingOrInvalidImageBaseUrls(): iterable
+    {
+        yield 'absent' => [[]];
+        yield 'no scheme' => [['imageBaseUrl' => 'images.example.com']];
+        yield 'ftp' => [['imageBaseUrl' => 'ftp://example.com']];
+        yield 'javascript' => [['imageBaseUrl' => 'javascript:alert(1)']];
+        yield '256 characters' => [['imageBaseUrl' => 'https://example.com/' . str_repeat('a', 236)]];
+    }
+
+    /** @param array<string, string> $imageBaseUrl */
+    #[DataProvider('missingOrInvalidImageBaseUrls')]
+    public function testAMissingOrInvalidImageBaseUrlIsRejected(array $imageBaseUrl): void
+    {
+        $client = static::createClient();
+        $this->signIn($client, 'digest-bad-image-base@example.test');
+        $configuration = self::VALID_CONFIGURATION;
+        unset($configuration['imageBaseUrl']);
+
+        $this->sendDigest($client, [...$configuration, ...$imageBaseUrl]);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
