@@ -116,7 +116,7 @@ measureLine(): Record<CountsForm, number>;
 - [ ] **Step 2: Run them, see them fail**
 
   Run: `docker compose exec -T frontend npx jest src/app/reader/trending src/app/reader/list/magazine/magazine-block.component.spec.ts`
-- [ ] **Step 3: Implement.** The part is a `.count.rising` with `color: var(--warning)`. The `numbers` form shares its declarations with the existing narrow container query. What a form hides keeps a measurable box, as the labels do; `.number` therefore no longer uses `display: none`.
+- [ ] **Step 3: Implement.** The part is a `.count.rising` with `color: var(--warning)`. The narrow container query goes, as every row is fitted by measuring. What a form hides keeps a measurable box, as the labels do; `.number` therefore no longer uses `display: none`.
 - [ ] **Step 4: Run the tests again.** Expected: PASS.
 - [ ] **Step 5: Extend the Playwright spec** in the 390 px phone block: a rising story with 7 sources, 4 new, 3 shares keeps counts and buttons on one line before and after a follow at 100 % and 120 % text size, and its `+4 in 2 h` has the computed colour of the flame. The widest counts in Spanish, rising with 123, stay inside the column at 360 px.
 - [ ] **Step 6: Document** the part, its colour and the `numbers` step in `design-language.md` beside the #3279 text, and the reason in `features.md` where Trending is described.
