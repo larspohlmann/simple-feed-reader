@@ -18,8 +18,8 @@ final readonly class EntrySearchResultModel
     /**
      * @param list<EntryListRow> $rows
      * @param list<string>       $matchedWords
-     * @param EntryListRow|null  $continuationRow the candidate the next cursor resumes past, when the indexed unread
-     *                                            search shows fewer rows than the engine paged (EntryPage)
+     * @param EntryListRow|null  $continuationRow the entry the next cursor resumes past, when the indexed search
+     *                                            shows fewer rows than the engine paged (EntryPage)
      */
     public function __construct(
         public array $rows,

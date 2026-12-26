@@ -14,8 +14,8 @@ use App\Service\Library\Search\Model\EntrySearchResultModel;
 
 /**
  * Asks the engine for ids within the caller's subscribed feeds, then hydrates them through
- * EntryListRepository::rowsByIdsForUser, the access check that has the last word. The unread refinement drops read
- * rows after hydration, and the page resumes past the last candidate, not the last row shown (continuationRow).
+ * EntryListRepository::rowsByIdsForUser, the access check that has the last word. Rows can be missing from the page
+ * (ghost ids, entries the reader's lists hide, read ones in an unread search), so it names its own continuationRow.
  */
 final readonly class IndexedEntrySearch implements EntrySearchInterface
 {
@@ -48,11 +48,22 @@ final readonly class IndexedEntrySearch implements EntrySearchInterface
         return new EntrySearchResultModel(
             rows: $query->unread ? $this->unreadOnly($candidates) : $candidates,
             matchedWords: $matches->matchedWords,
-            // The engine's count, not count($rows): hydration drops ghost ids and the unread filter drops read rows,
-            // yet the engine may still hold matches beyond this page.
+            // The engine's count, not count($rows): it may hold matches beyond a page that lost some of its rows.
             matchCount: \count($matches->entryIds),
-            continuationRow: array_last($candidates),
+            continuationRow: array_last($candidates) ?? $this->findLastHit($query, $matches->entryIds),
         );
+    }
+
+    /**
+     * The last hit in the query's order that the caller's feeds hold, hidden ones included; null when all are ghosts.
+     *
+     * @param list<int> $entryIds
+     */
+    private function findLastHit(EntrySearchQuery $query, array $entryIds): ?EntryListRow
+    {
+        return array_last($query->order->arrange(
+            $this->entries->findCompletionRowsForUser($query->userId, $entryIds),
+        ));
     }
 
     /**

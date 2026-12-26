@@ -75,9 +75,9 @@ final readonly class EntryPage
     }
 
     /**
-     * As from(), for a read that can return fewer rows than it matched (search hydration drops ids the caller may not
-     * see): $matchCount decides whether a next page exists, and a post-filtered read resumes past $continuationRow,
-     * its last candidate, so a page whose rows were all filtered out still advances.
+     * As from(), for a read that can return fewer rows than it matched (search drops ghost ids, hidden entries and, when
+     * unread, read ones): $matchCount decides whether a next page exists, and the read resumes past $continuationRow,
+     * so a page whose rows were all dropped still advances.
      *
      * @param list<EntryListRow> $rows
      *
@@ -111,7 +111,7 @@ final readonly class EntryPage
 
     private static function cursorFromRow(?EntryListRow $row, EntryListSort $sort): ?string
     {
-        // Every candidate was dropped by hydration: no row to resume past, so the list ends. The next
+        // The caller's feeds hold none of the matches: no row to resume past, so the list ends. The next
         // app:search:reindex clears the ghost ids.
         if ($row === null) {
             return null;

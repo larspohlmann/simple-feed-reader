@@ -20,11 +20,15 @@ use App\Service\Library\Search\Model\EntrySearchResultModel;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\FakeSearchIndexReader;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** What IndexedEntrySearch does with a faked reader; rowsByIdsForUser's own security is EntryRowsByIdsTest's job. */
 final class IndexedEntrySearchTest extends DbTestCase
 {
+    use HidesShorts;
+
     private User $user;
     private Feed $feed;
 
@@ -85,6 +89,15 @@ final class IndexedEntrySearchTest extends DbTestCase
         $feedRepository = self::getContainer()->get(FeedRepository::class);
 
         return (new IndexedEntrySearch($reader, $feedRepository, $entryListRepository))->search($query);
+    }
+
+    private function searchIds(int ...$entryIds): EntrySearchResultModel
+    {
+        return $this->search(new FakeSearchIndexReader(entryIds: array_values($entryIds)), new EntrySearchQuery(
+            userId: $this->user->requireId(),
+            terms: SearchTermsModel::fromInput('angular'),
+            limit: \count($entryIds),
+        ));
     }
 
     public function testTheQueryTermsAndLimitReachTheReader(): void
@@ -318,6 +331,81 @@ final class IndexedEntrySearchTest extends DbTestCase
         self::assertSame(ListOrder::OldestFirst, $reader->received->order);
         self::assertSame(['older-lower-id', 'older-higher-id', 'newer'], $this->guids($result));
         self::assertSame('newer', $result->continuationRow?->entry->getGuid());
+    }
+
+    #[DataProvider('provideOrdersAndTheirLastHit')]
+    public function testAPageOfHiddenEntriesResumesPastItsLastHit(ListOrder $order, string $lastHit): void
+    {
+        $newer = $this->entry('newer', '2026-07-12T00:00:00Z');
+        $older = $this->entry('older', '2026-07-10T00:00:00Z');
+        $newer->getLocation()->markShort();
+        $older->getLocation()->markShort();
+        $this->hideShorts($this->user);
+
+        $result = $this->search(
+            new FakeSearchIndexReader(entryIds: [$newer->requireId(), $older->requireId()]),
+            new EntrySearchQuery(
+                userId: $this->user->requireId(),
+                terms: SearchTermsModel::fromInput('short'),
+                limit: 2,
+                order: $order,
+            ),
+        );
+
+        self::assertSame([], $result->rows);
+        self::assertSame(2, $result->matchCount);
+        self::assertSame($lastHit, $result->continuationRow?->entry->getGuid());
+    }
+
+    /** @return iterable<string, array{ListOrder, string}> */
+    public static function provideOrdersAndTheirLastHit(): iterable
+    {
+        yield 'newest first' => [ListOrder::NewestFirst, 'older'];
+        yield 'oldest first' => [ListOrder::OldestFirst, 'newer'];
+    }
+
+    public function testAGhostIdDoesNotMoveTheResumePointOfAHiddenPage(): void
+    {
+        $short = $this->persistShort($this->feed, 'short');
+        $this->hideShorts($this->user);
+
+        $result = $this->searchIds($short->requireId(), $short->requireId() + 1_000_000);
+
+        self::assertSame([], $result->rows);
+        self::assertSame($short->requireId(), $result->continuationRow?->entry->requireId());
+    }
+
+    public function testAPageOfGhostIdsAloneHasNoResumePoint(): void
+    {
+        $result = $this->searchIds(1_000_000, 1_000_001);
+
+        self::assertSame([], $result->rows);
+        self::assertNull($result->continuationRow);
+    }
+
+    public function testAnEntryOutsideTheCallersFeedsIsNoResumePoint(): void
+    {
+        $foreignFeed = new Feed('https://foreign.example.com/feed.xml');
+        $this->entityManager->persist($foreignFeed);
+        $foreign = $this->persistShort($foreignFeed, 'foreign');
+        $this->hideShorts($this->user);
+
+        $result = $this->searchIds($foreign->requireId());
+
+        self::assertSame([], $result->rows);
+        self::assertNull($result->continuationRow);
+    }
+
+    public function testAPageWithARowLeftResumesPastThatRowAndNotPastTheHiddenOnes(): void
+    {
+        $visible = $this->entry('visible', '2026-11-30T00:00:00Z');
+        $short = $this->persistShort($this->feed, 'short');
+        $this->hideShorts($this->user);
+
+        $result = $this->searchIds($visible->requireId(), $short->requireId());
+
+        self::assertSame(['visible'], $this->guids($result));
+        self::assertSame('visible', $result->continuationRow?->entry->getGuid());
     }
 
     public function testAUserWithNoSubscriptionsReturnsEmptyWithoutAskingTheEngine(): void
