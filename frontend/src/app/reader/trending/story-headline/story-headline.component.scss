@@ -90,9 +90,16 @@
     font-size: var(--fs-2xl);
     text-wrap: balance;
 
-    /* Still a step above the hero's --fs-xl, so the story always outranks its articles. */
     @media (width <= bp.$bp-sm) {
       font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
+    }
+
+    &.step-1 {
+      font-size: var(--fs-xl);
+    }
+
+    &.step-2 {
+      font-size: var(--fs-title);
     }
   }
 }

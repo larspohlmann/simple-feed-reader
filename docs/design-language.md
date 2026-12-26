@@ -253,8 +253,9 @@ one that must never get tighter.
 | `--fs-base` | `15px` | UI chrome — the `body` size |
 | `--fs-read` | `16px` | **article body** |
 | `--fs-lg` | `18px` | panel and section headings |
+| `--fs-title` | `22px` | the trending story header's smallest step, for a long title (#3287) |
 | `--fs-xl` | `24px` | page titles |
-| `--fs-2xl` | `28px` | the trending story header, a step above every article title (#3093) |
+| `--fs-2xl` | `28px` | the trending story header, a step above every article title (#3093) until a long title steps it down (#3287) |
 | `--lh-tight` | `1.25` | headings |
 | `--lh-normal` | `1.5` | body copy |
 
@@ -554,7 +555,10 @@ The trending story header is a section front in both magazines, in the list and
 on the story page (`story-card.front`, #3082, #3094, #3096): the glyph centred on
 a hairline, a centred `--fs-2xl` title (midway to `--fs-xl` on a phone, still
 above the hero) and dates, a synopsis centred like the story page's when
-expanded (#3106), and the counts and actions on one centred line. A rising
+expanded (#3106), and the counts and actions on one centred line. A title that
+would take more than three lines steps down to `--fs-xl`, then to `--fs-title`,
+where it wraps on, uncut; it is judged by the lines it really takes, and again
+when it or its column changes size (#3287). A rising
 story wears a filled `--warning` flame in place of its glyph, in the list
 layout too, with "Rising" as its tooltip (#3279), and says why right after its
 sources: "+4 in 2 h" in the flame's `--warning`, the sources first seen in the last
