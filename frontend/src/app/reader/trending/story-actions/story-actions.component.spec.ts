@@ -2,10 +2,13 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { aStory } from '../../../../testing/entry-testing';
+import { aFollowedStoryWire, aStory } from '../../../../testing/entry-testing';
+import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
+import { StoryDigest } from '../story-digest';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { TrendingApi } from '../trending-api';
-import { TrendingStoryDto } from '../trending.models';
+import { StoryRef, TrendingStoryDto } from '../trending.models';
 import { STORY_ACTIONS, StoryActions } from './story-actions';
 import { StoryActionsComponent } from './story-actions.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
@@ -14,7 +17,11 @@ describe('StoryActionsComponent (#2128)', () => {
   const follow = jest.fn();
   const hide = jest.fn();
   const isFollowed = (story: TrendingStoryDto) => story.followed;
-  const provided = signal<StoryActions | null>({ follow, hide, isFollowed });
+  const digestInclusion = jest.fn<boolean | null, [StoryRef]>();
+  const toggleDigest = jest.fn();
+  const digest = { inclusion: digestInclusion, toggle: toggleDigest };
+  const actions: StoryActions = { follow, hide, isFollowed, digest };
+  const provided = signal<StoryActions | null>(actions);
 
   const mount = (story: TrendingStoryDto) => {
     TestBed.configureTestingModule({
@@ -35,7 +42,9 @@ describe('StoryActionsComponent (#2128)', () => {
   beforeEach(() => {
     follow.mockReset();
     hide.mockReset();
-    provided.set({ follow, hide, isFollowed });
+    digestInclusion.mockReset().mockReturnValue(null);
+    toggleDigest.mockReset();
+    provided.set(actions);
   });
 
   it('groups Hide before Follow under the story', () => {
@@ -80,7 +89,7 @@ describe('StoryActionsComponent (#2128)', () => {
       ],
     });
     const followedStories = () => TestBed.inject(FollowedStoriesStore);
-    provided.set({ follow, hide, isFollowed: (story) => followedStories().isFollowed(story) });
+    provided.set({ ...actions, isFollowed: (story) => followedStories().isFollowed(story) });
     const element = mount(card(true));
 
     followedStories().unfollow(12);
@@ -89,6 +98,35 @@ describe('StoryActionsComponent (#2128)', () => {
     const [, toggle] = buttons(element);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(glyph(toggle).textContent!.trim()).toBe('notification_add');
+  });
+
+  it("follows the sidebar's digest switch while mounted (#3275)", () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: TrendingApi,
+          useValue: {
+            followed: () => of({ stories: [aFollowedStoryWire({ id: 12 })] }),
+            setStoryInDigest: () => of(undefined),
+          },
+        },
+        { provide: PreferencesService, useValue: { trendingEnabled: signal(true) } },
+        { provide: DigestAvailabilityService, useValue: { digestOn: signal(true) } },
+      ],
+    });
+    const inclusion = (story: StoryRef) => TestBed.inject(StoryDigest).inclusion(story);
+    provided.set({ ...actions, digest: { ...digest, inclusion } });
+    const element = mount(card(true));
+    const followedStories = TestBed.inject(FollowedStoriesStore);
+    followedStories.load();
+    TestBed.tick();
+    const [, , envelope] = buttons(element);
+    expect(envelope.getAttribute('aria-pressed')).toBe('false');
+
+    followedStories.setIncludeInDigest(12, true);
+    TestBed.tick();
+
+    expect(envelope.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('leaves Hide unmarked, since it is no toggle', () => {
@@ -100,8 +138,47 @@ describe('StoryActionsComponent (#2128)', () => {
     );
   });
 
+  it('offers no digest switch while the story has none', () => {
+    expect(labels(mount(card(true)))).toEqual(['Hide story', 'Unfollow story']);
+  });
+
+  it('puts the digest switch third, after Hide and the bell', () => {
+    digestInclusion.mockReturnValue(false);
+
+    expect(labels(mount(card(true)))).toEqual([
+      'Hide story',
+      'Unfollow story',
+      'Include in digest',
+    ]);
+  });
+
+  it('shows a story outside the digest with an unpressed envelope', () => {
+    digestInclusion.mockReturnValue(false);
+
+    const [, , envelope] = buttons(mount(card(true)));
+
+    expect(glyph(envelope).textContent!.trim()).toBe('mail');
+    expect(glyph(envelope).classList.contains('filled')).toBe(false);
+    expect(envelope.getAttribute('aria-pressed')).toBe('false');
+    expect(envelope.getAttribute('title')).toBe('Include in digest');
+  });
+
+  it('shows a story in the digest with a pressed envelope, still outlined', () => {
+    digestInclusion.mockReturnValue(true);
+
+    const [, , envelope] = buttons(mount(card(true)));
+
+    expect(glyph(envelope).textContent!.trim()).toBe('mail');
+    expect(glyph(envelope).classList.contains('filled')).toBe(false);
+    expect(envelope.getAttribute('aria-pressed')).toBe('true');
+    expect(envelope.classList.contains('on')).toBe(true);
+    expect(envelope.getAttribute('title')).toBe('In the digest');
+    expect(envelope.getAttribute('aria-label')).toBe('Include in digest');
+  });
+
   it('runs each action on its card without the click reaching the card', () => {
-    const story = card();
+    digestInclusion.mockReturnValue(false);
+    const story = card(true);
     const element = mount(story);
     const cardClicks = jest.fn();
     element.addEventListener('click', cardClicks);
@@ -110,6 +187,7 @@ describe('StoryActionsComponent (#2128)', () => {
 
     expect(follow).toHaveBeenCalledWith(story);
     expect(hide).toHaveBeenCalledWith(story);
+    expect(toggleDigest).toHaveBeenCalledWith(story);
     expect(cardClicks).not.toHaveBeenCalled();
   });
 

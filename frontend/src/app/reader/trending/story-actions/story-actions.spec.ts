@@ -6,17 +6,20 @@ import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { ReaderRouteState } from '../../shell/reader-route-state.service';
 import { TrendingFollowAction } from '../trending-follow-action';
 import { TrendingHideAction } from '../trending-hide-action';
+import { StoryDigest } from '../story-digest';
 import { STORY_ACTIONS, provideTrendingStoryActions } from './story-actions';
 
 describe('provideTrendingStoryActions (#2272)', () => {
   const follow = { toggle: jest.fn() };
   const hide = { run: jest.fn() };
   const followedStories = { isFollowed: jest.fn(() => true) };
+  const storyDigest = { inclusion: jest.fn(() => false), toggle: jest.fn() };
   const selection = signal<{ kind: SelectionKind }>({ kind: 'trending' });
 
   beforeEach(() => {
     follow.toggle.mockReset();
     hide.run.mockReset();
+    storyDigest.toggle.mockReset();
     selection.set({ kind: 'trending' });
     TestBed.configureTestingModule({
       providers: [
@@ -25,6 +28,7 @@ describe('provideTrendingStoryActions (#2272)', () => {
         { provide: TrendingFollowAction, useValue: follow },
         { provide: TrendingHideAction, useValue: hide },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        { provide: StoryDigest, useValue: storyDigest },
       ],
     });
   });
@@ -53,5 +57,16 @@ describe('provideTrendingStoryActions (#2272)', () => {
 
     expect(TestBed.inject(STORY_ACTIONS)()!.isFollowed(story)).toBe(true);
     expect(followedStories.isFollowed).toHaveBeenCalledWith(story);
+  });
+
+  it("asks and switches the story's place in the digest", () => {
+    const story = aStory({ id: 12, followed: true });
+    const { digest } = TestBed.inject(STORY_ACTIONS)()!;
+
+    expect(digest.inclusion(story)).toBe(false);
+    digest.toggle(story);
+
+    expect(storyDigest.inclusion).toHaveBeenCalledWith(story);
+    expect(storyDigest.toggle).toHaveBeenCalledWith(story);
   });
 });
