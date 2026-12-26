@@ -261,17 +261,19 @@ in the pool itself, saved for 86,400 s before the prune, so a failed run also wa
 
 The test picture is the brand logo followed by 16 random bytes: still a PNG, with a new name on every check. Any image that
 comes back from its address counts as `Works`; the name alone proves it is this install, and a CDN may recompress it. A
-failed download is read from the exception chain: `SsrfBlockedException` → `NotPublic`, except
-`UnresolvableHostException` → `NoAnswer`; `RedirectChainException` → `WrongAnswer`; any other cause → `NoAnswer`; no cause
-(a status or a type that is no image) → `WrongAnswer`. No verdict, body or address of the target goes to the client.
+failed download is read from the exception chain: `SsrfBlockedException` → `NotPublic`, an
+unresolvable host included, as a Tailscale name is not in public DNS; a redirect loop or a bad redirect → `WrongAnswer`; any
+other cause → `NoAnswer`; no cause (a status or a type that is no image) → `WrongAnswer`. Nothing but the verdict goes to
+the client.
 
 - [ ] **Step 1: Write the failing service tests** over the real `GuardedImageDownloader` with a `MockHttpClient` and a stubbed DNS
   resolver, as the downloader's own test builds it
   - an image answer → `Works`, and the requested URL is the address + `/api/digest-images/` + the name of a stored image
   - two checks request two different names
   - `null` checks the public base URL
-  - `http://localhost:3333`, a host resolving to `192.168.1.5` and one resolving to `100.100.1.1` → `NotPublic`, no request
-  - an unresolvable host and a transport error → `NoAnswer`
+  - `http://localhost:3333`, a host resolving to `192.168.1.5` one resolving to `100.100.1.1` and an
+    unresolvable one → `NotPublic`, no request
+  - a transport error → `NoAnswer`
   - `404`, `403`, `502` and a `200` with `text/html` → `WrongAnswer`
 - [ ] **Step 2: Write the failing HTTP tests**: `200` with `{"result": "not_public"}` for `http://localhost:3333`; `422` for
   `images.example.com` and for a missing key; `401` without a token; `429` on the 21st call.

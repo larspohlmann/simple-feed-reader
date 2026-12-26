@@ -81,7 +81,8 @@ or login, and saves when the field is left. Anything else shows the error and is
 address it shows. The server stores a one-off test picture and downloads it through the address, over the guarded client
 every outbound fetch uses. That is the way a mail service takes. The result stands under the field and never blocks saving:
 
-- The guard refuses private, loopback and Tailscale addresses, which is exactly "not reachable from the internet".
+- The guard refuses private, loopback and Tailscale addresses, and names public DNS does not know, which is exactly "not
+  reachable from the internet".
 - The test picture is different every time, so another install of this app cannot pass for this one.
 - A server that cannot reach its own public address through its router gets "no answer" although mail services may reach
   it. The text therefore points to the test email.
