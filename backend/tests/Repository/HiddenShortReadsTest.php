@@ -26,6 +26,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryQuery;
 use App\Repository\EntrySearchQuery;
+use App\Repository\EntryStateRepository;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\LabelRepository;
 use App\Repository\LabelScope;
@@ -191,6 +192,7 @@ final class HiddenShortReadsTest extends DbTestCase
             }
         }
         $history = $this->requireFromContainer(ReadingHistoryRepository::class);
+        $states = $this->requireFromContainer(EntryStateRepository::class);
 
         $this->assertOnlyTheHidingReaderMissesTheShort(
             fn (User $user): array => $this->listIds(new EntryQuery($user->requireId(), EntryView::Viewed)),
@@ -200,6 +202,9 @@ final class HiddenShortReadsTest extends DbTestCase
                 static fn (TitledEntry $line): int => $line->entry->requireId(),
                 $history->viewed($user->requireId(), 10),
             ),
+        );
+        $this->assertOnlyTheHidingReaderCountsOneLess(
+            static fn (User $user): int => $states->stateCountsForUser($user->requireId())['viewed'],
         );
     }
 

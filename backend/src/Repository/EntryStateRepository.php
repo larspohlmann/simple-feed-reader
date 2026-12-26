@@ -116,20 +116,29 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
 
     /**
      * Favourite, kept and viewed totals, gated to still-subscribed feeds like the lists themselves, so a badge never
-     * counts a state an unsubscribe orphaned.
+     * counts a state an unsubscribe orphaned. Viewed leaves out what its list hides; a favourite or kept entry is
+     * never hidden.
      *
      * @return StateCounts
      */
     public function stateCountsForUser(int $userId): array
     {
-        return $this->stateCounts($this->stateCountsQuery($userId));
+        return $this->stateCounts(
+            $this->stateCountsQuery($userId, 'es.isViewed = :true AND ' . MutedEntryDql::buildNotMuted('e')),
+        );
     }
 
-    /** @return StateCounts */
+    /**
+     * What was read in plain feeds, hidden from the lists since or not.
+     *
+     * @return StateCounts
+     */
     public function plainFeedStateCountsForUser(int $userId): array
     {
         return $this->stateCounts(
-            $this->stateCountsQuery($userId)->join('e.feed', 'f')->andWhere('f.network IS NULL'),
+            $this->stateCountsQuery($userId, 'es.isViewed = :true')
+                ->join('e.feed', 'f')
+                ->andWhere('f.network IS NULL'),
         );
     }
 
@@ -193,12 +202,12 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
         return array_map(static fn (array $row): int => (int) $row['entryId'], $rows);
     }
 
-    private function stateCountsQuery(int $userId): QueryBuilder
+    private function stateCountsQuery(int $userId, string $viewedCondition): QueryBuilder
     {
         return $this->createQueryBuilder('es')
             ->select('SUM(CASE WHEN es.favoritedAt IS NOT NULL THEN 1 ELSE 0 END) AS favorites')
             ->addSelect('SUM(CASE WHEN es.keptAt IS NOT NULL THEN 1 ELSE 0 END) AS kept')
-            ->addSelect('SUM(CASE WHEN es.isViewed = :true THEN 1 ELSE 0 END) AS viewed')
+            ->addSelect(\sprintf('SUM(CASE WHEN %s THEN 1 ELSE 0 END) AS viewed', $viewedCondition))
             ->join('es.entry', 'e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere('IDENTITY(es.user) = :user')
