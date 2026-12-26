@@ -1,12 +1,13 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import type { EntryDto } from '../src/app/reader/models';
 import { aLinkCard } from '../src/testing/entry-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
 import { measureToken } from './support/first-line';
 import { stubMagazine } from './support/icon-rows';
 import { inlineSvg } from './support/images';
-import { PHONE } from './support/picture-card';
+import { DESKTOP, PHONE } from './support/picture-card';
 import { entryWire } from './support/reader';
+import { fontSizeOf, linesAtSize, linesOf } from './support/title-fit';
 
 const LONG_TITLE =
   "Pakistan shuts Al Jazeera's Islamabad bureau after taking issue with separatist attack coverage";
@@ -63,36 +64,19 @@ async function openMagazine(page: Page, entry: Partial<EntryDto>): Promise<void>
   await page.evaluate(() => document.fonts.ready);
 }
 
-const fontSizeOf = (title: Locator): Promise<number> =>
-  title.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-
-const linesOf = (title: Locator): Promise<number> =>
-  title.evaluate((element) =>
-    Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
-  );
-
-const linesAtBiggestSize = (title: Locator): Promise<number> =>
-  title.evaluate((element) => {
-    const full = element.cloneNode(true) as HTMLElement;
-    full.style.fontSize = 'var(--fs-xl)';
-    element.after(full);
-    const lines = Math.round(full.clientHeight / parseFloat(getComputedStyle(full).lineHeight));
-    full.remove();
-    return lines;
-  });
-
 test.describe('the titles of the biggest cards (#3287)', () => {
   test.use({ viewport: PHONE });
 
   for (const { name, entry, title, longText } of BIG_CARDS) {
-    test(`a long one on a ${name} shrinks, uncut`, async ({ page }) => {
+    test(`a long one on a ${name} shrinks to the smallest size, uncut`, async ({ page }) => {
       await openMagazine(page, entry(longText));
       const long = page.locator(title).first();
       await expect(long).toHaveText(longText);
-      const biggest = await measureToken(long, 'var(--fs-xl)');
+      const smallest = await measureToken(long, 'var(--fs-title-sm)');
 
-      await expect.poll(() => fontSizeOf(long)).toBeLessThan(biggest);
-      expect(await linesOf(long)).toBeLessThan(await linesAtBiggestSize(long));
+      expect(await linesAtSize(long, 'var(--fs-title)')).toBeGreaterThan(3);
+      await expect.poll(() => fontSizeOf(long)).toBeCloseTo(smallest, 1);
+      expect(await linesOf(long)).toBeLessThan(await linesAtSize(long, 'var(--fs-xl)'));
       expect(
         await long.evaluate((element) => ({
           x: element.scrollWidth - element.clientWidth,
@@ -109,6 +93,21 @@ test.describe('the titles of the biggest cards (#3287)', () => {
       expect(await fontSizeOf(short)).toBeCloseTo(await measureToken(short, 'var(--fs-xl)'), 1);
     });
   }
+
+  test('a shrunk one on a hero gets the biggest size back on a wider screen', async ({ page }) => {
+    // The wide layout loads a font, which has the title judged again whatever the resize does.
+    await page.addInitScript(() =>
+      document.fonts.addEventListener('loadingdone', (event) => event.stopImmediatePropagation()),
+    );
+    await openMagazine(page, heroEntry(LONG_TITLE));
+    const title = page.locator('app-entry-hero .title').first();
+    const biggest = await measureToken(title, 'var(--fs-xl)');
+    await expect.poll(() => fontSizeOf(title)).toBeLessThan(biggest);
+
+    await page.setViewportSize(DESKTOP);
+
+    await expect.poll(() => fontSizeOf(title)).toBeCloseTo(biggest, 1);
+  });
 
   test('a long one on a split or thumb card does not shrink', async ({ page }) => {
     await openMagazine(page, heroEntry(LONG_TITLE));
