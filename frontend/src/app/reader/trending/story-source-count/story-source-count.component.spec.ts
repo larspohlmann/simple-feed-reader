@@ -4,13 +4,18 @@ import { aStory } from '../../../../testing/entry-testing';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { StorySourceCountComponent } from './story-source-count.component';
 
-function mount(story: TrendingStoryDto, window: TrendingWindow | null = null): HTMLElement {
+function mount(
+  story: TrendingStoryDto,
+  window: TrendingWindow | null = null,
+  risingSources: number | null = null,
+): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StorySourceCountComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StorySourceCountComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('window', window);
+  fixture.componentRef.setInput('risingSources', risingSources);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -63,6 +68,45 @@ it('carries each count as a number hidden from assistive tech, its words as the 
     { count: '7', title: '7 sources', hidden: 'true' },
     { count: '2', title: '2 shares', hidden: 'true' },
   ]);
+});
+
+describe('the new sources of a rising story (#3287)', () => {
+  const partsOf = (element: HTMLElement): string[] =>
+    [...element.querySelectorAll('.count')].map((count) =>
+      count.querySelector('.words, .new-sources')!.textContent!.trim(),
+    );
+
+  it('stand right after the sources, ahead of the shares', () => {
+    const element = mount(storyWith(2), 'day', 4);
+
+    expect(partsOf(element)).toEqual(['7 sources', '+4 in 2 h', '2 shares']);
+    expect(element.querySelectorAll('.separator')).toHaveLength(2);
+  });
+
+  it('close the line of a story no post shares', () => {
+    const element = mount(storyWith(0), 'day', 4);
+
+    expect(partsOf(element)).toEqual(['7 sources', '+4 in 2 h']);
+    expect(element.querySelectorAll('.separator')).toHaveLength(1);
+  });
+
+  it('are named in full by the tooltip and for assistive tech', () => {
+    const rising = mount(storyWith(2), 'day', 4).querySelector('.count.rising')!;
+    const shortText = rising.querySelector('.new-sources')!;
+
+    expect(shortText.getAttribute('aria-hidden')).toBe('true');
+    expect(shortText.getAttribute('title')).toBe('4 new sources in the last 2 hours');
+    expect(rising.querySelector('.sr-only')!.textContent!.trim()).toBe(
+      '4 new sources in the last 2 hours',
+    );
+  });
+
+  it('are left out on a story that is not rising', () => {
+    const element = mount(storyWith(2), 'day');
+
+    expect(element.querySelector('.rising')).toBeNull();
+    expect(partsOf(element)).toEqual(['7 sources', '2 shares']);
+  });
 });
 
 describe('the window the counts cover (#3104)', () => {

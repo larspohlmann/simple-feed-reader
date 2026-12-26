@@ -250,7 +250,8 @@ final class StoryTitleTaskTest extends DbTestCase
 
         $this->task()->findDueStories($this->reader, $this->clock->now());
 
-        self::assertCount(\count(TrendingWindow::cases()), $this->recordedQueriesMatching('/\) AS rising FROM \(/'));
+        $rankings = $this->recordedQueriesMatching('/\) AS new_sources FROM \(/');
+        self::assertCount(\count(TrendingWindow::cases()), $rankings);
     }
 
     public function testTheTitleInputIsCleaned(): void

@@ -1,3 +1,5 @@
+@use 'sass:list';
+
 @mixin headline($weight, $line-height) {
   font-weight: var(--title-weight, $weight);
   line-height: var(--title-lh, $line-height);
@@ -6,4 +8,24 @@
 
 @mixin summary($line-height) {
   line-height: var(--summary-lh, $line-height);
+}
+
+// The sizes a title fitted by [appFitTitle] steps down through, the biggest first, and their number, which it reads.
+@mixin title-steps($sizes...) {
+  --title-steps: #{list.length($sizes)};
+
+  @each $size in $sizes {
+    &.step-#{list.index($sizes, $size)} {
+      font-size: $size;
+    }
+  }
+}
+
+// The title of the biggest cards: hero, backdrop and link cover.
+@mixin big-card-title {
+  @include headline(500, 1.3);
+
+  font-size: var(--fs-xl);
+
+  @include title-steps(var(--fs-title), var(--fs-title-sm));
 }

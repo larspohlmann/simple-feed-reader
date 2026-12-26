@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { FitTitleDirective } from '../../../shared/fit-title/fit-title.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { STORY_ICON, storyRisingId, storySynopsisId, storyTitleId } from '../story';
 
@@ -7,7 +8,7 @@ import { STORY_ICON, storyRisingId, storySynopsisId, storyTitleId } from '../sto
 @Component({
   selector: 'app-story-headline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, TranslocoPipe],
+  imports: [FitTitleDirective, IconComponent, TranslocoPipe],
   templateUrl: './story-headline.component.html',
   styleUrl: './story-headline.component.scss',
 })

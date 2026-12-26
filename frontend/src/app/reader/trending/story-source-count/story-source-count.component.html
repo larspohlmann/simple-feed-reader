@@ -1,6 +1,6 @@
 @if (window(); as window) {
-  <span class="window" #longLabel>{{ 'reader.trendingCounts.' + window | transloco }}</span>
-  <span class="window-short" aria-hidden="true" #shortLabel>{{
+  <span class="window">{{ 'reader.trendingCounts.' + window | transloco }}</span>
+  <span class="window-short" aria-hidden="true">{{
     'reader.trendingCountsShort.' + window | transloco
   }}</span>
 }
@@ -11,6 +11,16 @@
   }}</span
   ><span class="number" aria-hidden="true" [title]="sources">{{ story().outletCount }}</span></span
 >
+@if (risingSources(); as count) {
+  @let newSources = 'reader.trendingNewSourcesFull' | transloco: { count };
+  <span class="separator" aria-hidden="true">·</span
+  ><span class="count rising"
+    ><span class="new-sources" aria-hidden="true" [title]="newSources">{{
+      'reader.trendingNewSources' | transloco: { count }
+    }}</span
+    ><span class="sr-only">{{ newSources }}</span></span
+  >
+}
 @if (story().shareCount) {
   @let shares =
     (story().shareCount === 1 ? 'reader.trendingSharesOne' : 'reader.trendingShares')

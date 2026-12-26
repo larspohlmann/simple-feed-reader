@@ -1,5 +1,5 @@
-import { anEntry, aStory, aStoryArticle } from '../../../testing/entry-testing';
-import { isStoryViewed, showsUnreadMark } from './story';
+import { anEntry, aStory, aStoryArticle, aStoryCard } from '../../../testing/entry-testing';
+import { isStoryViewed, risingSourcesOf, showsUnreadMark } from './story';
 
 describe('isStoryViewed', () => {
   it('is false for a story nobody opened', () => {
@@ -26,6 +26,20 @@ describe('isStoryViewed', () => {
 
   it('is viewed once a post of it was opened here', () => {
     expect(isStoryViewed(aStory({ posts: [anEntry({ isViewed: true })] }))).toBe(true);
+  });
+});
+
+describe('risingSourcesOf (#3287)', () => {
+  it('counts the new sources of a rising story', () => {
+    expect(risingSourcesOf(aStory({ rising: true, newSourceCount: 4 }))).toBe(4);
+  });
+
+  it('is null for a story that is not rising, whatever new sources it has', () => {
+    expect(risingSourcesOf(aStory({ rising: false, newSourceCount: 2 }))).toBeNull();
+  });
+
+  it("is null for the card of a story's own page, which does not say", () => {
+    expect(risingSourcesOf(aStoryCard())).toBeNull();
   });
 });
 

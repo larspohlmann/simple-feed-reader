@@ -1245,3 +1245,46 @@ describe('planMagazine', () => {
     });
   });
 });
+
+describe('a list that keeps its order (#3287)', () => {
+  const small = (id: number): EntryDto => big(id, { imageWidth: 240, imageHeight: 160 });
+  const large = (id: number): EntryDto => big(id, { imageWidth: 1024, imageHeight: 683 });
+  const behindFive = (first: EntryDto): EntryDto[] => [
+    first,
+    ...many(5, (index) => large(index + 1)),
+  ];
+  const planInOrder = (items: EntryDto[]): MagazineBlock[] =>
+    planMagazine({ items, grouping: false, complete: true, keepsOrder: true });
+  const order = (blocks: MagazineBlock[]): number[] =>
+    blocks.flatMap((block) => (block.kind === 'group' ? [] : [block.entry.id]));
+
+  it('opens on its first entry although only a later one has a large picture', () => {
+    const blocks = planInOrder(behindFive(small(1)));
+
+    expect(order(blocks)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(LARGE_IMAGE_KINDS).not.toContain(blocks[0].kind);
+  });
+
+  it('opens on its first entry without any picture', () => {
+    const blocks = planInOrder(behindFive(entryAt(1)));
+
+    expect(order(blocks)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(LARGE_IMAGE_KINDS).not.toContain(blocks[0].kind);
+  });
+
+  it('never lets the tallest slot reach ahead', () => {
+    const entries = many(15, (index) => (index % 3 === 0 ? large(index) : small(index)));
+
+    expect(order(planInOrder(entries))).toEqual(entries.map(({ id }) => id));
+  });
+
+  it('still opens on a picture when it does not keep its order', () => {
+    const blocks = planMagazine({
+      items: behindFive(small(1)),
+      grouping: false,
+      complete: true,
+    });
+
+    expect(order(blocks)[0]).toBe(2);
+  });
+});

@@ -3336,6 +3336,38 @@ describe('EntryListComponent', () => {
 
         expect(element.querySelectorAll('.row-slot app-story-source-count .words')).toHaveLength(2);
       });
+
+      it('names the new sources of a rising story only (#3287)', () => {
+        const stories = [
+          { ...storyLedBy(entry(1), 41), rising: true, newSourceCount: 4 },
+          { ...storyLedBy(entry(2), 42), rising: false, newSourceCount: 2 },
+        ];
+        const element = mount({ selection: trending(), layout, items: stories })
+          .nativeElement as HTMLElement;
+
+        const newSources = Array.from(
+          element.querySelectorAll('.row-slot app-story-title .new-sources'),
+          (part) => part.textContent!.trim(),
+        );
+        expect(newSources).toEqual(['+4 in 2 h']);
+      });
+    });
+
+    it('keeps the ranking although the second story has the larger picture (#3287)', () => {
+      const pictured = (id: number, imageWidth: number): EntryDto =>
+        entry(id, { imageUrl: `https://i/${id}.jpg`, imageWidth, imageHeight: imageWidth / 1.5 });
+      const stories = [
+        { ...storyLedBy(pictured(1, 240), 41), title: 'Ranked first' },
+        { ...storyLedBy(pictured(2, 1024), 42), title: 'Ranked second' },
+      ];
+      const element = mount({ selection: trending(), layout: 'magazine', items: stories })
+        .nativeElement as HTMLElement;
+
+      const titles = Array.from(
+        element.querySelectorAll('.row-slot app-story-title .title'),
+        (title) => title.textContent!.trim(),
+      );
+      expect(titles).toEqual(['Ranked first', 'Ranked second']);
     });
 
     it('offers no mark-above-read', () => {

@@ -16,6 +16,7 @@ enum TrendingWindow: string
     public const int STORIES_WORTH_SHOWING = 5;
     public const int MULTIPLE_SOURCES = 2;
     public const int RISING_SOURCES = 3;
+    /** The frontend spells the 2 hours out in reader.trendingNewSources and reader.trendingNewSourcesFull. */
     public const int RISING_SECONDS = 2 * self::HOUR;
 
     private const int HOUR = 3_600;

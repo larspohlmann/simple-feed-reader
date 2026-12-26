@@ -82,16 +82,17 @@ export class ListContent {
   readonly blocks = computed<ListBlock[]>(() => {
     // Only multi-feed views collapse same-source runs into a group widget; a
     // single-stream view (a feed, or the for-you list) must not.
-    const collapse = {
+    const viewRules = {
       grouping: !isSingleStreamView(this.options.selection()),
       uncollapsibleSources: this.uncollapsibleSources(),
+      keepsOrder: this.options.selection().kind === 'trending',
     };
     const complete = !this.options.hasMore() && this.fullyRevealed();
     const segments = this.segments();
     return segments.flatMap(({ divider, items }, index) => [
       ...(divider === null ? [] : [divider]),
       ...planMagazine({
-        ...collapse,
+        ...viewRules,
         items,
         complete: index === segments.length - 1 ? complete : true,
       }),

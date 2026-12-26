@@ -54,12 +54,13 @@ final class TrendingStoryRepository extends ServiceEntityRepository
      */
     public function rankedForUser(ReaderWindowModel $reader, int $limit): array
     {
+        $newSources = '(coverage + sharing_accounts - settled_sources)';
         /**
          * @var list<array{
          *     story_id: int|string,
          *     coverage: int|string,
          *     sharing_accounts: int|string,
-         *     rising: int|string,
+         *     new_sources: int|string,
          *     last_seen: string,
          *     first_joined_at: string,
          *     last_joined_at: string,
@@ -68,10 +69,12 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             // MariaDB rejects an aggregate's alias inside an ORDER BY expression (1247); the outer query sees columns.
             \sprintf(
-                'SELECT visible.*, (coverage + sharing_accounts - settled_sources >= %d) AS rising FROM (%s) visible'
-                . ' ORDER BY rising DESC, coverage DESC, sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %d',
-                TrendingWindow::RISING_SOURCES,
+                'SELECT visible.*, %1$s AS new_sources FROM (%2$s) visible'
+                . ' ORDER BY %1$s >= %3$d DESC, coverage DESC,'
+                . ' sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %4$d',
+                $newSources,
                 self::visibleStories($reader) . self::visibleCoverage(),
+                TrendingWindow::RISING_SOURCES,
                 $limit,
             ),
             self::visibilityParameters($reader),
@@ -87,7 +90,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
-                (bool) $row['rising'],
+                (int) $row['new_sources'],
             ),
             $rows,
         );

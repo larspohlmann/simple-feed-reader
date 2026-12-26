@@ -1957,6 +1957,8 @@
     "trendingShares": "compartido {{count}} veces",
     "trendingSharesOne": "compartido 1 vez",
     "trendingRising": "En auge",
+    "trendingNewSources": "+{{count}} en 2 h",
+    "trendingNewSourcesFull": "{{count}} fuentes nuevas en las últimas 2 horas",
     "storyPostsOne": "{{count}} entrada",
     "storyPostsOther": "{{count}} entradas",
     "storyCreated": "creada {{time}}",

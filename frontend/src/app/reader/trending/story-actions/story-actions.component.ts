@@ -8,7 +8,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { cssPixels } from '../../../shared/css-pixels';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
@@ -41,15 +40,7 @@ export class StoryActionsComponent {
     };
   });
 
-  /** Its width now, and with the envelope a follow adds. */
-  measureWidths(): { shown: number; withEnvelope: number } {
-    const group = this.group()?.nativeElement;
-    if (!group) return { shown: 0, withEnvelope: 0 };
-    const shown = group.getBoundingClientRect().width;
-    const hasEnvelope = this.actions()?.inDigest != null;
-    if (hasEnvelope) return { shown, withEnvelope: shown };
-    const button = group.firstElementChild?.getBoundingClientRect().width ?? 0;
-    const gap = cssPixels(getComputedStyle(group).columnGap);
-    return { shown, withEnvelope: shown + gap + button };
+  measureWidth(): number {
+    return this.group()?.nativeElement.getBoundingClientRect().width ?? 0;
   }
 }

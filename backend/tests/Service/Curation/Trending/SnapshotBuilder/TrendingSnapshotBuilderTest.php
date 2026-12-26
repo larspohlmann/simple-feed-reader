@@ -581,7 +581,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
 
         [$story] = $this->readerWindows()->shownStories($this->ownerId(), TrendingWindow::Day);
         self::assertSame(5, $story->outletCount);
-        self::assertFalse($story->rising);
+        self::assertFalse($story->isRising());
     }
 
     public function testAMemberThatLeavesTheWindowStaysInTheHistory(): void

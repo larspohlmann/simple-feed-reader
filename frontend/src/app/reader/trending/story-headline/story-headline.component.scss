@@ -86,11 +86,18 @@
     align-items: center;
   }
 
+  /* Keeps the biggest size and the title's weight, so its `ch` stays the same at every step of the title. */
+  .title-column {
+    font-size: var(--fs-2xl);
+    font-weight: var(--title-weight, 700);
+  }
+
   .title {
     font-size: var(--fs-2xl);
     text-wrap: balance;
 
-    /* Still a step above the hero's --fs-xl, so the story always outranks its articles. */
+    @include type.title-steps(var(--fs-xl), var(--fs-title), var(--fs-title-sm));
+
     @media (width <= bp.$bp-sm) {
       font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
     }
@@ -98,14 +105,17 @@
 }
 
 @include story-card.front('.airy') {
-  .title {
+  .title-column {
     max-width: 36ch;
   }
 }
 
 @include story-card.front(':not(.airy)') {
-  .title {
+  .title-column {
     max-width: 32ch;
+  }
+
+  .title {
     letter-spacing: -0.02em;
     line-height: 1.15;
   }

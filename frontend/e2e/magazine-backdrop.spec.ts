@@ -15,13 +15,14 @@ import {
   MISSING_PICTURE,
   PHONE,
   SHAPES,
-  SMALLEST_PHONE,
 } from './support/picture-card';
 import { stubMagazine, TAGS } from './support/icon-rows';
 import { inlineSvg } from './support/images';
 import { entryWire, subscriptionsJson } from './support/reader';
 
 const WHITE_PICTURE = inlineSvg('#fff', 1200, 800);
+/** Narrow enough that the headline outgrows the card at its smallest size (#3287). */
+const FOLDED_PHONE = { width: 280, height: 844 };
 const LONGEST_HEADLINE =
   'Internationalisation responsibilities notwithstanding, telecommunications infrastructures.';
 
@@ -136,7 +137,7 @@ for (const { viewport, ratio } of SHAPES) {
 }
 
 test('grows with a long headline in the largest text instead of clipping it', async ({ page }) => {
-  await page.setViewportSize(SMALLEST_PHONE);
+  await page.setViewportSize(FOLDED_PHONE);
   const card = await openBackdrop(page, {
     entry: { title: LONGEST_HEADLINE },
     local: { 'sfr.textSize': '150' },

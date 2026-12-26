@@ -1,11 +1,12 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { aLinkCard } from '../../../testing/entry-testing';
 import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
+import { fittedTextOf } from '../../../testing/fit-title-testing';
 import { provideSocialAccounts } from '../../../testing/social-accounts-testing';
 import { LinkCardDto } from './link-card';
 import { LinkCoverComponent } from './link-cover.component';
 
-function mount(over: Partial<LinkCardDto> = {}): HTMLElement {
+function mountFixture(over: Partial<LinkCardDto> = {}): ComponentFixture<LinkCoverComponent> {
   TestBed.configureTestingModule({
     providers: [provideConnectivityForTest(), provideSocialAccounts()],
   });
@@ -17,10 +18,17 @@ function mount(over: Partial<LinkCardDto> = {}): HTMLElement {
   });
   fixture.componentRef.setInput('card', card);
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return fixture;
 }
 
+const mount = (over: Partial<LinkCardDto> = {}): HTMLElement =>
+  mountFixture(over).nativeElement as HTMLElement;
+
 describe('LinkCoverComponent', () => {
+  it('fits its headline (#3287)', () => {
+    expect(fittedTextOf(mountFixture(), 'strong')).toBe('A shared story');
+  });
+
   it('lays the site, headline and description over the picture', () => {
     const element = mount();
 

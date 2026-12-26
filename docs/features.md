@@ -200,6 +200,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - Each story is one card with its number of posts, sources and shares, when it
   started and when its last article joined. Open it to read everything that
   covered it as a list of its own.
+- A story that gains several sources within two hours is rising: it moves to the top
+  and wears a flame, and "+4 in 2 h" beside its sources says how many are new.
 - In your other lists, an article that is part of a story shows a pill with the
   number of articles in it. Click it to open the story.
 - With an LLM, each story gets its own headline and a short

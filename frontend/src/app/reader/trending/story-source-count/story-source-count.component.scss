@@ -1,14 +1,12 @@
-@use '../../../theme/breakpoints' as bp;
-
-/* Its own container (#2291): too narrow for the words, it shows the glyphs. */
+/* Positioned, so its overflow clips the hidden text, which never wraps. */
 :host {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
   overflow: hidden;
-  container-type: inline-size;
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
@@ -21,36 +19,30 @@
   gap: var(--space-1);
 }
 
+.count.rising {
+  color: var(--warning);
+}
+
 .window,
 .window-short,
+.words,
+.number,
 .separator {
   flex: none;
   white-space: nowrap;
 }
 
-.number {
-  display: none;
-}
-
-/* The label that does not show keeps its width, so the row can tell whether the long one would fit. */
-:host(:not(.short-window)) .window-short {
+/* What does not show keeps its width, so the row can tell which form would fit. */
+:host(:not(.short-window)) .window-short,
+:host(.bare-numbers) .window-short,
+:host(:not(.numbers)) .number {
   position: absolute;
   visibility: hidden;
 }
 
-/* Clipped, so assistive tech still reads the long one. */
-:host(.short-window) .window {
+/* Clipped, so assistive tech still reads the long label and the words. */
+:host(.short-window) .window,
+:host(.numbers) .words {
   position: absolute;
   clip-path: inset(50%);
-}
-
-@container (width < #{bp.$container-story-counts-narrow}) {
-  .words {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .number {
-    display: inline;
-  }
 }

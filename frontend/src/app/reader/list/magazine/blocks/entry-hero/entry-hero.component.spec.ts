@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideRouter } from '@angular/router';
@@ -11,8 +12,10 @@ import { neverRecoveringImageProxy } from '../../../../../../testing/image-proxy
 import { anEntry, aStory, aStoryArticle } from '../../../../../../testing/entry-testing';
 import { provideAccountIdentity } from '../../../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../../../testing/entry-actions-testing';
+import { fittedTextOf } from '../../../../../../testing/fit-title-testing';
 import { provideStoryContext } from '../../../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../../../testing/social-accounts-testing';
+import { compileScssFile, declarationsMatching } from '../../../../../theme/sass-testing';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -111,6 +114,16 @@ describe('EntryHeroComponent', () => {
     const element = mount(entry({ excerpt: 'A dek' })).nativeElement as HTMLElement;
     expect(element.querySelector('.title')!.classList).not.toContain('post');
     expect(element.querySelector('.dek')!.textContent).toContain('A dek');
+  });
+
+  it('fits its headline in two smaller sizes, and leaves the text of a post at its own (#3287)', () => {
+    const css = compileScssFile(join(__dirname, 'entry-hero.component.scss'));
+    const stepsOf = (selector: string) =>
+      declarationsMatching(css, selector).map((rule) => rule['--title-steps']);
+
+    expect(fittedTextOf(mount(entry()), '.title')).toBe('Big headline');
+    expect(stepsOf('.title')).toContain('2');
+    expect(stepsOf('.hero .title.post')).toEqual(['0']);
   });
 
   it('emits open on click', () => {

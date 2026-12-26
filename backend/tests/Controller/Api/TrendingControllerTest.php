@@ -82,6 +82,7 @@ final class TrendingControllerTest extends ApiTestCase
         self::assertSame(0, $story['shareCount']);
         self::assertFalse($story['followed']);
         self::assertIsBool($story['rising']);
+        self::assertIsInt($story['newSourceCount']);
         self::assertSame(
             [$lead->requireId(), $second->requireId(), $third->requireId()],
             self::idsOf($story['articles']),

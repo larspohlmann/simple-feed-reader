@@ -24,12 +24,13 @@ import { StoryDatesComponent } from '../story-dates/story-dates.component';
 import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
 import {
   STORY_LIST_QUERY_PARAMS,
+  risingSourcesOf,
   storyListLink,
   storyRisingId,
   storySynopsisId,
   storyTitleId,
 } from '../story';
-import { StoryCard } from '../trending.models';
+import { StoryCard, TrendingStoryDto } from '../trending.models';
 import { injectShownTrendingWindow } from '../shown-trending-window';
 
 /** A story's event headline, counts, dates and actions: one card on the Trending list, the magazine and the story page, linking to the story's list unless it is on that page (#2329, #2447). */
@@ -51,9 +52,8 @@ import { injectShownTrendingWindow } from '../shown-trending-window';
 export class StoryTitleComponent {
   private readonly zone = inject(NgZone);
 
-  readonly story = input.required<StoryCard>();
+  readonly story = input.required<StoryCard | TrendingStoryDto>();
   readonly linked = input(true);
-  readonly rising = input(false);
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
@@ -63,6 +63,7 @@ export class StoryTitleComponent {
   protected readonly postCount = computed(() =>
     Math.max(this.story().memberCount, this.unreadCount()),
   );
+  protected readonly risingSources = computed(() => risingSourcesOf(this.story()));
   protected readonly storyLink = computed(() => storyListLink(this.story().id));
   protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
   protected readonly titleId = computed(() => storyTitleId(this.story().id));
@@ -70,7 +71,10 @@ export class StoryTitleComponent {
     this.story().synopsis ? storySynopsisId(this.story().id) : null,
   );
   protected readonly descriptionIds = computed(() => {
-    const ids = [this.rising() ? storyRisingId(this.story().id) : null, this.synopsisId()];
+    const ids = [
+      this.risingSources() === null ? null : storyRisingId(this.story().id),
+      this.synopsisId(),
+    ];
     return ids.filter((id) => id !== null).join(' ') || null;
   });
   protected readonly rowSynopsis = computed(() =>
@@ -87,7 +91,6 @@ export class StoryTitleComponent {
   private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
   private readonly counts = viewChild.required(StorySourceCountComponent);
   private readonly actions = viewChild.required(StoryActionsComponent);
-  protected readonly shortWindow = signal(false);
 
   constructor() {
     afterRenderEffect({
@@ -105,30 +108,23 @@ export class StoryTitleComponent {
         this.story();
         this.countsWindow();
         this.actions().actions();
-        this.fitWindowLabel();
+        this.fitCounts();
       },
     });
     effect((onCleanup) => {
       const resizing = [this.foot().nativeElement, this.counts().element];
-      onCleanup(observeResize(this.zone, resizing, () => this.fitWindowLabel()));
+      onCleanup(observeResize(this.zone, resizing, () => this.fitCounts()));
     });
   }
 
-  /** Short only where that keeps the counts and the actions on one line, also once a follow adds the envelope: a row
-   *  too long for that breaks from the start, not at the follow (#3279). */
-  private fitWindowLabel(): void {
+  private fitCounts(): void {
     const foot = this.foot().nativeElement;
-    const isHidden = foot.clientWidth === 0;
+    const { width } = foot.getBoundingClientRect();
+    const isHidden = width === 0;
     if (isHidden) return;
     const { paddingLeft, paddingRight, columnGap } = getComputedStyle(foot);
-    const line = foot.clientWidth - cssPixels(paddingLeft) - cssPixels(paddingRight);
-    const room = line - cssPixels(columnGap);
-    const { shown, withEnvelope } = this.actions().measureWidths();
-    const { withLongLabel, withShortLabel } = this.counts().measureLine();
-    this.shortWindow.set(
-      withLongLabel + shown > room &&
-        (withShortLabel + withEnvelope <= room || withLongLabel > line),
-    );
+    const taken = cssPixels(paddingLeft) + cssPixels(paddingRight) + cssPixels(columnGap);
+    this.counts().fitInto(width - taken - this.actions().measureWidth());
   }
 
   /** Measured only while cut to one line: open, the text never overflows its box. */

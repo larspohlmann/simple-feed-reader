@@ -5,6 +5,7 @@ $outlier-lines: 30;
 
 @mixin post-text {
   --card-hover-decoration: none;
+  --title-steps: 0;
 
   font-size: var(--fs-base);
   font-weight: 400;

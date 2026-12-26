@@ -43,10 +43,9 @@ small {
 }
 
 strong {
-  @include type.headline(500, 1.3);
-
-  font-size: var(--fs-xl);
   text-wrap: balance;
+
+  @include type.big-card-title;
 }
 
 .description {
