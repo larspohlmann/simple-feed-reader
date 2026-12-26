@@ -1396,6 +1396,7 @@ clicked option; the consumer owns the selection and passes it back as
 | `counts` | `Partial<Record<T, number>>` | `{}` — a number shown after an option's label, such as how many items a tab holds |
 | `links` | `Readonly<Record<T, Params>> \| null` | `null` — link mode: each option is a link merging these query params into the URL |
 | `compact` | `boolean` | `false` — tighter padding, no wrap; for many short options (offline cache size) |
+| `size` | `'sm' \| 'md'` | `'sm'`; `md` is as tall as a field, for a switch that heads a list (Settings → Rules) |
 
 ```html
 <app-segmented-choice
