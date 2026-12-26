@@ -56,9 +56,8 @@
 }
 
 .seg.md .option {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  align-content: center;
   padding-block: 0;
   font-size: var(--fs-base);
   color: var(--text-primary);
@@ -66,7 +65,7 @@
 }
 
 .seg.md .count {
-  margin-left: calc(var(--space-1) + var(--space-0));
+  margin-left: var(--space-0);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   font-weight: 400;
