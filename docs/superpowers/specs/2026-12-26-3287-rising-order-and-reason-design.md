@@ -51,16 +51,24 @@ their words and keep glyph and number, as narrow columns already show them.
 
 ## Headline size
 
-The story headline of both magazines, in the list and on the story page, goes one step down:
+A long story headline shrinks until it fits three lines. This holds for both magazines, in the list and on the
+story page.
 
-| | today | new |
+| step | size | taken when |
 |---|---|---|
-| desktop | 28 px (`--fs-2xl`) | 26 px |
-| phone | 26 px (midway to `--fs-xl`) | 24 px (`--fs-xl`) |
+| 0 | today's: 28 px (`--fs-2xl`), on a phone 26 px (midway to `--fs-xl`) | the title fits 3 lines |
+| 1 | 24 px (`--fs-xl`) | step 0 needs more than 3 lines |
+| 2 | 22 px (new `--fs-title`) | step 1 needs more than 3 lines |
 
-Only this headline uses `--fs-2xl`, so the token becomes 26 px and the phone rule names `--fs-xl`. On a phone the
-headline is then as large as a hero's title, which #3093 had ruled out; it still leads by weight (700 to 500) and by
-its centred front. The list layout's headline does not change.
+- Step 2 is the smallest: a title still longer wraps on, and nothing is cut off.
+- The rule counts the lines the title really takes, not its characters, so it follows the reader's text size, the
+  column width, the font and the language. It is judged again when one of them changes.
+- At step 2 the headline is smaller than a hero's title (24 px), which #3093 had ruled out; Lars accepted that. It
+  still leads by weight (700 to 500) and by its centred front.
+- The list layout's headline does not change.
+
+Measured on 270 titles from Strato in a 345 px column at 120 % text size: titles of five and more lines fall from 55
+to 3, titles of four lines from 152 to 85. A fixed step to 24 px leaves 17 and 144.
 
 ## API
 
@@ -76,5 +84,6 @@ client is not affected. No migration.
 ## Framework check
 
 **Installed:** using the existing native ranking query, Angular signal inputs and Transloco keys; the planner is our
-own code and gains one input.
+own code and gains one input. CSS has no rule that sizes text by its line count, so the headline is measured with the
+existing `observeResize` and `afterRenderEffect`, as the counts' label is.
 **Not installed:** nothing applies; no package decides the order of our magazine blocks.

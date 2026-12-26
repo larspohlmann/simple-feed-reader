@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Trending shows its stories in the server's order, a rising story's card names the new sources that made it one, and the story headline is a step smaller.
+**Goal:** Trending shows its stories in the server's order, a rising story's card names the new sources that made it one, and a long story headline shrinks to fit three lines.
 
 **Architecture:** `planMagazine` gets a `ranked` input that switches off its two reorders; `ListContent` sets it for Trending. The ranking query already computes the new sources: the count replaces the stored `rising` flag in `RankedStoryModel`, goes out as `newSourceCount`, and `StorySourceCountComponent` shows it on rising stories.
 
@@ -26,6 +26,7 @@
 - The third story has the only large picture: it stays third (Task 1).
 - A story with exactly 2 new sources: no flame, no "+2 in 2 h" (Tasks 2 and 3).
 - A rising story is followed on a phone, so the envelope joins the row: still one line, no jump (Task 3).
+- The text size, the window or a late web font changes the line count: the headline is judged again and settles (Task 4).
 - The longest wording (es, three-digit counts, rising) on a 360 px phone stays inside the column (Task 3).
 
 ---
@@ -120,17 +121,40 @@ measureLine(): Record<CountsForm, number>;
 - [ ] **Step 6: Document** the part, its colour and the `numbers` step in `design-language.md` beside the #3279 text, and the reason in `features.md` where Trending is described.
 - [ ] **Step 7: Commit** `feat(#3287): a rising story names its new sources`
 
-### Task 4: A smaller headline
+### Task 4: A long headline shrinks to three lines
 
 **Files:**
-- Modify: `frontend/src/app/theme/_type-scale.scss`, `frontend/src/app/reader/trending/story-headline/story-headline.component.scss`, `docs/design-language.md` (type table, Magazine paragraph)
+- Create: `frontend/src/app/reader/trending/story-headline/title-step.ts`, `title-step.spec.ts`, `story-headline.component.spec.ts`
+- Modify: `frontend/src/app/theme/_type-scale.scss`, `story-headline.component.{ts,html,scss}`, `docs/design-language.md` (type table, Magazine paragraph)
 - Test: `frontend/e2e/trending-story-airy-section-front.spec.ts`
 
-- [ ] **Step 1: Change the Playwright expectations.** Phone: the title's font size equals `var(--fs-xl)` and the hero's title size, and its weight is above the hero's. Desktop: it equals `var(--fs-2xl)` and is above `var(--fs-xl)`.
-- [ ] **Step 2: Implement.** `'2xl': 26px`; the phone rule becomes `font-size: var(--fs-xl)` and its comment goes. First `grep -rn "fs-2xl" frontend/src` to confirm the headline is the token's only user.
-- [ ] **Step 3: Run** the changed Playwright spec and Stylelint on the two files. Expected: PASS.
-- [ ] **Step 4: Update** both places in `design-language.md`, dropping "a step above every article title" for the phone.
-- [ ] **Step 5: Commit** `style(#3287): the story headline goes a step down`
+**Interfaces:**
+- Produces:
+
+```ts
+// title-step.ts
+export type TitleStep = 0 | 1 | 2;
+export const TITLE_LINES = 3;
+/** The first step whose title fits TITLE_LINES, else the smallest. */
+export function pickTitleStep(countLines: (step: TitleStep) => number): TitleStep;
+```
+
+- `--fs-title: 22px` in the type scale, so it follows the text size like every other step.
+- `.title` carries `step-1` or `step-2`, none at step 0. Only the `front` mixin gives the classes a size, so the list layout is untouched.
+
+- [ ] **Step 1: Write the failing unit tests**
+  - `pickTitleStep`: lines `[3, 3, 3]` give 0, `[4, 3, 3]` give 1, `[5, 4, 3]` give 2, `[6, 5, 4]` give 2; it does not count step 1 when step 0 fits.
+  - Component, with stubbed line heights: a title of 4 lines at step 0 and 3 at step 1 gets `step-1`; a new short title on the same component goes back to no class; a hidden headline (`clientWidth` 0) keeps its step; a second resize callback with the same size changes nothing.
+- [ ] **Step 2: Run them, see them fail.** `docker compose exec -T frontend npx jest src/app/reader/trending/story-headline`
+- [ ] **Step 3: Implement.** Judge after render when the title changes and through `observeResize` on the title. Counting puts the step's class on the element, divides the title's content height by its computed line height and rounds; the class left on the element is the picked step's. The callback must settle: judging an unchanged title in an unchanged column always picks the same step.
+- [ ] **Step 4: Run the tests again.** Expected: PASS.
+- [ ] **Step 5: Extend the Playwright spec**, airy at 390 px and 120 % text size:
+  - `Russia strikes Kyiv after Christmas ceasefire ends, cutting water and power` takes at most 3 lines and is smaller than a short title (`Fire in Brazil`) on the same page, which keeps today's size;
+  - the existing size test (#3093) keeps its short title and its expectations;
+  - a 190-character title sits at `var(--fs-title)`, is not cut off, and does not overflow its column;
+  - in the list layout the long title has the short one's size.
+- [ ] **Step 6: Document** the token and the three steps in `design-language.md`.
+- [ ] **Step 7: Commit** `feat(#3287): a long story headline shrinks to three lines`
 
 ### Task 5: Real render and gates
 
