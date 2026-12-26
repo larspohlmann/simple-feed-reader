@@ -80,6 +80,23 @@ story page.
 Measured on 270 titles from Strato at 120 % text size, in a phone's column of 352 px: with 22 px as the smallest size 78
 titles take four or more lines, with 20 px 26 do.
 
+## Article cards with the biggest title
+
+Lars, on a hero card whose title took five lines: "A similar algorithm should be used for the cards with the biggest
+title size." Three blocks set their title at `--fs-xl`: hero, backdrop and link cover. Their titles follow the same
+rule, three lines and the same triggers, with these sizes:
+
+| step | size |
+|---|---|
+| 0 | 24 px (`--fs-xl`), today's |
+| 1 | 22 px (`--fs-title`) |
+| 2 | 20 px (`--fs-title-sm`), the smallest |
+
+- It holds wherever these blocks show: every magazine list and "Related articles", not Trending alone.
+- 20 px stays above the 18 px (`--fs-lg`) of the next smaller cards, so the large cards still lead.
+- One shared directive fits all of these titles and the story headline; no second copy of the measuring.
+- A title that fits at step 0 costs one read of the layout and no write, as these cards appear in long lists.
+
 ## API
 
 A Trending story gains `newSourceCount: int`, sent for every story. `rising` stays. The field is additive, so an iOS

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Trending shows its stories in the server's order, a rising story's card names the new sources that made it one, and a long story headline shrinks to fit three lines.
+**Goal:** Trending shows its stories in the server's order, a rising story's card names the new sources that made it one, and long story headlines and the biggest card titles shrink to fit three lines.
 
 **Architecture:** `planMagazine` gets a `ranked` input that switches off its two reorders; `ListContent` sets it for Trending. The ranking query already computes the new sources: the count replaces the stored `rising` flag in `RankedStoryModel`, goes out as `newSourceCount`, and `StorySourceCountComponent` shows it on rising stories.
 
@@ -157,7 +157,39 @@ export function pickTitleStep(countLines: (step: TitleStep) => number): TitleSte
 - [ ] **Step 6: Document** the tokens and the four steps in `design-language.md`.
 - [ ] **Step 7: Commit** `feat(#3287): a long story headline shrinks to three lines`
 
-### Task 5: Real render and gates
+### Task 5: The biggest card titles shrink too
+
+**Files:**
+- Create: `frontend/src/app/shared/fit-title/fit-title.directive.ts` and its spec; move `title-step.ts` and its spec there
+- Modify: `frontend/src/app/theme/_type.scss` (a mixin that turns a list of sizes into the step classes)
+- Modify: `frontend/src/app/reader/trending/story-headline/*` (uses the directive, keeps its sizes and behaviour)
+- Modify: `entry-hero`, `entry-backdrop` (`frontend/src/app/reader/list/magazine/blocks/`) and `frontend/src/app/reader/link-card/link-cover.component.*`, with their specs
+- Modify: `docs/design-language.md`; Test: a new `frontend/e2e/magazine-title-fit.spec.ts`
+
+**Interfaces:**
+- Consumes: Task 4's measuring code and triggers (title, card width, font, theme).
+- Produces:
+
+```ts
+// On the title element; wears `step-1` … `step-n` like Task 4's headline.
+@Directive({ selector: '[appFitTitle]' })
+export class FitTitleDirective {
+  /** How many smaller sizes the title has: 2 on a card, 3 on the story headline. */
+  readonly appFitTitle = input.required<number>();
+}
+export function pickTitleStep(smallerSizes: number, countLines: (step: number) => number): number;
+```
+
+- The directive has to know when the title's text changes, as the text is content, and which element's width stands for the card. Both are the implementer's choice, stated in the report.
+
+- [ ] **Step 1: Write the failing tests.** `pickTitleStep` with 2 smaller sizes: `[3, …]` gives 0, `[4, 3]` 1, `[5, 4, 3]` and `[6, 5, 4]` 2; Task 4's rows keep their results with 3. Directive: Task 4's component rows (picked step, new text, hidden, `normal` line height, repeat callback, wider card, font, theme, cleanup) move here. Each of the three blocks' title has the directive with 2.
+- [ ] **Step 2: Write the failing Playwright spec** on a stubbed list, not Trending, at 390 px and 120 % text size: on a hero, a backdrop and a link cover, `Pakistan shuts Al Jazeera's Islamabad bureau after taking issue with separatist attack coverage` is smaller than today and takes fewer lines than at `var(--fs-xl)`; `Fire in Brazil` keeps `var(--fs-xl)`; nothing is cut off; a split or thumb card's title does not change.
+- [ ] **Step 3: Run them, see them fail. Step 4: Implement. Step 5: Run them and Task 4's Playwright tests again.** Expected: PASS.
+- [ ] **Step 6: Measure** a list of 100 hero-heavy entries before and after on the dev build: time in layout while it first renders and per page appended. Report both.
+- [ ] **Step 7: Document** the directive, the three blocks and their sizes in `design-language.md`.
+- [ ] **Step 8: Commit** `feat(#3287): the biggest card titles shrink to three lines`
+
+### Task 6: Real render and gates
 
 - [ ] **Step 1:** Render the real page with stubbed data: airy and boxed magazine and the list layout, phone (390 px) and desktop, light and dark, rising story first with a 240 px picture. Measure the text contrast of `--warning` at `--fs-xs` on each background and report any value below 4.5:1. Send the screenshots to Lars and wait for his go.
 - [ ] **Step 2:** Final whole-branch review, then `/simplify`.
