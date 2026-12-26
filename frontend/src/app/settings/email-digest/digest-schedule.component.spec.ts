@@ -593,6 +593,19 @@ describe('DigestScheduleComponent', () => {
           expect(status()).toContain(texts.imageCheck.running);
         });
 
+        it('leaves the focus on the status once the button is gone', () => {
+          fixture = mount(userWithDigest({ imageBaseUrl: null }));
+          choose('digest-images', 'linked');
+          finish(checks[0], 'no_answer');
+          again()!.focus();
+
+          again()!.click();
+          fixture.detectChanges();
+
+          expect(again()).toBeNull();
+          expect(document.activeElement).toBe(control('digest-image-check'));
+        });
+
         it('is offered neither while a check runs nor for an address that works', () => {
           fixture = mount(user());
           choose('digest-images', 'linked');

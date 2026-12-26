@@ -22,7 +22,7 @@
   />
 </app-settings-row>
 
-<div role="status" data-testid="digest-image-check">
+<div #statusBox class="status" role="status" tabindex="-1" data-testid="digest-image-check">
   @if (checkStatus(); as status) {
     @let text = 'settings.emailDigest.imageCheck.' + status | transloco;
     @if (status === 'running' || status === 'works') {
@@ -39,7 +39,7 @@
           size="sm"
           data-testid="digest-image-check-again"
           [disabled]="disabled()"
-          (click)="checkAgain()"
+          (click)="checkAgain(statusBox)"
         >
           {{ 'settings.emailDigest.imageCheckAgain' | transloco }}
         </app-button>

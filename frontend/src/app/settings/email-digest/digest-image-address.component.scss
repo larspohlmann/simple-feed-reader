@@ -19,6 +19,11 @@
   @include field-width.url-field;
 }
 
+// Takes the focus from the button "Check again" removes (#3269); a mouse user must see no ring.
+.status:focus {
+  outline: none;
+}
+
 @media (width <= bp.$bp-sm) {
   .warning {
     flex-wrap: wrap;

@@ -60,8 +60,9 @@ export class DigestImageAddressComponent {
     if (!this.invalid()) this.save(parseImageAddress(this.typed()));
   }
 
-  protected checkAgain(): void {
+  protected checkAgain(statusBox: HTMLElement): void {
     this.check.start(this.digest.imageBaseUrl());
+    statusBox.focus();
   }
 
   private save(address: string | null): void {
