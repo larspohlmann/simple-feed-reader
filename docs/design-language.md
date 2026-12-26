@@ -563,10 +563,12 @@ in the list it is the head of its first article card: `magazine-block` sets
 `--card-radius-top: 0` and `--card-lead` on that card, so its top edge is the
 hairline and a text-first block (`magazine-card.padding`) opens with
 `--card-lead` more. Hero and wide start with their image and take no lead.
-Every chrome block but quote takes its states from `magazine-card.card-states`: the
+Every chrome block takes its states from `magazine-card.card-states`: the
 hover rim, the title's hover underline and a
-post's `.title.post`. Quote keeps its own pull-quote underline, compact its hover
-background. Every block and the list row open their entry through `[appOpensEntry]`
+post's `.title.post`. The underline is `magazine-card.opener-hover`, on quote's
+pull quote instead of a title, and compact includes it beside its hover background;
+it marks what a click on the card opens, so it stays off while the pointer is on a
+link or button inside the card (#3272). Every block and the list row open their entry through `[appOpensEntry]`
 (`reader/list/opens-entry.directive.ts`).
 Every list title, thread reply and quoted post renders its words through `<app-social-text>`
 (`reader/social-text/`): a hashtag or mention reads `--text-muted`, so the sentence leads.
@@ -1397,6 +1399,7 @@ clicked option; the consumer owns the selection and passes it back as
 | `counts` | `Partial<Record<T, number>>` | `{}` — a number shown after an option's label, such as how many items a tab holds |
 | `links` | `Readonly<Record<T, Params>> \| null` | `null` — link mode: each option is a link merging these query params into the URL |
 | `compact` | `boolean` | `false` — tighter padding, no wrap; for many short options (offline cache size) |
+| `size` | `'sm' \| 'md'` | `'sm'`; `md` is as tall as a field, for a switch that heads a list (Settings → Rules) |
 
 ```html
 <app-segmented-choice
@@ -1723,6 +1726,7 @@ the item that creates one stays in view below them.
 | `(pick)` | `T` | — what the reader picked; the owner sets `value` to it |
 | `ariaLabel` | `string` (required) | — already translated; the field's name |
 | `placeholder` | `string` | `''` |
+| `align` | `'start' \| 'end'` | `'start'`; `end` for a field at the right edge of its panel |
 | `createLabel` | `string \| null` | `null` — the last item's text; without it there is no such item |
 | `createNameLabel`, `createNameMax` | `string`, `number \| null` | `''`, `null` — the name field's placeholder and name, and its longest value |
 | `creating` | `boolean` | `false` — the owner is creating the option |
@@ -1792,7 +1796,7 @@ checklist is one part among three, sets all of them.
 
 `LabelMenu.open(entry, anchor, actions)` puts labels on an entry and takes them
 off. On a fine pointer it opens `app-label-menu-panel` as a popover at `anchor`
-(`TOOLBAR_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
+(`END_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
 above them from nine labels on, a "Show more" item past six labels (`cappedRows`, below), and a "New label…" item that turns into a name
 field (Enter creates and attaches; a taken name toasts and keeps the field). On
 a coarse pointer it opens the `<app-action-sheet>` with an `ActionSheetCheck` per

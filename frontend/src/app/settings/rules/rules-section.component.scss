@@ -1,5 +1,5 @@
 @use '../../theme/explanation';
-@use '../../theme/tap-target';
+@use '../../theme/breakpoints' as bp;
 
 .bar {
   display: flex;
@@ -7,38 +7,20 @@
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--panel-inset-x);
+  padding: var(--space-3) var(--panel-inset-x);
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-sm);
 }
 
-.chips {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
+.sort {
+  --field-rim-base: var(--border-strong);
 }
 
-.sort-label {
-  color: var(--text-muted);
-}
-
-.chip {
-  position: relative;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-
-  @include tap-target.coarse-hit-area;
-}
-
-.chip[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+@media (width <= bp.$bp-sm) {
+  .filter,
+  .sort {
+    display: flex;
+    flex: 1 1 100%;
+  }
 }
 
 .empty {

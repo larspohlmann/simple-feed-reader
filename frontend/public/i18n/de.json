@@ -364,16 +364,10 @@
       },
       "sort": {
         "label": "Sortieren",
-        "name": "Name",
-        "matches": "Treffer",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
-        "matchesAscending": "↑",
-        "matchesDescending": "↓",
-        "nameAscendingSpoken": ", A bis Z",
-        "nameDescendingSpoken": ", Z bis A",
-        "matchesAscendingSpoken": ", wenigste zuerst",
-        "matchesDescendingSpoken": ", meiste zuerst"
+        "nameAscending": "Name A–Z",
+        "nameDescending": "Name Z–A",
+        "matchesDescending": "Meiste Treffer",
+        "matchesAscending": "Wenigste Treffer"
       },
       "count": {
         "mute": "Ausgeblendet: {{count}}",

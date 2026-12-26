@@ -13,7 +13,7 @@ import { ActionSheet } from '../../shared/action-sheet/action-sheet.service';
 import {
   CORNER_MENU_POSITIONS,
   MENU_VIEWPORT_MARGIN,
-  TOOLBAR_MENU_POSITIONS,
+  END_MENU_POSITIONS,
 } from '../../shared/menu-keys';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { LayoutService } from '../layout.service';
@@ -43,7 +43,7 @@ export class LabelMenu {
   private popover: OverlayRef | null = null;
 
   open(entry: EntryDto, anchor: HTMLElement, actions: EntryActionHandler): void {
-    this.openRow(new LabelledRow(this.rows, entry, actions), anchor, TOOLBAR_MENU_POSITIONS);
+    this.openRow(new LabelledRow(this.rows, entry, actions), anchor, END_MENU_POSITIONS);
   }
 
   /** As `open`, with the popover beside the trigger rather than under it: for a corner disc at the pane's foot. */

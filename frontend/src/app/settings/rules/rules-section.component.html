@@ -16,46 +16,26 @@
 
     @if (showsBar()) {
       <div class="bar" data-testid="rules-bar">
-        <div
-          class="chips"
-          role="group"
+        <app-segmented-choice
+          class="filter"
           data-testid="rules-filter"
-          [attr.aria-label]="'settings.rules.filterRules' | transloco"
-        >
-          @for (option of filters; track option) {
-            <button
-              type="button"
-              class="chip"
-              [attr.data-testid]="'rules-filter-' + option"
-              [attr.aria-pressed]="filter() === option"
-              (click)="pickFilter(option)"
-            >
-              {{ 'settings.rules.filter.' + option | transloco }} {{ filterCounts()[option] }}
-            </button>
-          }
-        </div>
-        <div class="chips" role="group" data-testid="rules-sort" aria-labelledby="rules-sort-label">
-          <span class="sort-label" id="rules-sort-label">{{
-            'settings.rules.sort.label' | transloco
-          }}</span>
-          @for (key of sortKeys; track key) {
-            <button
-              type="button"
-              class="chip"
-              [attr.data-testid]="'rules-sort-' + key"
-              [attr.aria-pressed]="order().by === key"
-              (click)="pickSort(key)"
-            >
-              {{ 'settings.rules.sort.' + key | transloco }}
-              @if (order().by === key) {
-                @let direction =
-                  'settings.rules.sort.' + key + (order().descending ? 'Descending' : 'Ascending');
-                <span aria-hidden="true">{{ direction | transloco }}</span>
-                <span class="sr-only">{{ direction + 'Spoken' | transloco }}</span>
-              }
-            </button>
-          }
-        </div>
+          size="md"
+          ariaLabelKey="settings.rules.filterRules"
+          labelPrefix="settings.rules.filter."
+          [options]="filters"
+          [selected]="filter()"
+          [counts]="filterCounts()"
+          (pick)="pickedFilter.set($event)"
+        />
+        <app-menu-select
+          class="sort"
+          data-testid="rules-sort"
+          align="end"
+          [ariaLabel]="'settings.rules.sort.label' | transloco"
+          [options]="sortOptions()"
+          [value]="order()"
+          (pick)="order.set($event)"
+        />
       </div>
     }
 

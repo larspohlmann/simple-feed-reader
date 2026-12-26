@@ -1,8 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { aLabelTally, heldLabels } from '../../../testing/label-testing';
@@ -23,8 +25,10 @@ import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
+import { MenuSelectComponent } from '../../shared/menu-select/menu-select.component';
 import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
 import { RuleChange, RuleDto } from './rules-api';
+import { RulesOrder } from './rules-order';
 import { RulesSectionComponent } from './rules-section.component';
 import { WATCH_POLL_MS } from '../watched-list';
 
@@ -119,9 +123,31 @@ describe('RulesSectionComponent', () => {
     textWithout(element, '[aria-hidden="true"]');
   const lineOf = (row: HTMLElement): string => textOf(row.querySelector('.row-desc'));
 
-  const chip = (testId: string): HTMLButtonElement => find<HTMLButtonElement>(testId)!;
-  function pick(testId: string): void {
-    chip(testId).click();
+  const filterButtons = (): HTMLButtonElement[] =>
+    Array.from(find('rules-filter')!.querySelectorAll('button'));
+  function pickFilter(filter: 'all' | 'mute' | 'label'): void {
+    filterButtons()[['all', 'mute', 'label'].indexOf(filter)].click();
+    fixture.detectChanges();
+  }
+
+  const overlays = (): HTMLElement => TestBed.inject(OverlayContainer).getContainerElement();
+  const sortMenu = (): HTMLButtonElement => find('rules-sort')!.querySelector('[role="combobox"]')!;
+  const sortedBy = (): string => spokenText(sortMenu());
+  const sortOptions = (): HTMLElement[] =>
+    Array.from(overlays().querySelectorAll<HTMLElement>('[role="option"]'));
+  function openSortMenu(): void {
+    sortMenu().click();
+    fixture.detectChanges();
+  }
+  function sortLabels(): string[] {
+    openSortMenu();
+    return sortOptions().map(textOf);
+  }
+  function pickSort(label: string): void {
+    openSortMenu();
+    sortOptions()
+      .find((option) => textOf(option) === label)!
+      .click();
     fixture.detectChanges();
   }
 
@@ -159,6 +185,7 @@ describe('RulesSectionComponent', () => {
     localStorage.clear();
     http.verify();
     jest.useRealTimers();
+    TestBed.inject(OverlayContainer).ngOnDestroy();
   });
 
   it('lists the rules of every kind and action together', () => {
@@ -211,12 +238,12 @@ describe('RulesSectionComponent', () => {
     expect(terms()).toEqual(['climate*', 'crypto']);
   });
 
-  it.each<[string, RuleDto, string]>([
+  it.each<['mute' | 'label', RuleDto, string]>([
     ['mute', aLabelRule(), 'No mute rules yet.'],
     ['label', aRule(), 'No label rules yet.'],
   ])('says which rules are missing under the %s filter', (filter, rule, text) => {
     mount([rule, { ...rule, id: 9, term: 'other' }]);
-    pick(`rules-filter-${filter}`);
+    pickFilter(filter);
 
     expect(textOf(find('rules-empty'))).toBe(text);
   });
@@ -349,7 +376,7 @@ describe('RulesSectionComponent', () => {
   describe('the link to every muted post', () => {
     it('stands under the list while there is a mute rule, whatever the filter shows', () => {
       mount([aRule(), aLabelRule()]);
-      pick('rules-filter-label');
+      pickFilter('label');
       const link = find('rules-show-all');
 
       expect(textOf(link)).toBe('Show all muted posts');
@@ -365,46 +392,47 @@ describe('RulesSectionComponent', () => {
 
   describe('filtering', () => {
     const pressed = (): string[] =>
-      ['all', 'mute', 'label'].filter(
-        (filter) => chip(`rules-filter-${filter}`).getAttribute('aria-pressed') === 'true',
-      );
+      filterButtons()
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map(textOf);
 
     it('numbers each filter and starts with all rules', () => {
       mount([aRule(), aRule({ id: 3, term: 'ai' }), aLabelRule()]);
 
-      expect(
-        ['all', 'mute', 'label'].map((filter) => textOf(chip(`rules-filter-${filter}`))),
-      ).toEqual(['All 3', 'Mute 2', 'Label 1']);
-      expect(pressed()).toEqual(['all']);
+      expect(filterButtons().map(textOf)).toEqual(['All 3', 'Mute 2', 'Label 1']);
+      expect(pressed()).toEqual(['All 3']);
     });
 
     it('narrows the list to one action', () => {
       mount([aRule(), aLabelRule()]);
 
-      pick('rules-filter-label');
+      pickFilter('label');
       expect(terms()).toEqual(['climate*']);
-      expect(pressed()).toEqual(['label']);
+      expect(pressed()).toEqual(['Label 1']);
 
-      pick('rules-filter-mute');
+      pickFilter('mute');
       expect(terms()).toEqual(['crypto']);
 
-      pick('rules-filter-all');
+      pickFilter('all');
       expect(terms()).toEqual(['climate*', 'crypto']);
     });
 
-    it('names both groups of the bar', () => {
+    it('names the filter group', () => {
+      mount([aRule(), aLabelRule()]);
+      const group = find('rules-filter')!.querySelector('[role="group"]');
+
+      expect(group?.getAttribute('aria-label')).toBe('Filter rules');
+    });
+
+    it('gives the switch its larger look', () => {
       mount([aRule(), aLabelRule()]);
 
-      expect(find('rules-filter')?.getAttribute('role')).toBe('group');
-      expect(find('rules-filter')?.getAttribute('aria-label')).toBe('Filter rules');
-      expect(find('rules-sort')?.getAttribute('role')).toBe('group');
-      const labelledBy = find('rules-sort')?.getAttribute('aria-labelledby');
-      expect(textOf(root().querySelector(`[id="${labelledBy}"]`))).toBe('Sort');
+      expect(find('rules-filter')!.querySelector('.seg')!.classList).toContain('md');
     });
 
     it('lists the last rule even when the filter left without its bar would hide it', () => {
       mount([aRule(), aLabelRule()]);
-      pick('rules-filter-label');
+      pickFilter('label');
       editButton(rows()[0]).click();
       closeDialog({ type: 'removed', ruleId: 2 });
 
@@ -414,60 +442,55 @@ describe('RulesSectionComponent', () => {
   });
 
   describe('sorting', () => {
-    const counts = (): string[] =>
-      rows().map((row) => /\d+ hidden/.exec(row.textContent ?? '')?.[0] ?? '');
+    it('offers four orders and opens sorted by name, A to Z', () => {
+      mount([aRule({ id: 1, term: 'crypto' }), aRule({ id: 2, term: 'Ai' })]);
 
-    it('opens sorted by name, A to Z', () => {
-      mount([
-        aRule({ id: 1, term: 'crypto' }),
-        aRule({ id: 2, term: 'Ai' }),
-        aRule({ id: 3, term: 'bitcoin' }),
-      ]);
-
-      expect(terms()).toEqual(['Ai', 'bitcoin', 'crypto']);
-      expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
-      expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('false');
-      expect(textOf(chip('rules-sort-name'))).toBe('Name A–Z');
-      expect(spokenText(chip('rules-sort-name'))).toBe('Name, A to Z');
-      expect(chip('rules-sort-matches').textContent?.trim()).toBe('Matches');
+      expect(sortMenu().getAttribute('aria-label')).toBe('Sort');
+      expect(sortedBy()).toBe('Name A–Z');
+      expect(sortLabels()).toEqual(['Name A–Z', 'Name Z–A', 'Most matches', 'Fewest matches']);
+      expect(terms()).toEqual(['Ai', 'crypto']);
     });
 
-    it('sorts by matches, most first', () => {
+    it('opens the menu flush with the end edge of its field', () => {
+      mount([aRule(), aLabelRule()]);
+
+      const menu = fixture.debugElement.query(By.directive(MenuSelectComponent));
+      expect((menu.componentInstance as MenuSelectComponent<RulesOrder>).align()).toBe('end');
+    });
+
+    it.each([
+      ['Name A–Z', ['a', 'b', 'c']],
+      ['Name Z–A', ['c', 'b', 'a']],
+      ['Most matches', ['b', 'c', 'a']],
+      ['Fewest matches', ['a', 'c', 'b']],
+    ])('sorts by %s', (label, expected) => {
       mount([
         aRule({ id: 1, term: 'a', matchCount: 3 }),
         aRule({ id: 2, term: 'b', matchCount: 9 }),
         aRule({ id: 3, term: 'c', matchCount: 5 }),
       ]);
-      pick('rules-sort-matches');
+      pickSort(label);
 
-      expect(counts()).toEqual(['9 hidden', '5 hidden', '3 hidden']);
-      expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('true');
-      expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('false');
+      expect(terms()).toEqual(expected);
+      expect(sortedBy()).toBe(label);
     });
 
-    it('reverses the names on a second tap, and says so', () => {
+    it('keeps the order when the current one is picked again', () => {
       mount([aRule({ id: 1, term: 'a' }), aRule({ id: 2, term: 'b' })]);
-      pick('rules-sort-name');
+      pickSort('Name Z–A');
+      pickSort('Name Z–A');
 
       expect(terms()).toEqual(['b', 'a']);
-      expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
-      expect(textOf(chip('rules-sort-name'))).toBe('Name Z–A');
-      expect(spokenText(chip('rules-sort-name'))).toBe('Name, Z to A');
+      expect(sortMenu().getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('reverses the matches on a second tap, and says so', () => {
-      mount([
-        aRule({ id: 1, term: 'a', matchCount: 9 }),
-        aRule({ id: 2, term: 'b', matchCount: 3 }),
-      ]);
-      pick('rules-sort-matches');
-      expect(textOf(chip('rules-sort-matches'))).toBe('Matches ↓');
-      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, most first');
-      pick('rules-sort-matches');
+    it('names the orders in the language the account brings', () => {
+      mount([aRule(), aLabelRule()]);
+      pickSort('Most matches');
+      TestBed.inject(LanguageService).adopt('de');
+      fixture.detectChanges();
 
-      expect(terms()).toEqual(['b', 'a']);
-      expect(textOf(chip('rules-sort-matches'))).toBe('Matches ↑');
-      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, fewest first');
+      expect(sortedBy()).toBe('Meiste Treffer');
     });
 
     it('keeps the sort when the filter changes', () => {
@@ -476,8 +499,8 @@ describe('RulesSectionComponent', () => {
         aRule({ id: 3, term: 'b', matchCount: 9 }),
         aLabelRule({ id: 2, term: 'c' }),
       ]);
-      pick('rules-sort-matches');
-      pick('rules-filter-mute');
+      pickSort('Most matches');
+      pickFilter('mute');
 
       expect(terms()).toEqual(['b', 'a']);
     });
@@ -625,8 +648,8 @@ describe('RulesSectionComponent', () => {
         aLabelRule({ id: 2, term: 'b', matchCount: 4 }),
         aRule({ id: 3 }),
       ]);
-      pick('rules-filter-label');
-      pick('rules-sort-matches');
+      pickFilter('label');
+      pickSort('Most matches');
       expect(terms()).toEqual(['b', 'a']);
       jest.advanceTimersByTime(WATCH_POLL_MS);
       http.expectOne(URL).flush({

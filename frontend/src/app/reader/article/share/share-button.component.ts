@@ -26,7 +26,7 @@ import { MenuCheckboxComponent } from '../../../shared/menu-checkbox/menu-checkb
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { openExternal } from '../../../shared/open-external';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
-import { MENU_VIEWPORT_MARGIN, TOOLBAR_MENU_POSITIONS, stepMenu } from '../../../shared/menu-keys';
+import { MENU_VIEWPORT_MARGIN, END_MENU_POSITIONS, stepMenu } from '../../../shared/menu-keys';
 import { SharingService } from '../../../core/preferences/sharing.service';
 import { SocialNetworkName } from '../../../core/social-network';
 import { LayoutService } from '../../layout.service';
@@ -54,7 +54,7 @@ import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 export type ShareButtonAppearance = 'toolbar' | 'corner' | 'compact';
 
 const POSITIONS: Record<ShareButtonAppearance, ConnectedPosition[]> = {
-  toolbar: TOOLBAR_MENU_POSITIONS,
+  toolbar: END_MENU_POSITIONS,
   corner: [
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
   ],
