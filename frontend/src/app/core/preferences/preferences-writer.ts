@@ -36,7 +36,7 @@ export const PREFERENCES_WRITER = new InjectionToken<PreferencesWriter>('PREFERE
 });
 
 export interface WriteOutcome {
-  readonly failed: WritableSignal<boolean>;
+  readonly failed: Pick<WritableSignal<boolean>, 'set'>;
   readonly onSaved?: () => void;
 }
 

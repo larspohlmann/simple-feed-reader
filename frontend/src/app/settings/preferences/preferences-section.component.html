@@ -79,7 +79,7 @@
         (toggled)="setTraitHidden('youtube_short', $event)"
       />
     </app-settings-row>
-    @if (preferences.hiddenTraitsSaveFailed()) {
+    @if (preferences.hiddenTraitsSaveFailed().youtube_short) {
       <app-error-banner class="state" [message]="'settings.hideShortsSaveFailed' | transloco" />
     }
 

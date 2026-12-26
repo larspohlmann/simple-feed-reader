@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
+import { EntryTrait } from '../../core/preferences/entry-trait';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { PREFERENCES_WRITER } from '../../core/preferences/preferences-writer';
@@ -240,5 +241,15 @@ describe('PreferencesSectionComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain(en.settings.hideShortsSaveFailed);
     expect(hiddenEntriesReload.reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves the Shorts row without a banner when another trait could not be saved', () => {
+    const fixture = mount();
+    jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write').mockReturnValue(of(false));
+
+    preferences.setTraitHidden('podcast' as EntryTrait, true, jest.fn());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain(en.settings.hideShortsSaveFailed);
   });
 });

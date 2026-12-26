@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CurrentUser, UserPreferences } from '../auth/auth.service';
 import { Observable, of } from 'rxjs';
-import { HiddenTraits } from './entry-trait';
+import { EntryTrait, HiddenTraits } from './entry-trait';
 import { PREFERENCES_WRITER, PreferencesWriter, ReadingPreferences } from './preferences-writer';
 import { PreferencesService } from './preferences.service';
 import { SHARING_EVERYTHING } from './sharing';
@@ -328,7 +328,7 @@ describe('PreferencesService', () => {
       expect(preferencesService.hiddenTraits()).toEqual({ youtube_short: true });
       expect(writer.written).toEqual([{ hiddenTraits: { youtube_short: true } }]);
       expect(onSaved).toHaveBeenCalledTimes(1);
-      expect(preferencesService.hiddenTraitsSaveFailed()).toBe(false);
+      expect(preferencesService.hiddenTraitsSaveFailed().youtube_short).toBe(false);
     });
 
     it('keeps the other traits the account sent', () => {
@@ -351,7 +351,7 @@ describe('PreferencesService', () => {
       preferencesService.setTraitHidden('youtube_short', true, onSaved);
 
       expect(preferencesService.hiddenTraits()).toEqual({ youtube_short: true });
-      expect(preferencesService.hiddenTraitsSaveFailed()).toBe(true);
+      expect(preferencesService.hiddenTraitsSaveFailed().youtube_short).toBe(true);
       expect(onSaved).not.toHaveBeenCalled();
     });
 
@@ -382,7 +382,47 @@ describe('PreferencesService', () => {
       preferencesService.reset();
 
       expect(preferencesService.hiddenTraits()).toEqual({});
-      expect(preferencesService.hiddenTraitsSaveFailed()).toBe(false);
+      expect(preferencesService.hiddenTraitsSaveFailed()).toEqual({});
+    });
+
+    const podcast = 'podcast' as EntryTrait;
+
+    it('keeps the failed save of one trait when another is saved', () => {
+      const preferencesService = service();
+      writer.result = false;
+      preferencesService.setTraitHidden('youtube_short', true, jest.fn());
+
+      writer.result = true;
+      preferencesService.setTraitHidden(podcast, true, jest.fn());
+
+      expect(preferencesService.hiddenTraitsSaveFailed()).toEqual({
+        youtube_short: true,
+        podcast: false,
+      });
+    });
+
+    it('flags only the trait whose save failed', () => {
+      const preferencesService = service();
+      preferencesService.setTraitHidden('youtube_short', true, jest.fn());
+
+      writer.result = false;
+      preferencesService.setTraitHidden(podcast, true, jest.fn());
+
+      expect(preferencesService.hiddenTraitsSaveFailed()).toEqual({
+        youtube_short: false,
+        podcast: true,
+      });
+    });
+
+    it('forgets every failed save at a sign-out', () => {
+      writer.result = false;
+      const preferencesService = service();
+      preferencesService.setTraitHidden('youtube_short', true, jest.fn());
+      preferencesService.setTraitHidden(podcast, true, jest.fn());
+
+      preferencesService.reset();
+
+      expect(preferencesService.hiddenTraitsSaveFailed()).toEqual({});
     });
   });
 });

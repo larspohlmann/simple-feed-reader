@@ -3,7 +3,7 @@ import { CurrentUser } from '../auth/auth.service';
 import { TokenStore } from '../auth/token.store';
 import { userIdClaim } from '../auth/user-id-claim';
 import { EntryTrait, HiddenTraits } from './entry-trait';
-import { PREFERENCES_WRITER, writeTracked } from './preferences-writer';
+import { PREFERENCES_WRITER, WriteOutcome, writeTracked } from './preferences-writer';
 import { readDeviceValue, userDeviceKey, writeDeviceValue } from './user-device-storage';
 
 const TRENDING_ENABLED = 'trending-enabled';
@@ -62,7 +62,8 @@ export class PreferencesService {
 
   private readonly hidden = signal<HiddenTraits>({});
   readonly hiddenTraits = this.hidden.asReadonly();
-  readonly hiddenTraitsSaveFailed = signal(false);
+  private readonly hiddenFailures = signal<HiddenTraits>({});
+  readonly hiddenTraitsSaveFailed = this.hiddenFailures.asReadonly();
 
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
@@ -97,7 +98,7 @@ export class PreferencesService {
     writeTracked(
       this.writer,
       { hiddenTraits: { [trait]: hidden } },
-      { failed: this.hiddenTraitsSaveFailed, onSaved },
+      { failed: this.hiddenTraitFailure(trait), onSaved },
     );
   }
 
@@ -132,7 +133,13 @@ export class PreferencesService {
     this.linkMenuEnabled.set(false);
     this.articleLinkMenuSaveFailed.set(false);
     this.hidden.set({});
-    this.hiddenTraitsSaveFailed.set(false);
+    this.hiddenFailures.set({});
+  }
+
+  private hiddenTraitFailure(trait: EntryTrait): WriteOutcome['failed'] {
+    return {
+      set: (failed) => this.hiddenFailures.update((traits) => ({ ...traits, [trait]: failed })),
+    };
   }
 
   private applyTrending(enabled: boolean): void {
