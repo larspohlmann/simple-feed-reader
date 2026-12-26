@@ -16,7 +16,5 @@ export class DigestAvailabilityService {
     return 'ready';
   });
 
-  readonly digestOn = computed(
-    () => (this.auth.user()?.mail.enabled ?? false) && this.digest.enabled(),
-  );
+  readonly digestOn = computed(() => this.state() !== 'mailDisabled' && this.digest.enabled());
 }

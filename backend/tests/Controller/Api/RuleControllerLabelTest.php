@@ -15,6 +15,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RecordsQueries;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\RequestsRules;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +27,7 @@ final class RuleControllerLabelTest extends ApiTestCase
     use MutesEntries;
     use NamesLabels;
     use RecordsQueries;
+    use ReloadsEntities;
     use RequestsRules;
 
     private KernelBrowser $client;
@@ -107,9 +109,7 @@ final class RuleControllerLabelTest extends ApiTestCase
         self::assertIsInt($ruleId);
         $bounds = $this->readBackfillBounds($ruleId);
         $labelRows = $this->findLabelRows($this->label);
-        $feed = $this->entityManager->find(Feed::class, $this->feed->requireId());
-        self::assertInstanceOf(Feed::class, $feed);
-        $this->persistEntry($feed, 'Election recount');
+        $this->persistEntry($this->reload($this->feed), 'Election recount');
 
         foreach ([true, false] as $includeInDigest) {
             $body = $this->buildLabelBody() + ['includeInDigest' => $includeInDigest];
