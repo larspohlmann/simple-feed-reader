@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Service\Outbound\Mail\Digest;
 
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageGroupModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use Psr\Clock\ClockInterface;
 use Twig\Environment;
 
-/** Shapes a capped DigestPageModel into the context of templates/emails/digest/, which own the markup and styles. */
+/** Shapes a DigestModel into the context of templates/emails/digest/, which own the markup and styles. */
 final readonly class DigestHtmlRenderer
 {
     public const string LOGO_CID = 'digestlogo';
@@ -23,61 +24,78 @@ final readonly class DigestHtmlRenderer
     ) {
     }
 
-    public function render(DigestPageModel $page, DigestImageSetModel $images, string $locale): string
+    public function render(DigestModel $model, DigestImageSetModel $images, string $locale): string
     {
         $dateFormatter = new \IntlDateFormatter($locale, \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT, 'UTC');
-        $group = fn (DigestPageGroupModel $group): array => $this->group($group, $images, $dateFormatter);
+        $part = fn (DigestPartModel $part): array => $this->buildPartContext($part, $images, $dateFormatter);
 
         return $this->twig->render('emails/digest/digest.html.twig', [
             'locale' => $locale,
-            'today' => $this->today($locale),
-            'totalCount' => $page->totalCount,
+            'today' => $this->formatToday($locale),
+            'totalCount' => $model->totalCount,
             'logoCid' => self::LOGO_CID,
-            'openReaderUrl' => $page->openReaderUrl,
+            'openReaderUrl' => $model->openReaderUrl,
             'settingsUrl' => $this->links->settingsUrl(),
-            'groups' => array_map($group, $page->groups),
+            'parts' => array_map($part, $model->parts),
         ]);
     }
 
     /** @return array<string, mixed> */
-    private function group(
-        DigestPageGroupModel $group,
+    private function buildPartContext(
+        DigestPartModel $part,
         DigestImageSetModel $images,
         \IntlDateFormatter $dateFormatter,
     ): array {
-        $card = fn (DigestEntryModel $card): array => $this->card($card, $images, $dateFormatter);
+        $group = fn (DigestGroupModel $group): array => $this->buildGroupContext($group, $images, $dateFormatter);
 
         return [
-            'title' => $group->title,
-            'totalCount' => $group->totalCount,
-            'remaining' => $group->remaining,
-            'moreUrl' => $group->moreUrl,
-            'cards' => array_map($card, $group->cards),
+            'titleKey' => $part->titleKey,
+            'groups' => array_map($group, $part->groups),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function card(DigestEntryModel $card, DigestImageSetModel $images, \IntlDateFormatter $dateFormatter): array
-    {
+    private function buildGroupContext(
+        DigestGroupModel $group,
+        DigestImageSetModel $images,
+        \IntlDateFormatter $dateFormatter,
+    ): array {
+        $card = fn (DigestEntryModel $card): array => $this->buildCardContext($card, $images, $dateFormatter);
+
+        return [
+            'title' => $group->title,
+            'totalCount' => $group->totalCount,
+            'remaining' => $group->countRemaining(),
+            'moreUrl' => $group->moreUrl,
+            'cards' => array_map($card, $group->entries),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function buildCardContext(
+        DigestEntryModel $card,
+        DigestImageSetModel $images,
+        \IntlDateFormatter $dateFormatter,
+    ): array {
         return [
             'title' => $card->headline(),
             'feedName' => $card->feedName,
             'shortDescription' => $card->shortDescription,
             'url' => $card->url,
-            'when' => $this->when($card->publishedAt, $dateFormatter),
+            'when' => $this->formatPublishedAt($card->publishedAt, $dateFormatter),
             'imageCid' => $images->findCid($card->imageUrl),
             'faviconCid' => $images->findCid($card->faviconUrl),
         ];
     }
 
-    private function today(string $locale): string
+    private function formatToday(string $locale): string
     {
         $formatter = new \IntlDateFormatter($locale, \IntlDateFormatter::FULL, \IntlDateFormatter::NONE, 'UTC');
 
         return (string) $formatter->format($this->clock->now());
     }
 
-    private function when(?\DateTimeImmutable $publishedAt, \IntlDateFormatter $dateFormatter): string
+    private function formatPublishedAt(?\DateTimeImmutable $publishedAt, \IntlDateFormatter $dateFormatter): string
     {
         return $publishedAt === null ? '' : (string) $dateFormatter->format($publishedAt);
     }

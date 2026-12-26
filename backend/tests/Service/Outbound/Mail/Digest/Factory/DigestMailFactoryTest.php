@@ -12,14 +12,15 @@ use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInte
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
+use App\Tests\Support\BuildsDigestParts;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\UnsavedUserSettings;
@@ -30,6 +31,8 @@ use Symfony\Component\Translation\Translator;
 
 final class DigestMailFactoryTest extends TestCase
 {
+    use BuildsDigestParts;
+
     private function factory(DigestImageSetModel $set): DigestMailFactory
     {
         $translator = new Translator('en');
@@ -43,7 +46,6 @@ final class DigestMailFactoryTest extends TestCase
         $embedder->method('embed')->willReturn($set);
 
         return new DigestMailFactory(
-            new DigestPageFactory(),
             $embedder,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
@@ -69,9 +71,37 @@ final class DigestMailFactoryTest extends TestCase
             null,
         );
 
-        $group = new DigestGroupModel('rust', 1, [$entry], false, 'https://reader.example/?q=rust');
+        $group = new DigestGroupModel('rust', 1, [$entry], 'https://reader.example/?q=rust');
 
-        return new DigestModel([$group], 1, 'https://reader.example/');
+        return new DigestModel([self::buildPart($group)], 1, 'https://reader.example/');
+    }
+
+    public function testBothFormatsShowTheSameArticles(): void
+    {
+        $urls = array_map(static fn (int $index): string => 'https://reader.example/?entry=' . $index, range(101, 112));
+        $entries = array_map(
+            static fn (string $url): DigestEntryModel
+                => new DigestEntryModel('Post', 'Feed', '', $url, null, null, null),
+            $urls,
+        );
+        $model = new DigestModel(
+            [self::buildPart(
+                new DigestGroupModel('rust', 12, $entries, ''),
+                new DigestGroupModel('golang', 4, [], 'https://reader.example/?q=golang'),
+            )],
+            16,
+            '',
+        );
+
+        $email = $this->factory(new DigestImageSetModel([], []))
+            ->build($this->settings(DigestFormat::Html), $model);
+
+        foreach ($urls as $url) {
+            self::assertStringContainsString($url, (string) $email->getHtmlBody());
+            self::assertStringContainsString($url, (string) $email->getTextBody());
+        }
+        self::assertStringContainsString('golang (4)', (string) $email->getHtmlBody());
+        self::assertStringContainsString('golang (4)', (string) $email->getTextBody());
     }
 
     private function settings(DigestFormat $format): DigestSettings

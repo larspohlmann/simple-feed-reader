@@ -16,6 +16,9 @@ admin_pending_approval:
 digest:
     subject: 'Neu in deinen Feeds: %count% Einträge'
     intro: "Das sind die neuen Einträge aus deinen gespeicherten Suchen, gefolgten Stories und Regeln."
+    part_saved_searches: 'Gespeicherte Suchen'
+    part_followed_stories: 'Gefolgte Stories'
+    part_rules: 'Regeln'
     group_heading: '%title% (%count%)'
     more: '+ mehr → %url%'
     footer: 'Verwalte deinen Digest unter Einstellungen → E-Mail-Digest.'

@@ -13,13 +13,13 @@ use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailer;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
-use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
+use App\Tests\Support\BuildsDigestParts;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\UnsavedUserSettings;
@@ -33,6 +33,8 @@ use Symfony\Component\Translation\Translator;
 /** Wraps a real DigestMailFactory, which picks the message shape, and asserts what reaches the stubbed mailer. */
 final class DigestMailerTest extends TestCase
 {
+    use BuildsDigestParts;
+
     /** @var list<Email> */
     private array $sent = [];
     private DigestMailer $mailer;
@@ -57,7 +59,6 @@ final class DigestMailerTest extends TestCase
         $embedder->method('embed')->willReturn(new DigestImageSetModel([], []));
 
         $builder = new DigestMailFactory(
-            new DigestPageFactory(),
             $embedder,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
@@ -86,9 +87,9 @@ final class DigestMailerTest extends TestCase
                 null,
             ),
         ];
-        $group = new DigestGroupModel('rust', 1, $entries, false, '');
+        $group = new DigestGroupModel('rust', 1, $entries, '');
 
-        return new DigestModel([$group], 1, '');
+        return new DigestModel([self::buildPart($group)], 1, '');
     }
 
     private function settings(DigestFormat $format): DigestSettings

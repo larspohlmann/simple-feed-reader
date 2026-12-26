@@ -15,6 +15,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
+use App\Repository\EntryCopyRepository;
 use App\Repository\EntryListRepository;
 use App\Repository\RuleDigestRepository;
 use App\Repository\TrendingStoryFollowRepository;
@@ -22,13 +23,17 @@ use App\Service\Outbound\Mail\Digest\DigestComposer;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestSource\DigestSourceInterface;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestSectionModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
 use App\Tests\Support\FixedDigestSource;
 use App\Tests\Support\FixedPublicBaseUrl;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\TrendingFixtures;
 
@@ -36,7 +41,9 @@ use App\Tests\Support\TrendingFixtures;
 final class DigestComposerTest extends DbTestCase
 {
     use BuildsDigestComposer;
+    use MutesEntries;
     use NamesLabels;
+    use PersistsEntryCopies;
 
     private const int GONE = 999999;
 
@@ -64,51 +71,119 @@ final class DigestComposerTest extends DbTestCase
 
         $model = $this->composeFrom(
             new FixedDigestSource([self::section('Alpha', $third), self::section('Beta', $first)]),
-            new FixedDigestSource([self::section('Gamma', $second, $third)]),
+            new FixedDigestSource([self::section('Gamma', $second)]),
         );
 
         self::assertNotNull($model);
         self::assertSame(
-            ['Alpha' => ['Third'], 'Beta' => ['First'], 'Gamma' => ['Second', 'Third']],
+            ['Alpha' => ['Third'], 'Beta' => ['First'], 'Gamma' => ['Second']],
             self::titlesByGroup($model),
         );
-        self::assertSame(4, $model->totalCount);
-        self::assertSame('https://reader.example/more/Alpha', $model->groups[0]->moreUrl);
+        self::assertSame(3, $model->totalCount);
+        self::assertSame('https://reader.example/more/Alpha', self::collectGroups($model)[0]->moreUrl);
     }
 
-    public function testASectionShowsTenPostsAndCountsAll(): void
+    public function testASectionShowsTwentyPostsAndCountsAll(): void
     {
-        $posts = array_map(fn (int $index): Entry => $this->post('Post ' . $index), range(1, 12));
+        $posts = $this->posts(22);
 
         $model = $this->composeFrom(new FixedDigestSource([self::section('Alpha', ...$posts)]));
 
         self::assertNotNull($model);
-        self::assertSame(12, $model->totalCount);
-        self::assertSame(12, $model->groups[0]->totalCount);
-        self::assertTrue($model->groups[0]->hasMore);
+        self::assertSame(22, $model->totalCount);
+        self::assertSame(22, self::collectGroups($model)[0]->totalCount);
+        self::assertSame(2, self::collectGroups($model)[0]->countRemaining());
         self::assertSame(
-            ['Alpha' => array_map(static fn (int $index): string => 'Post ' . $index, range(1, 10))],
+            ['Alpha' => self::buildPostTitles(20)],
             self::titlesByGroup($model),
         );
     }
 
-    public function testASectionOfTenPostsHasNoMore(): void
+    public function testASectionOfTwentyPostsHasNoMore(): void
     {
-        $posts = array_map(fn (int $index): Entry => $this->post('Post ' . $index), range(1, 10));
-
-        $model = $this->composeFrom(new FixedDigestSource([self::section('Alpha', ...$posts)]));
+        $model = $this->composeFrom(new FixedDigestSource([self::section('Alpha', ...$this->posts(20))]));
 
         self::assertNotNull($model);
-        self::assertCount(10, $model->groups[0]->entries);
-        self::assertFalse($model->groups[0]->hasMore);
+        self::assertCount(20, self::collectGroups($model)[0]->entries);
+        self::assertSame(0, self::collectGroups($model)[0]->countRemaining());
+    }
+
+    public function testACopyFromAnotherFeedIsShownOnce(): void
+    {
+        [$entry, $copy] = $this->persistAddressCopies($this->user);
+
+        $this->assertShownOnce($entry, $copy);
+    }
+
+    public function testACrossPostIsShownOnce(): void
+    {
+        [$post, $crossPost] = $this->persistCrossPosts($this->user);
+
+        $this->assertShownOnce($post, $crossPost);
+    }
+
+    public function testAStoryKeepsAnArticleThatIsFarDownInASavedSearch(): void
+    {
+        $posts = $this->posts(9);
+
+        $model = $this->composeFrom(
+            new FixedDigestSource([self::section('Alpha', ...$posts)]),
+            new FixedDigestSource([self::section('Beta', $posts[8])]),
+        );
+
+        self::assertNotNull($model);
+        self::assertSame(
+            [
+                'Alpha' => self::buildPostTitles(8),
+                'Beta' => ['Post 9'],
+            ],
+            self::titlesByGroup($model),
+        );
+        self::assertSame(8, self::collectGroups($model)[0]->totalCount);
+        self::assertSame(9, $model->totalCount);
+    }
+
+    public function testASectionThatGotNoPlaceStaysWithItsCount(): void
+    {
+        $sections = array_map(
+            static fn (Entry $post): DigestSectionModel => self::section('Section ' . $post->requireId(), $post),
+            $this->posts(61),
+        );
+
+        $model = $this->composeFrom(new FixedDigestSource($sections));
+
+        self::assertNotNull($model);
+        self::assertCount(61, self::collectGroups($model));
+        self::assertSame([], self::collectGroups($model)[60]->entries);
+        self::assertSame(1, self::collectGroups($model)[60]->totalCount);
+        self::assertSame(61, $model->totalCount);
+    }
+
+    public function testASectionWhosePostsGoWhileTheMailIsBuiltIsLeftOut(): void
+    {
+        $going = $this->post('Going');
+        $goingId = $going->requireId();
+        $staying = $this->post('Staying');
+        $recorder = $this->queryRecorder();
+        $recorder->interruptBefore('entry_state', function () use ($goingId): void {
+            $this->entityManager->getConnection()->executeStatement('DELETE FROM entry WHERE id = ?', [$goingId]);
+        });
+
+        $model = $this->composeFrom(new FixedDigestSource([
+            self::sectionNaming('?view=gone', $goingId),
+            self::section('Beta', $staying),
+        ]));
+
+        self::assertNotNull($model);
+        self::assertSame(['Beta' => ['Staying']], self::titlesByGroup($model));
+        self::assertSame('https://reader.example/', $model->openReaderUrl);
     }
 
     public function testOneQueryLoadsOnlyThePostsTheSectionsShow(): void
     {
-        $posts = array_map(fn (int $index): Entry => $this->post('Post ' . $index), range(1, 12));
+        $posts = $this->posts(22);
         $others = [$this->post('Other 1'), $this->post('Other 2')];
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder = $this->queryRecorder();
         $recorder->reset();
 
         $this->composeFrom(
@@ -116,12 +191,17 @@ final class DigestComposerTest extends DbTestCase
             new FixedDigestSource([self::section('Gamma', $posts[0])]),
         );
 
-        $rowQueries = $recorder->queriesSelectingFrom('entry');
-        self::assertCount(1, $rowQueries);
+        $entryQueries = $recorder->queriesSelectingFrom('entry');
+        self::assertCount(2, $entryQueries);
         self::assertStringContainsString(
-            '.id IN (' . implode(', ', array_fill(0, 12, '?')) . ')',
-            $rowQueries[0],
-            'Ten of Alpha and two of Beta; Gamma repeats one.',
+            '.id IN (' . implode(', ', array_fill(0, 24, '?')) . ')',
+            $entryQueries[0],
+            'The copy keys of every post a section found.',
+        );
+        self::assertStringContainsString(
+            '.id IN (' . implode(', ', array_fill(0, 22, '?')) . ')',
+            $entryQueries[1],
+            'Twenty of Alpha and two of Beta; Gamma repeats one.',
         );
     }
 
@@ -131,7 +211,7 @@ final class DigestComposerTest extends DbTestCase
         $second = $this->post('Second')->requireId();
 
         $model = $this->composeFrom(new FixedDigestSource([
-            new DigestSectionModel('Alpha', 'more', [$second, self::GONE, $first]),
+            new DigestSectionModel('digest.part_rules', 'Alpha', 'more', [$second, self::GONE, $first]),
         ]));
 
         self::assertNotNull($model);
@@ -141,7 +221,7 @@ final class DigestComposerTest extends DbTestCase
     public function testASectionWhosePostsAreAllGoneIsLeftOut(): void
     {
         $model = $this->composeFrom(new FixedDigestSource([
-            new DigestSectionModel('Alpha', 'more', [self::GONE]),
+            new DigestSectionModel('digest.part_rules', 'Alpha', 'more', [self::GONE]),
             self::section('Beta', $this->post('Here')),
         ]));
 
@@ -152,13 +232,11 @@ final class DigestComposerTest extends DbTestCase
 
     public function testTheMailOpensThePageOfTheFirstSectionThatNamesOne(): void
     {
-        $post = $this->post('Post');
-
         $model = $this->composeFrom(
-            new FixedDigestSource([self::section('Alpha', $post)]),
+            new FixedDigestSource([self::section('Alpha', $this->post('First'))]),
             new FixedDigestSource([
-                self::sectionNaming('?view=beta', $post->requireId()),
-                self::sectionNaming('?view=gamma', $post->requireId()),
+                self::sectionNaming('?view=beta', $this->post('Second')->requireId()),
+                self::sectionNaming('?view=gamma', $this->post('Third')->requireId()),
             ]),
         );
 
@@ -176,6 +254,7 @@ final class DigestComposerTest extends DbTestCase
     {
         $gone = self::sectionNaming('?view=gone', self::GONE);
         $post = $this->post('Post');
+        $other = $this->post('Other');
 
         self::assertSame(
             'https://reader.example/',
@@ -185,7 +264,7 @@ final class DigestComposerTest extends DbTestCase
             'https://reader.example/?view=beta',
             $this->composeFrom(new FixedDigestSource([
                 $gone,
-                self::sectionNaming('?view=beta', $post->requireId()),
+                self::sectionNaming('?view=beta', $other->requireId()),
             ]))?->openReaderUrl,
         );
     }
@@ -194,7 +273,7 @@ final class DigestComposerTest extends DbTestCase
     {
         self::assertNull($this->composeFrom(new FixedDigestSource([])));
         self::assertNull($this->composeFrom(new FixedDigestSource([
-            new DigestSectionModel('Alpha', 'more', [self::GONE]),
+            new DigestSectionModel('digest.part_rules', 'Alpha', 'more', [self::GONE]),
         ])));
     }
 
@@ -204,7 +283,7 @@ final class DigestComposerTest extends DbTestCase
         $this->search('golang');
 
         $newestId = null;
-        for ($index = 1; $index <= 12; ++$index) {
+        for ($index = 1; $index <= 22; ++$index) {
             $effectiveDate = new \DateTimeImmutable('2026-08-15T12:00:00Z');
             $entry = $this->member(
                 $rust,
@@ -218,14 +297,14 @@ final class DigestComposerTest extends DbTestCase
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        self::assertSame(12, $model->totalCount);
-        self::assertCount(1, $model->groups, 'The empty "golang" search must not contribute a group.');
+        self::assertSame(22, $model->totalCount);
+        self::assertCount(1, self::collectGroups($model), 'The empty "golang" search must not contribute a group.');
 
-        $group = $model->groups[0];
+        $group = self::collectGroups($model)[0];
         self::assertSame('rust', $group->title);
-        self::assertSame(12, $group->totalCount);
-        self::assertTrue($group->hasMore);
-        self::assertCount(DigestComposer::PER_SECTION, $group->entries);
+        self::assertSame(22, $group->totalCount);
+        self::assertSame(2, $group->countRemaining());
+        self::assertCount(20, $group->entries);
         self::assertStringEndsWith('?q=rust', $group->moreUrl);
 
         self::assertSame('Entry 1', $group->entries[0]->title);
@@ -243,7 +322,7 @@ final class DigestComposerTest extends DbTestCase
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        $description = $model->groups[0]->entries[0]->shortDescription;
+        $description = self::collectGroups($model)[0]->entries[0]->shortDescription;
         self::assertStringNotContainsString('<p>', $description);
         self::assertLessThanOrEqual(201, mb_strlen($description), 'Capped text plus the ellipsis character.');
         self::assertStringEndsWith('…', $description);
@@ -261,7 +340,7 @@ final class DigestComposerTest extends DbTestCase
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        $entryModel = $model->groups[0]->entries[0];
+        $entryModel = self::collectGroups($model)[0]->entries[0];
         self::assertSame('https://cdn.example.com/1.jpg', $entryModel->imageUrl);
         self::assertSame('https://example.com/favicon.ico', $entryModel->faviconUrl);
         self::assertEquals(new \DateTimeImmutable('2026-08-15T09:48:00Z'), $entryModel->publishedAt);
@@ -281,7 +360,7 @@ final class DigestComposerTest extends DbTestCase
         self::assertSame(1, $model->totalCount);
         self::assertSame(
             ['Kept'],
-            array_map(static fn ($entry): string => $entry->title, $model->groups[0]->entries),
+            array_map(static fn ($entry): string => $entry->title, self::collectGroups($model)[0]->entries),
         );
     }
 
@@ -329,10 +408,41 @@ final class DigestComposerTest extends DbTestCase
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        self::assertSame(['rust', 'Alpha leads', 'Work'], array_column($model->groups, 'title'));
+        self::assertSame(
+            [
+                'digest.part_saved_searches' => ['rust'],
+                'digest.part_followed_stories' => ['Alpha leads'],
+                'digest.part_rules' => ['Work'],
+            ],
+            self::groupTitlesByPart($model),
+        );
         self::assertSame(3, $model->totalCount);
-        self::assertSame('Alpha leads', $model->groups[1]->entries[0]->title);
-        self::assertFalse($model->groups[1]->hasMore);
+        self::assertSame('Alpha leads', self::collectGroups($model)[1]->entries[0]->title);
+        self::assertSame(0, self::collectGroups($model)[1]->countRemaining());
+    }
+
+    public function testSectionsOfOneKindShareAPart(): void
+    {
+        $rust = $this->search('rust');
+        $golang = $this->search('golang');
+        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->member($golang, 'Match', 'Feed B', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+
+        $model = $this->composer->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(['digest.part_saved_searches' => ['rust', 'golang']], self::groupTitlesByPart($model));
+        self::assertCount(1, $model->parts);
+    }
+
+    public function testAMailOfOneKindHasOnePart(): void
+    {
+        $this->persistLabelledPost();
+
+        $model = $this->composer->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(['digest.part_rules'], array_column($model->parts, 'titleKey'));
     }
 
     public function testEverySearchAndStoryWithNewsGetsItsSectionPastAReadStory(): void
@@ -351,7 +461,7 @@ final class DigestComposerTest extends DbTestCase
         self::assertNotNull($model);
         self::assertSame(
             ['rust', 'golang', 'Newer news', 'Older news'],
-            array_column($model->groups, 'title'),
+            array_column(self::collectGroups($model), 'title'),
         );
     }
 
@@ -391,15 +501,48 @@ final class DigestComposerTest extends DbTestCase
         $composer = new DigestComposer(
             $sources,
             self::getContainer()->get(EntryListRepository::class),
+            self::getContainer()->get(EntryCopyRepository::class),
             new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example')),
         );
 
         return $composer->compose($this->user, $this->since);
     }
 
+    private function assertShownOnce(Entry $entry, Entry $copy): void
+    {
+        $model = $this->composeFrom(
+            new FixedDigestSource([self::section('Alpha', $entry)]),
+            new FixedDigestSource([self::section('Beta', $copy)]),
+        );
+
+        self::assertNotNull($model);
+        self::assertSame(['Alpha' => ['Copy']], self::titlesByGroup($model));
+        self::assertSame(1, $model->totalCount);
+    }
+
+    private function queryRecorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+
+        return $recorder;
+    }
+
+    /** @return non-empty-list<string> "Post 1" upwards */
+    private static function buildPostTitles(int $count): array
+    {
+        return array_map(static fn (int $index): string => 'Post ' . $index, range(1, $count));
+    }
+
+    /** @return non-empty-list<Entry> */
+    private function posts(int $count): array
+    {
+        return array_map($this->post(...), self::buildPostTitles($count));
+    }
+
     private static function section(string $title, Entry $first, Entry ...$others): DigestSectionModel
     {
-        return new DigestSectionModel($title, 'more/' . $title, array_map(
+        return new DigestSectionModel('digest.part_rules', $title, 'more/' . $title, array_map(
             static fn (Entry $entry): int => $entry->requireId(),
             [$first, ...array_values($others)],
         ));
@@ -407,14 +550,40 @@ final class DigestComposerTest extends DbTestCase
 
     private static function sectionNaming(string $overviewPath, int $entryId): DigestSectionModel
     {
-        return new DigestSectionModel('Naming ' . $overviewPath, 'more', [$entryId], $overviewPath);
+        return new DigestSectionModel(
+            'digest.part_rules',
+            'Naming ' . $overviewPath,
+            'more',
+            [$entryId],
+            $overviewPath,
+        );
+    }
+
+    /** @return list<DigestGroupModel> of every part, in the order of the mail */
+    private static function collectGroups(DigestModel $model): array
+    {
+        return array_merge(...array_map(
+            static fn (DigestPartModel $part): array => $part->groups,
+            $model->parts,
+        ));
+    }
+
+    /** @return array<string, list<string>> */
+    private static function groupTitlesByPart(DigestModel $model): array
+    {
+        $titles = [];
+        foreach ($model->parts as $part) {
+            $titles[$part->titleKey] = array_column($part->groups, 'title');
+        }
+
+        return $titles;
     }
 
     /** @return array<string, list<string>> */
     private static function titlesByGroup(DigestModel $model): array
     {
         $titles = [];
-        foreach ($model->groups as $group) {
+        foreach (self::collectGroups($model) as $group) {
             $titles[$group->title] = array_map(
                 static fn (DigestEntryModel $entry): string => $entry->title,
                 $group->entries,

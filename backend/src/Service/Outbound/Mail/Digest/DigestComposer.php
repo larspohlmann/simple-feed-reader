@@ -5,23 +5,25 @@ declare(strict_types=1);
 namespace App\Service\Outbound\Mail\Digest;
 
 use App\Entity\User;
+use App\Repository\EntryCopyRepository;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Service\Foundation\Text\Support\ClippedText;
 use App\Service\Foundation\Text\Support\PlainText;
 use App\Service\Outbound\Mail\Digest\DigestSource\DigestSourceInterface;
+use App\Service\Outbound\Mail\Digest\Model\DealtSectionModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestSectionModel;
+use App\Service\Outbound\Mail\Digest\Pass\DigestDealing;
+use App\Service\Outbound\Mail\Digest\Support\ArticleNumbers;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /** A user with nothing to report gets null, so the mailer never sends a blank email. */
 final readonly class DigestComposer
 {
-    /** The most entries one section shows, and so loads: a wide window matches hundreds. */
-    public const int PER_SECTION = 10;
-
     private const int SUMMARY_MAX = 200;
 
     /** @param iterable<DigestSourceInterface> $sources */
@@ -29,69 +31,122 @@ final readonly class DigestComposer
         #[AutowireIterator('app.digest_source')]
         private iterable $sources,
         private EntryListRepository $entries,
+        private EntryCopyRepository $copies,
         private DigestLinkBuilder $links,
     ) {
     }
 
     public function compose(User $user, \DateTimeImmutable $since): ?DigestModel
     {
-        $sections = [];
-        foreach ($this->sources as $source) {
-            array_push($sections, ...$source->findSections($user->requireId(), $since));
-        }
-        $groups = $this->buildGroups($user->requireId(), $sections);
-        if ($groups === []) {
+        $userId = $user->requireId();
+        $sections = $this->collectSections($userId, $since);
+        $articleByEntry = $this->numberArticles($sections);
+        $dealtSections = new DigestDealing($sections, $articleByEntry)->deal();
+        $entriesById = $this->findShownEntries($userId, $dealtSections);
+        $listedSections = self::pickListedSections($dealtSections, $entriesById);
+        if ($listedSections === []) {
             return null;
         }
-        $overviewSection = array_find(
-            array_intersect_key($sections, $groups),
-            static fn (DigestSectionModel $section): bool => $section->overviewPath !== null,
-        );
 
         return new DigestModel(
-            array_values($groups),
-            array_sum(array_map(static fn (DigestGroupModel $group): int => $group->totalCount, $groups)),
-            $this->links->pageUrl($overviewSection->overviewPath ?? ''),
+            $this->buildParts($listedSections, $entriesById),
+            \count(array_unique($articleByEntry)),
+            $this->links->pageUrl(self::findOverviewPath($listedSections) ?? ''),
         );
+    }
+
+    /** @return list<DigestSectionModel> */
+    private function collectSections(int $userId, \DateTimeImmutable $since): array
+    {
+        $sections = [];
+        foreach ($this->sources as $source) {
+            array_push($sections, ...$source->findSections($userId, $since));
+        }
+
+        return $sections;
     }
 
     /**
      * @param list<DigestSectionModel> $sections
      *
-     * @return array<int, DigestGroupModel> by the section's position; a section whose posts are all gone has no key
+     * @return array<int, int> by entry id, the number of its article; an entry that is gone is absent
      */
-    private function buildGroups(int $userId, array $sections): array
+    private function numberArticles(array $sections): array
     {
-        $shownIds = array_map(
-            static fn (DigestSectionModel $section): array
-                => \array_slice($section->entryIds, 0, self::PER_SECTION),
+        $entryIds = array_merge(...array_map(
+            static fn (DigestSectionModel $section): array => $section->entryIds,
             $sections,
-        );
-        $entriesById = $this->findEntriesById($userId, array_values(array_unique(array_merge(...$shownIds))));
-        $groups = [];
-        foreach ($sections as $position => $section) {
-            $entries = self::pickInOrder($shownIds[$position], $entriesById);
-            if ($entries !== []) {
-                $groups[$position] = $this->buildGroup($section, $entries);
-            }
-        }
+        ));
 
-        return $groups;
+        return ArticleNumbers::assign($this->copies->findCopyKeysByEntry(array_values(array_unique($entryIds))));
     }
 
     /**
-     * @param list<int> $entryIds
+     * @param list<DealtSectionModel> $dealtSections
      *
-     * @return array<int, DigestEntryModel>
+     * @return array<int, DigestEntryModel> by entry id
      */
-    private function findEntriesById(int $userId, array $entryIds): array
+    private function findShownEntries(int $userId, array $dealtSections): array
     {
+        $shownIds = array_merge(...array_map(
+            static fn (DealtSectionModel $dealt): array => $dealt->shownIds,
+            $dealtSections,
+        ));
         $entriesById = [];
-        foreach ($this->entries->findCompletionRowsForUser($userId, $entryIds) as $row) {
+        foreach ($this->entries->findCompletionRowsForUser($userId, $shownIds) as $row) {
             $entriesById[$row->entry->requireId()] = $this->buildEntry($row);
         }
 
         return $entriesById;
+    }
+
+    /**
+     * @param list<DealtSectionModel>      $dealtSections
+     * @param array<int, DigestEntryModel> $entriesById
+     *
+     * @return list<DealtSectionModel> without those whose shown posts are all gone
+     */
+    private static function pickListedSections(array $dealtSections, array $entriesById): array
+    {
+        return array_values(array_filter(
+            $dealtSections,
+            static fn (DealtSectionModel $dealt): bool => $dealt->shownIds === []
+                || self::pickInOrder($dealt->shownIds, $entriesById) !== [],
+        ));
+    }
+
+    /** @param list<DealtSectionModel> $listedSections */
+    private static function findOverviewPath(array $listedSections): ?string
+    {
+        $naming = array_find(
+            $listedSections,
+            static fn (DealtSectionModel $dealt): bool => $dealt->section->overviewPath !== null,
+        );
+
+        return $naming?->section->overviewPath;
+    }
+
+    /**
+     * @param list<DealtSectionModel>      $listedSections
+     * @param array<int, DigestEntryModel> $entriesById
+     *
+     * @return list<DigestPartModel> in the order in which their first sections stand
+     */
+    private function buildParts(array $listedSections, array $entriesById): array
+    {
+        $groupsByKey = [];
+        foreach ($listedSections as $dealt) {
+            $groupsByKey[$dealt->section->partTitleKey][] = $this->buildGroup(
+                $dealt,
+                self::pickInOrder($dealt->shownIds, $entriesById),
+            );
+        }
+        $parts = [];
+        foreach ($groupsByKey as $titleKey => $groups) {
+            $parts[] = new DigestPartModel($titleKey, $groups);
+        }
+
+        return $parts;
     }
 
     /**
@@ -112,17 +167,14 @@ final readonly class DigestComposer
         return $picked;
     }
 
-    /** @param non-empty-list<DigestEntryModel> $entries */
-    private function buildGroup(DigestSectionModel $section, array $entries): DigestGroupModel
+    /** @param list<DigestEntryModel> $entries */
+    private function buildGroup(DealtSectionModel $dealt, array $entries): DigestGroupModel
     {
-        $totalCount = \count($section->entryIds);
-
         return new DigestGroupModel(
-            $section->title,
-            $totalCount,
+            $dealt->section->title,
+            $dealt->totalCount,
             $entries,
-            $totalCount > \count($entries),
-            $this->links->pageUrl($section->morePath),
+            $this->links->pageUrl($dealt->section->morePath),
         );
     }
 

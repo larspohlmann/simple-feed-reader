@@ -8,6 +8,8 @@ use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
+use App\Tests\Support\BuildsDigestParts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
@@ -19,6 +21,8 @@ use Symfony\Component\Translation\Translator;
  */
 final class DigestTextRendererTest extends TestCase
 {
+    use BuildsDigestParts;
+
     private DigestTextRenderer $renderer;
 
     protected function setUp(): void
@@ -118,12 +122,47 @@ final class DigestTextRendererTest extends TestCase
     public function testUntitledEntryIsListedByItsFeedName(): void
     {
         $entry = new DigestEntryModel('', 'Rust Blog', '', 'https://example.com/1', null, null, null);
-        $group = new DigestGroupModel('rust', 1, [$entry], false, '');
+        $group = new DigestGroupModel('rust', 1, [$entry], '');
 
-        $rendered = $this->renderer->render(new DigestModel([$group], 1, ''), 'en');
+        $rendered = $this->renderer->render(new DigestModel([self::buildPart($group)], 1, ''), 'en');
 
         self::assertStringContainsString("• Rust Blog\n", $rendered->body);
         self::assertStringNotContainsString('—', $rendered->body);
+    }
+
+    public function testAGroupWithoutAPlaceIsItsHeadingAndItsLink(): void
+    {
+        $group = new DigestGroupModel('rust', 3, [], 'https://reader.example/digest?q=rust');
+
+        $body = $this->renderer->render(new DigestModel([self::buildPart($group)], 3, ''), 'en')->body;
+
+        self::assertStringContainsString("rust (3)\n+ more → https://reader.example/digest?q=rust\n\n", $body);
+    }
+
+    /** @param list<string> $headings */
+    #[DataProvider('providePartHeadings')]
+    public function testNamesEachPartInEveryLanguage(string $locale, array $headings): void
+    {
+        $group = new DigestGroupModel('rust', 5, [], 'https://reader.example/digest?q=rust');
+        $parts = array_map(
+            static fn (string $key): DigestPartModel => new DigestPartModel($key, [$group]),
+            ['digest.part_saved_searches', 'digest.part_followed_stories', 'digest.part_rules'],
+        );
+
+        $body = $this->renderer->render(new DigestModel($parts, 5, ''), $locale)->body;
+
+        foreach ($headings as $heading) {
+            self::assertStringContainsString("\n\n" . $heading . "\n\n" . 'rust (5)', $body);
+        }
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function providePartHeadings(): iterable
+    {
+        yield 'English' => ['en', ['SAVED SEARCHES', 'FOLLOWED STORIES', 'RULES']];
+        yield 'German' => ['de', ['GESPEICHERTE SUCHEN', 'GEFOLGTE STORIES', 'REGELN']];
+        yield 'French' => ['fr', ['RECHERCHES ENREGISTRÉES', 'SUJETS SUIVIS', 'RÈGLES']];
+        yield 'Spanish' => ['es', ['BÚSQUEDAS GUARDADAS', 'NOTICIAS SEGUIDAS', 'REGLAS']];
     }
 
     private function twoGroupModel(): DigestModel
@@ -140,13 +179,14 @@ final class DigestTextRendererTest extends TestCase
             ),
             new DigestEntryModel('Second post', 'Rust Blog', '', 'https://example.com/2', null, null, null),
         ];
-        $rust = new DigestGroupModel('rust', 5, $rustEntries, true, 'https://reader.example/digest?q=rust');
+        $rust = new DigestGroupModel('rust', 5, $rustEntries, 'https://reader.example/digest?q=rust');
 
         $golangEntries = [
             new DigestEntryModel('Golang release', 'Go Blog', '', 'https://example.com/3', null, null, null),
+            new DigestEntryModel('Golang patch', 'Go Blog', '', 'https://example.com/4', null, null, null),
         ];
-        $golang = new DigestGroupModel('golang', 2, $golangEntries, false, '');
+        $golang = new DigestGroupModel('golang', 2, $golangEntries, '');
 
-        return new DigestModel([$rust, $golang], 7, '');
+        return new DigestModel([self::buildPart($rust, $golang)], 7, '');
     }
 }

@@ -8,14 +8,15 @@ use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
+use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageKind;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use Psr\Log\LoggerInterface;
 
 /**
- * Fetches every thumbnail and favicon a rendered page references, resizes each,
+ * Fetches every thumbnail and favicon a digest's entries reference, resizes each,
  * and returns them as CID parts keyed by source URL. A distinct URL is fetched
  * once and reused; any fetch or resize failure drops that image, not the mail.
  */
@@ -32,12 +33,12 @@ final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
     ) {
     }
 
-    public function embed(DigestPageModel $page): DigestImageSetModel
+    public function embed(DigestModel $model): DigestImageSetModel
     {
         $images = [];
         $cidByUrl = [];
 
-        foreach ($this->requests($page) as $url => $kind) {
+        foreach ($this->requests($model) as $url => $kind) {
             try {
                 $image = $this->embedOne($url, $kind);
             } catch (GuardedImageUnavailableException | ImageProcessingException $exception) {
@@ -57,22 +58,33 @@ final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
      *
      * @return array<string, DigestImageKind>
      */
-    private function requests(DigestPageModel $page): array
+    private function requests(DigestModel $model): array
     {
         $requests = [];
 
-        foreach ($page->groups as $group) {
-            foreach ($group->cards as $card) {
-                if ($card->faviconUrl !== null) {
-                    $requests[$card->faviconUrl] ??= DigestImageKind::Favicon;
-                }
-                if ($card->imageUrl !== null) {
-                    $requests[$card->imageUrl] ??= DigestImageKind::Thumbnail;
-                }
+        foreach (self::collectEntries($model) as $card) {
+            if ($card->faviconUrl !== null) {
+                $requests[$card->faviconUrl] ??= DigestImageKind::Favicon;
+            }
+            if ($card->imageUrl !== null) {
+                $requests[$card->imageUrl] ??= DigestImageKind::Thumbnail;
             }
         }
 
         return $requests;
+    }
+
+    /** @return list<DigestEntryModel> in the order of the mail */
+    private static function collectEntries(DigestModel $model): array
+    {
+        $entries = [];
+        foreach ($model->parts as $part) {
+            foreach ($part->groups as $group) {
+                array_push($entries, ...$group->entries);
+            }
+        }
+
+        return $entries;
     }
 
     /**

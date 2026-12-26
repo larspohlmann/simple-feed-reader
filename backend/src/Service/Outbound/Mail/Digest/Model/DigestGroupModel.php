@@ -11,8 +11,12 @@ final readonly class DigestGroupModel
         public string $title,
         public int $totalCount,
         public array $entries,
-        public bool $hasMore,
         public string $moreUrl,
     ) {
+    }
+
+    public function countRemaining(): int
+    {
+        return $this->totalCount - \count($this->entries);
     }
 }

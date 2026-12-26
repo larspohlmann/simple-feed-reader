@@ -1,0 +1,123 @@
+src/Entity/CanonicalItem.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Entity/EntryDiscussion.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Controller/Api/LinkSummaryControllerTest.php
+	tests/Controller/Api/OpenedPagePrivacyTest.php
+	tests/Repository/RelatedStoryEntryListRepositoryTest.php
+	tests/Service/Content/LinkCard/ShareLinkCardsTest.php
+	tests/Service/Ingestion/Retention/EntryPrunerTest.php
+	tests/Service/Social/Social/SelfThreadFolderTest.php
+src/Repository/CollapseKeyDql.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Repository/EntryCopyRepositoryTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Repository/EntryCopyRepository.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Controller/Api/LinkSummaryControllerTest.php
+	tests/Controller/Api/OpenedPagePrivacyTest.php
+	tests/Repository/RelatedStoryEntryListRepositoryTest.php
+	tests/Service/Content/LinkCard/ShareLinkCardsTest.php
+	tests/Service/Ingestion/Retention/EntryPrunerTest.php
+	tests/Service/Social/Social/SelfThreadFolderTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Repository/ContinuationTrendingReadsTest.php
+	tests/Repository/FeedIdsByUrlsForUserTest.php
+	tests/Repository/FeedRepositoryUserFeedScopeTest.php
+	tests/Repository/ProbedLadderRepositoryTest.php
+	tests/Repository/RecommendationItemRepositoryTest.php
+	tests/Repository/RelatedStoryEntryListRepositoryTest.php
+	tests/Repository/SavedSearchMembershipSweepRepositoriesTest.php
+	tests/Repository/SharedLinkResolutionRepositoryTest.php
+	tests/Repository/SocialAccountRepositoryTest.php
+	tests/Repository/SubscriptionCountsByUserIdTest.php
+	tests/Repository/SubscriptionPositionAndLookupsTest.php
+	tests/Repository/WorkerHeartbeatRepositoryTest.php
+	tests/Service/Content/Comments/CommentsSource/CommentsFeedSourceTest.php
+	tests/Service/Curation/Recommendation/Pool/RecommendationHistoryLoaderTest.php
+	tests/Service/Curation/Recommendation/Run/TickPhasesTest.php
+	tests/Service/Curation/StoryAi/StoryAiSweepTest.php
+	tests/Service/Curation/YourStream/YourStreamTallyReaderTest.php
+	tests/Service/Foundation/Persistence/ManagerReopenerTest.php
+	tests/Service/Identity/Auth/EmailVerifierTest.php
+	tests/Service/Identity/Auth/WebAdminSetupTest.php
+	tests/Service/Identity/Passkey/AttestationVerifierTest.php
+	tests/Service/Ingestion/Refresh/UnstorableFeedPostponerTest.php
+	tests/Service/Library/Reading/SearchMarkReadServiceTest.php
+	tests/Service/Library/SavedPosts/SavedStateMoverTest.php
+	tests/Service/Operations/Backup/BackupLineSerializerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ImageVerificationTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PlannerStatisticsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+	tests/Service/Social/BlueskyPost/PostEnricherTest.php
+	tests/Service/Sourcing/Discovery/FeedOffer/FeedOffersAreCollectedTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Outbound/Mail/Digest/Pass/DigestDealingTest.php
+	tests/Service/Outbound/Mail/Digest/Support/ArticleNumbersTest.php
+src/Service/Outbound/Mail/Digest/Model/DealtSectionModel.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/Pass/DigestDealingTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestGroupModel.php
+	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestModel.php
+	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestPartModel.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
+	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
+	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
+	tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php
+	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestSectionModel.php
+	tests/Service/Outbound/Mail/Digest/Pass/DigestDealingTest.php
+src/Service/Outbound/Mail/Digest/Pass/DigestDealing.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/Pass/DigestDealingTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Outbound/Mail/Digest/Support/ArticleNumbers.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+	tests/Service/Outbound/Mail/Digest/Support/ArticleNumbersTest.php

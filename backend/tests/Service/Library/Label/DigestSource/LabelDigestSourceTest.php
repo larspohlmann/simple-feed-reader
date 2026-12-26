@@ -295,7 +295,12 @@ final class LabelDigestSourceTest extends DbTestCase
         $this->labelByRule($this->rule, $post);
 
         self::assertEquals(
-            new DigestSectionModel('Work', '?view=labeled&label=' . $this->work->requireId(), [$post->requireId()]),
+            new DigestSectionModel(
+                'digest.part_rules',
+                'Work',
+                '?view=labeled&label=' . $this->work->requireId(),
+                [$post->requireId()],
+            ),
             $this->findOnlySection(),
         );
     }
