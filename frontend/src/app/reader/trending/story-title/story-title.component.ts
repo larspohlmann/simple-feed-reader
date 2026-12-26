@@ -21,11 +21,7 @@ import { observeResize } from '../../../shared/observe-resize';
 import { StoryHeadlineComponent } from '../story-headline/story-headline.component';
 import { StoryActionsComponent } from '../story-actions/story-actions.component';
 import { StoryDatesComponent } from '../story-dates/story-dates.component';
-import {
-  COUNTS_FORMS,
-  CountsForm,
-  StorySourceCountComponent,
-} from '../story-source-count/story-source-count.component';
+import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
 import {
   STORY_LIST_QUERY_PARAMS,
   storyListLink,
@@ -94,7 +90,6 @@ export class StoryTitleComponent {
   private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
   private readonly counts = viewChild.required(StorySourceCountComponent);
   private readonly actions = viewChild.required(StoryActionsComponent);
-  protected readonly countsForm = signal<CountsForm>('long');
 
   constructor() {
     afterRenderEffect({
@@ -129,13 +124,7 @@ export class StoryTitleComponent {
     if (isHidden) return;
     const { paddingLeft, paddingRight, columnGap } = getComputedStyle(foot);
     const taken = cssPixels(paddingLeft) + cssPixels(paddingRight) + cssPixels(columnGap);
-    const room = width - taken - this.actions().measureWidth();
-    this.countsForm.set(this.pickForm(room));
-  }
-
-  private pickForm(room: number): CountsForm {
-    const widths = this.counts().measureLine();
-    return COUNTS_FORMS.find((form) => widths[form] <= room) ?? 'bare-numbers';
+    this.counts().fitInto(width - taken - this.actions().measureWidth());
   }
 
   /** Measured only while cut to one line: open, the text never overflows its box. */
