@@ -25,7 +25,7 @@ export class StoryActionsComponent {
     const story = this.story();
     return {
       followed: actions.isFollowed(story),
-      inDigest: actions.digestInclusion(story),
+      inDigest: actions.digest.inclusion(story),
       actions,
     };
   });

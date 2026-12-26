@@ -61,10 +61,10 @@ describe('provideTrendingStoryActions (#2272)', () => {
 
   it("asks and switches the story's place in the digest", () => {
     const story = aStory({ id: 12, followed: true });
-    const actions = TestBed.inject(STORY_ACTIONS)()!;
+    const { digest } = TestBed.inject(STORY_ACTIONS)()!;
 
-    expect(actions.digestInclusion(story)).toBe(false);
-    actions.toggleDigest(story);
+    expect(digest.inclusion(story)).toBe(false);
+    digest.toggle(story);
 
     expect(storyDigest.inclusion).toHaveBeenCalledWith(story);
     expect(storyDigest.toggle).toHaveBeenCalledWith(story);

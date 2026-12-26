@@ -14,7 +14,7 @@ export function provideStoryLayerActions(): Provider {
       const following = inject(StoryFollowing);
       const overlay = inject(StoryOverlay);
       const hide = inject(TrendingHideAction);
-      const storyDigest = inject(StoryDigest);
+      const digest = inject(StoryDigest);
       return signal<StoryActions>({
         follow: () => following.toggleOpen(),
         hide: (story) => {
@@ -22,8 +22,7 @@ export function provideStoryLayerActions(): Provider {
           hide.run(story);
         },
         isFollowed: () => following.following(),
-        digestInclusion: (story) => storyDigest.inclusion(story),
-        toggleDigest: (story) => storyDigest.toggle(story),
+        digest,
       }).asReadonly();
     },
   };

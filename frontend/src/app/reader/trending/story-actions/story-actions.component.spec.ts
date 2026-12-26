@@ -19,7 +19,8 @@ describe('StoryActionsComponent (#2128)', () => {
   const isFollowed = (story: TrendingStoryDto) => story.followed;
   const digestInclusion = jest.fn<boolean | null, [StoryRef]>();
   const toggleDigest = jest.fn();
-  const actions: StoryActions = { follow, hide, isFollowed, digestInclusion, toggleDigest };
+  const digest = { inclusion: digestInclusion, toggle: toggleDigest };
+  const actions: StoryActions = { follow, hide, isFollowed, digest };
   const provided = signal<StoryActions | null>(actions);
 
   const mount = (story: TrendingStoryDto) => {
@@ -27,9 +28,6 @@ describe('StoryActionsComponent (#2128)', () => {
       imports: [StoryActionsComponent, provideTranslocoTesting()],
       providers: [...provideConnectivityForTest(), { provide: STORY_ACTIONS, useValue: provided }],
     });
-    return render(story);
-  };
-  const render = (story: TrendingStoryDto) => {
     const fixture = TestBed.createComponent(StoryActionsComponent);
     fixture.componentRef.setInput('story', story);
     fixture.detectChanges();
@@ -104,10 +102,7 @@ describe('StoryActionsComponent (#2128)', () => {
 
   it("follows the sidebar's digest switch while mounted (#3275)", () => {
     TestBed.configureTestingModule({
-      imports: [StoryActionsComponent, provideTranslocoTesting()],
       providers: [
-        ...provideConnectivityForTest(),
-        { provide: STORY_ACTIONS, useValue: provided },
         {
           provide: TrendingApi,
           useValue: {
@@ -119,11 +114,13 @@ describe('StoryActionsComponent (#2128)', () => {
         { provide: DigestAvailabilityService, useValue: { digestOn: signal(true) } },
       ],
     });
+    const inclusion = (story: StoryRef) => TestBed.inject(StoryDigest).inclusion(story);
+    provided.set({ ...actions, digest: { ...digest, inclusion } });
+    const element = mount(card(true));
     const followedStories = TestBed.inject(FollowedStoriesStore);
-    const storyDigest = TestBed.inject(StoryDigest);
-    provided.set({ ...actions, digestInclusion: (story) => storyDigest.inclusion(story) });
     followedStories.load();
-    const [, , envelope] = buttons(render(card(true)));
+    TestBed.tick();
+    const [, , envelope] = buttons(element);
     expect(envelope.getAttribute('aria-pressed')).toBe('false');
 
     followedStories.setIncludeInDigest(12, true);

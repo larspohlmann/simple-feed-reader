@@ -41,7 +41,7 @@
         [appFlagToggle]="inDigest"
         [attr.aria-label]="'reader.digest.include' | transloco"
         [attr.title]="(inDigest ? 'reader.digest.included' : 'reader.digest.include') | transloco"
-        (click)="$event.stopPropagation(); shown.actions.toggleDigest(story())"
+        (click)="$event.stopPropagation(); shown.actions.digest.toggle(story())"
         (keydown.enter)="$event.stopPropagation()"
         (keydown.space)="$event.stopPropagation()"
       >
