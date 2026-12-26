@@ -72,8 +72,8 @@ as a named view in the sidebar; each keeps its own unread count.
 
 ### Favorites and Kept
 
-Two lists for the articles you want to come back to. Labels sort them: each
-label is a folder under its list in the sidebar and a pill on the article.
+Two lists for the articles you want to come back to. Labels can be put on any
+article: each is a pill on the article and a folder in the sidebar.
 
 ![Favorites narrowed to one label, with the label folders in the sidebar](screenshots/favorites-labels-light.webp)
 

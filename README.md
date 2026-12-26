@@ -47,7 +47,7 @@ share. A curated catalog gets a new account started.
 </p>
 
 <p>
-  <img src="docs/screenshots/favorites-labels-light.webp" alt="Favorites sorted with labels, shown as folders in the sidebar" width="49%">
+  <img src="docs/screenshots/favorites-labels-light.webp" alt="Favorites narrowed to one label, with the label folders in the sidebar" width="49%">
   <img src="docs/screenshots/onboarding-light.webp" alt="Guided feed discovery from the curated catalog" width="49%">
 </p>
 
