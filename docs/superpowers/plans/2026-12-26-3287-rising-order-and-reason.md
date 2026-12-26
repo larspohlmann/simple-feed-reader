@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Trending shows its stories in the server's order, and a rising story's card names the new sources that made it one.
+**Goal:** Trending shows its stories in the server's order, a rising story's card names the new sources that made it one, and the story headline is a step smaller.
 
 **Architecture:** `planMagazine` gets a `ranked` input that switches off its two reorders; `ListContent` sets it for Trending. The ranking query already computes the new sources: the count replaces the stored `rising` flag in `RankedStoryModel`, goes out as `newSourceCount`, and `StorySourceCountComponent` shows it on rising stories.
 
@@ -120,7 +120,19 @@ measureLine(): Record<CountsForm, number>;
 - [ ] **Step 6: Document** the part, its colour and the `numbers` step in `design-language.md` beside the #3279 text, and the reason in `features.md` where Trending is described.
 - [ ] **Step 7: Commit** `feat(#3287): a rising story names its new sources`
 
-### Task 4: Real render and gates
+### Task 4: A smaller headline
+
+**Files:**
+- Modify: `frontend/src/app/theme/_type-scale.scss`, `frontend/src/app/reader/trending/story-headline/story-headline.component.scss`, `docs/design-language.md` (type table, Magazine paragraph)
+- Test: `frontend/e2e/trending-story-airy-section-front.spec.ts`
+
+- [ ] **Step 1: Change the Playwright expectations.** Phone: the title's font size equals `var(--fs-xl)` and the hero's title size, and its weight is above the hero's. Desktop: it equals `var(--fs-2xl)` and is above `var(--fs-xl)`.
+- [ ] **Step 2: Implement.** `'2xl': 26px`; the phone rule becomes `font-size: var(--fs-xl)` and its comment goes. First `grep -rn "fs-2xl" frontend/src` to confirm the headline is the token's only user.
+- [ ] **Step 3: Run** the changed Playwright spec and Stylelint on the two files. Expected: PASS.
+- [ ] **Step 4: Update** both places in `design-language.md`, dropping "a step above every article title" for the phone.
+- [ ] **Step 5: Commit** `style(#3287): the story headline goes a step down`
+
+### Task 5: Real render and gates
 
 - [ ] **Step 1:** Render the real page with stubbed data: airy and boxed magazine and the list layout, phone (390 px) and desktop, light and dark, rising story first with a 240 px picture. Measure the text contrast of `--warning` at `--fs-xs` on each background and report any value below 4.5:1. Send the screenshots to Lars and wait for his go.
 - [ ] **Step 2:** Final whole-branch review, then `/simplify`.

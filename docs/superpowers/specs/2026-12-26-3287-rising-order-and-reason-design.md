@@ -49,6 +49,19 @@ their words and keep glyph and number, as narrow columns already show them.
 
 "+4 in 2 h" always keeps its words. Stories that are not rising behave exactly as today.
 
+## Headline size
+
+The story headline of both magazines, in the list and on the story page, goes one step down:
+
+| | today | new |
+|---|---|---|
+| desktop | 28 px (`--fs-2xl`) | 26 px |
+| phone | 26 px (midway to `--fs-xl`) | 24 px (`--fs-xl`) |
+
+Only this headline uses `--fs-2xl`, so the token becomes 26 px and the phone rule names `--fs-xl`. On a phone the
+headline is then as large as a hero's title, which #3093 had ruled out; it still leads by weight (700 to 500) and by
+its centred front. The list layout's headline does not change.
+
 ## API
 
 A Trending story gains `newSourceCount: int`, sent for every story. `rising` stays. The field is additive, so an iOS
