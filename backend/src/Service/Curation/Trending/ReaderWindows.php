@@ -78,7 +78,7 @@ final readonly class ReaderWindows
         [$reader, $widest] = $this->cut($userId, $window, $leftOut);
         $shown[$window->value] = array_values(array_filter(
             $widest,
-            static fn (RankedStoryModel $story): bool => $story->rising
+            static fn (RankedStoryModel $story): bool => $story->isRising()
                 || $story->outletCount >= $reader->minimumOutlets,
         ));
 
@@ -112,7 +112,7 @@ final readonly class ReaderWindows
     {
         $established = array_filter(
             $widest,
-            static fn (RankedStoryModel $story): bool => !$story->rising,
+            static fn (RankedStoryModel $story): bool => !$story->isRising(),
         );
         $worthShowing = \array_slice($established, 0, TrendingWindow::STORIES_WORTH_SHOWING);
         if (\count($worthShowing) < TrendingWindow::STORIES_WORTH_SHOWING) {

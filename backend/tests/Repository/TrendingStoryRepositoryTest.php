@@ -144,7 +144,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
         ]);
 
-        self::assertTrue($this->ranked()[0]->rising);
+        self::assertTrue($this->ranked()[0]->isRising());
+        self::assertSame(3, $this->ranked()[0]->newSourceCount);
     }
 
     public function testAMemberAtTheCutoffIsNew(): void
@@ -155,7 +156,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
         ]);
 
-        self::assertTrue($this->ranked()[0]->rising);
+        self::assertTrue($this->ranked()[0]->isRising());
     }
 
     public function testOldSourcesPostingAgainDoNotMakeAStoryRising(): void
@@ -170,7 +171,21 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
         ]);
 
-        self::assertFalse($this->ranked()[0]->rising);
+        self::assertFalse($this->ranked()[0]->isRising());
+    }
+
+    public function testAnOldStoryWhoseSourcesPostAgainHasNoNewSource(): void
+    {
+        $alpha = $this->articleFeed('alpha');
+        $beta = $this->articleFeed('beta');
+        $this->storyOf([
+            [$alpha, 'alpha.example', self::BEFORE_THE_RISE],
+            [$alpha, 'alpha.example', self::SINCE_THE_RISE],
+            [$beta, 'beta.example', self::BEFORE_THE_RISE],
+            [$beta, 'beta.example', self::SINCE_THE_RISE],
+        ]);
+
+        self::assertSame(0, $this->ranked()[0]->newSourceCount);
     }
 
     public function testTimelineCopiesOfOnePostAreOneNewSource(): void
@@ -180,7 +195,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             ...$this->copiesAt(self::SINCE_THE_RISE, self::POST, 'shared.example', 'home', 'discover', 'local'),
         ]);
 
-        self::assertFalse($this->ranked()[0]->rising);
+        self::assertFalse($this->ranked()[0]->isRising());
     }
 
     public function testASharingAccountFirstSeenSinceTheCutoffIsANewSource(): void
@@ -190,7 +205,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             ...$this->copiesAt(self::SINCE_THE_RISE, self::POST, 'shared.example', 'home'),
         ]);
 
-        self::assertTrue($this->ranked()[0]->rising);
+        self::assertTrue($this->ranked()[0]->isRising());
     }
 
     public function testAnAccountPostingAgainSinceTheCutoffIsNoNewSource(): void
@@ -201,7 +216,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             ...$this->copiesAt(self::SINCE_THE_RISE, self::SAME_POSTERS_OTHER_POST, 'shared.example', 'discover'),
         ]);
 
-        self::assertFalse($this->ranked()[0]->rising);
+        self::assertSame(2, $this->ranked()[0]->newSourceCount);
+        self::assertFalse($this->ranked()[0]->isRising());
     }
 
     public function testAFeedWhosePostsNameNoAuthorFirstSeenSinceTheCutoffIsANewSource(): void
@@ -211,7 +227,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->member($this->socialFeed('home'), self::SINCE_THE_RISE), 'shared.example'],
         ]);
 
-        self::assertTrue($this->ranked()[0]->rising);
+        self::assertTrue($this->ranked()[0]->isRising());
     }
 
     public function testAFeedWhosePostsNameNoAuthorPostingAgainIsNoNewSource(): void
@@ -223,7 +239,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->member($home, self::SINCE_THE_RISE), 'shared.example'],
         ]);
 
-        self::assertFalse($this->ranked()[0]->rising);
+        self::assertFalse($this->ranked()[0]->isRising());
     }
 
     public function testARisingStoryRanksAboveAWiderOne(): void
