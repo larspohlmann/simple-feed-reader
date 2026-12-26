@@ -101,18 +101,15 @@ final readonly class EntryReadMarkRepository
      * hidden state or a watermark, gets a hidden (not viewed) state on the entry.
      *
      * @param list<int> $entryIds
-     *
-     * @return int the states inserted
      */
-    public function inheritReadFromItemCopies(array $entryIds, \DateTimeImmutable $hiddenAt): int
+    public function inheritReadFromItemCopies(array $entryIds, \DateTimeImmutable $hiddenAt): void
     {
         if ($entryIds === []) {
-            return 0;
+            return;
         }
 
         $connection = $this->entityManager->getConnection();
-
-        return (int) $connection->executeStatement(
+        $connection->executeStatement(
             sprintf(
                 'INSERT %s INTO entry_state'
                 . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at)'

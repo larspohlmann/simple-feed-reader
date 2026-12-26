@@ -409,16 +409,16 @@ final class EntryReadMarkRepositoryTest extends DbTestCase
         $sweptSubscription->setMarkedReadUntil(new \DateTimeImmutable('2026-12-31T00:00:00Z'));
         $this->entityManager->flush();
 
-        $inserted = $this->requireRepository()->inheritReadFromItemCopies(
+        $this->requireRepository()->inheritReadFromItemCopies(
             [$arrived->requireId()],
             new \DateTimeImmutable(self::NOW),
         );
 
-        self::assertSame(1, $inserted);
         self::assertTrue($this->findState($arrived)?->isHidden());
         self::assertNull($this->findState($readCopy));
         self::assertNull($this->entityManager->getRepository(EntryState::class)
             ->findOneForUserEntry($stranger->requireId(), $arrived->requireId()));
+        self::assertCount(1, $this->entityManager->getRepository(EntryState::class)->findAll());
     }
 
     private function spreadToItemCopies(CopyReadChange $change, Entry $source): void
