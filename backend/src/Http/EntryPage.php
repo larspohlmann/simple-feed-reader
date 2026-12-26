@@ -75,9 +75,9 @@ final readonly class EntryPage
     }
 
     /**
-     * As from(), for a read that can return fewer rows than it matched (search drops ghost ids, hidden entries and, when
-     * unread, read ones): $matchCount decides whether a next page exists, and the read resumes past $continuationRow,
-     * so a page whose rows were all dropped still advances.
+     * As from(), for a read that can return fewer rows than it matched (search drops ghost ids, hidden entries and, in
+     * an unread search, read ones): $matchCount decides whether a next page exists, and the read resumes past
+     * $continuationRow, so a page whose rows were all dropped still advances.
      *
      * @param list<EntryListRow> $rows
      *
