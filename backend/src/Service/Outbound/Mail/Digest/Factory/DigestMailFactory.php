@@ -8,7 +8,7 @@ use App\Entity\DigestSettings;
 use App\Enum\DigestFormat;
 use App\Service\Outbound\Mail\Digest\DigestBrandLogo;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
-use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInterface;
+use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparerInterface;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
@@ -18,12 +18,12 @@ use Symfony\Component\Mime\Email;
 
 /**
  * Builds the digest Email from a DigestModel, honouring the recipient's digest format: `text` sends the plain body
- * only; `html` adds the airy HTML body plus its CID images, keeping text as the alternative fallback.
+ * only; `html` adds the airy HTML body plus the images it carries, keeping text as the alternative fallback.
  */
 final readonly class DigestMailFactory
 {
     public function __construct(
-        private DigestImageEmbedderInterface $embedder,
+        private DigestImagePreparerInterface $preparer,
         private DigestTextRenderer $textRenderer,
         private DigestHtmlRenderer $htmlRenderer,
         private DigestLinkBuilder $links,
@@ -51,12 +51,13 @@ final readonly class DigestMailFactory
             return $email;
         }
 
-        return $this->addHtml($email, $model, $locale);
+        return $this->addHtml($email, $settings, $model);
     }
 
-    private function addHtml(Email $email, DigestModel $model, string $locale): Email
+    private function addHtml(Email $email, DigestSettings $settings, DigestModel $model): Email
     {
-        $images = $this->embedder->embed($model);
+        $images = $this->preparer->prepareImages($model, $settings);
+        $locale = $settings->getUser()->getLocale();
 
         $email->html($this->htmlRenderer->render($model, $images, $locale));
         foreach ($images->images as $image) {

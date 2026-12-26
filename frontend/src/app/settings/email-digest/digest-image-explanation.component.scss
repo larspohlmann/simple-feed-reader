@@ -1,0 +1,13 @@
+@use '../../theme/explanation';
+@include explanation.definitions;
+
+:host {
+  @include explanation.text;
+}
+
+dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}

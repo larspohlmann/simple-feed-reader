@@ -6,9 +6,10 @@ namespace App\Tests\Service\Outbound\Mail\Digest\Factory;
 
 use App\Entity\DigestSettings;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Service\Outbound\Mail\Digest\DigestBrandLogo;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
-use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInterface;
+use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparerInterface;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
@@ -35,6 +36,14 @@ final class DigestMailFactoryTest extends TestCase
 
     private function factory(DigestImageSetModel $set): DigestMailFactory
     {
+        $preparer = $this->createStub(DigestImagePreparerInterface::class);
+        $preparer->method('prepareImages')->willReturn($set);
+
+        return $this->factoryPreparingWith($preparer);
+    }
+
+    private function factoryPreparingWith(DigestImagePreparerInterface $preparer): DigestMailFactory
+    {
         $translator = new Translator('en');
         $translator->addLoader('yaml', new YamlFileLoader());
         $translationsDirectory = \dirname(__DIR__, 6) . '/translations';
@@ -42,11 +51,8 @@ final class DigestMailFactoryTest extends TestCase
         $translator->addResource('yaml', "{$translationsDirectory}/emails.de.yaml", 'de', 'emails');
         $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));
 
-        $embedder = $this->createStub(DigestImageEmbedderInterface::class);
-        $embedder->method('embed')->willReturn($set);
-
         return new DigestMailFactory(
-            $embedder,
+            $preparer,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
                 DigestTwigEnvironment::withTranslator($translator),
@@ -137,6 +143,30 @@ final class DigestMailFactoryTest extends TestCase
         self::assertNull($email->getHtmlBody());
         self::assertNotNull($email->getTextBody());
         self::assertCount(0, $email->getAttachments());
+    }
+
+    public function testALinkedMailCarriesOnlyTheLogo(): void
+    {
+        $address = 'https://reader.example/api/digest-images/picture';
+        $entry = new DigestEntryModel('Post', 'Feed', '', 'https://e/1', null, 'https://cdn/1.jpg', null);
+        $model = new DigestModel([self::buildPart(new DigestGroupModel('rust', 1, [$entry], ''))], 1, '');
+
+        $email = $this->factory(new DigestImageSetModel([], ['https://cdn/1.jpg' => $address]))
+            ->build($this->settings(DigestFormat::Html), $model);
+
+        $filenames = array_map(static fn ($part) => $part->getFilename(), $email->getAttachments());
+        self::assertSame([DigestHtmlRenderer::LOGO_CID], $filenames);
+        self::assertStringContainsString('src="' . $address . '"', (string) $email->getHtmlBody());
+    }
+
+    public function testAPlainTextDigestNeverPreparesImages(): void
+    {
+        $preparer = $this->createMock(DigestImagePreparerInterface::class);
+        $preparer->expects($this->never())->method('prepareImages');
+        $settings = $this->settings(DigestFormat::Text);
+        $settings->setImageDelivery(DigestImageDelivery::Linked);
+
+        $this->factoryPreparingWith($preparer)->build($settings, $this->model());
     }
 
     private function mailIdentity(string $address, string $name): MailSendingSettingsInterface

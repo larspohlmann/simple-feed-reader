@@ -7,12 +7,19 @@ export interface DigestConfig {
   sendHour: number;
   weekday: number;
   format: 'html' | 'text';
+  imageDelivery: 'embedded' | 'linked';
+  /** Where linked images load from; null is the instance's own address. */
+  imageBaseUrl: string | null;
 }
 
 /** Outcome of a one-off test-digest send. `empty` is a successful request
  *  that matched nothing (the backend's `sent: false`); `rateLimited` is a 429;
  *  `failed` is anything else. */
 export type DigestTestMailResult = 'sent' | 'empty' | 'rateLimited' | 'failed';
+
+/** The server's verdict on an image address; `failed` when it gave none. */
+export type DigestImageCheckResult =
+  'works' | 'not_public' | 'no_answer' | 'wrong_answer' | 'failed';
 
 /**
  * Writes the digest configuration to the account. Isolated behind a token for
@@ -28,9 +35,16 @@ export interface DigestWriter {
    *  a rate limit or any other failure resolves to a distinct result so the
    *  caller can show the right inline message. */
   sendTest(days: number): Observable<DigestTestMailResult>;
+
+  /** Has the server load a test picture through the address. Never errors. */
+  checkImageAddress(imageBaseUrl: string | null): Observable<DigestImageCheckResult>;
 }
 
 export const DIGEST_WRITER = new InjectionToken<DigestWriter>('DIGEST_WRITER', {
   providedIn: 'root',
-  factory: (): DigestWriter => ({ write: () => of(true), sendTest: () => of('sent') }),
+  factory: (): DigestWriter => ({
+    write: () => of(true),
+    sendTest: () => of('sent'),
+    checkImageAddress: () => of('works'),
+  }),
 });

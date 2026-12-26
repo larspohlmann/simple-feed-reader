@@ -4,12 +4,12 @@
 @use '../../../theme/breakpoints' as bp;
 
 :host {
+  position: relative;
   display: block;
   width: 100%;
 }
 
 .row {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-5);
@@ -78,14 +78,15 @@
 
 .error {
   color: var(--danger);
-  margin: var(--space-1) 0 0;
+  margin: 0;
+  padding: 0 var(--panel-inset-x) var(--panel-inset-y);
   font-size: var(--fs-sm);
 }
 
 // The hairline divider belongs to every row but the last in its group.
 // `:host(:not(:last-child))`, not `.row:not(:last-child)`: last-of-group is
 // a host-level fact — a `.row`-level selector can't see siblings across components.
-:host(:not(:last-child)) .row::after {
+:host(:not(:last-child))::after {
   content: '';
   position: absolute;
   right: 0;

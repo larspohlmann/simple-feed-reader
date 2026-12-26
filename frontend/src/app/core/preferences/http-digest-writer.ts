@@ -2,7 +2,12 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 import { API_BASE_URL } from '../api';
-import { DigestConfig, DigestTestMailResult, DigestWriter } from './digest-writer';
+import {
+  DigestConfig,
+  DigestImageCheckResult,
+  DigestTestMailResult,
+  DigestWriter,
+} from './digest-writer';
 
 /**
  * The real `DigestWriter`. Goes straight at `HttpClient`/`API_BASE_URL` rather
@@ -27,6 +32,14 @@ export class HttpDigestWriter implements DigestWriter {
       catchError((error: HttpErrorResponse) =>
         of<DigestTestMailResult>(error.status === 429 ? 'rateLimited' : 'failed'),
       ),
+    );
+  }
+
+  checkImageAddress(imageBaseUrl: string | null): Observable<DigestImageCheckResult> {
+    const url = `${this.base}/api/me/digest/image-check`;
+    return this.http.post<{ result: DigestImageCheckResult }>(url, { imageBaseUrl }).pipe(
+      map(({ result }) => result),
+      catchError(() => of<DigestImageCheckResult>('failed')),
     );
   }
 }

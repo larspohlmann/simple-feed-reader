@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { CurrentUser } from '../auth/auth.service';
-import { DIGEST_WRITER, DigestConfig, DigestTestMailResult, DigestWriter } from './digest-writer';
+import {
+  DIGEST_WRITER,
+  DigestConfig,
+  DigestImageCheckResult,
+  DigestTestMailResult,
+  DigestWriter,
+} from './digest-writer';
 import { DigestService } from './digest.service';
 import { SHARING_EVERYTHING } from './sharing';
 
@@ -20,7 +26,30 @@ class FakeWriter implements DigestWriter {
     this.testMailDaysRequested.push(days);
     return of(this.testMailResult);
   }
+
+  checkImageAddress(): Observable<DigestImageCheckResult> {
+    return of('works');
+  }
 }
+
+const aDigestConfig = (over: Partial<DigestConfig> = {}): DigestConfig => ({
+  enabled: false,
+  cadence: 'daily',
+  sendHour: 8,
+  weekday: 1,
+  format: 'html',
+  imageDelivery: 'embedded',
+  imageBaseUrl: null,
+  ...over,
+});
+
+const WEEKLY_TEXT = aDigestConfig({
+  enabled: true,
+  cadence: 'weekly',
+  sendHour: 20,
+  weekday: 5,
+  format: 'text',
+});
 
 const user = (digest: DigestConfig, timezone = 'UTC'): CurrentUser => ({
   id: 1,
@@ -32,7 +61,7 @@ const user = (digest: DigestConfig, timezone = 'UTC'): CurrentUser => ({
   trialEndsAt: null,
   preferences: {
     scrapeFallbackEnabled: false,
-    digest: { ...digest, timezone },
+    digest: { ...digest, timezone, imageBaseUrlDefault: 'https://reader.example.com' },
     passkeyOfferAnswered: true,
     magazineStyle: 'boxed',
     sidebarStyle: 'boxed',
@@ -67,7 +96,7 @@ describe('DigestService', () => {
     });
   });
 
-  it('defaults to disabled, daily, 8am, Monday, UTC, html', () => {
+  it('defaults to disabled, daily, 8am, Monday, UTC, html with embedded images', () => {
     const digestService = service();
 
     expect(digestService.enabled()).toBe(false);
@@ -76,6 +105,9 @@ describe('DigestService', () => {
     expect(digestService.weekday()).toBe(1);
     expect(digestService.timezone()).toBe('UTC');
     expect(digestService.format()).toBe('html');
+    expect(digestService.imageDelivery()).toBe('embedded');
+    expect(digestService.imageBaseUrl()).toBeNull();
+    expect(digestService.imageBaseUrlDefault()).toBe('');
   });
 
   it('applies a changed field locally and writes the full config through', () => {
@@ -84,9 +116,7 @@ describe('DigestService', () => {
     digestService.setEnabled(true);
 
     expect(digestService.enabled()).toBe(true);
-    expect(writer.written).toEqual([
-      { enabled: true, cadence: 'daily', sendHour: 8, weekday: 1, format: 'html' },
-    ]);
+    expect(writer.written).toEqual([aDigestConfig({ enabled: true })]);
     expect(digestService.saveFailed()).toBe(false);
   });
 
@@ -100,11 +130,11 @@ describe('DigestService', () => {
     digestService.setFormat('text');
 
     expect(writer.written).toEqual([
-      { enabled: true, cadence: 'daily', sendHour: 8, weekday: 1, format: 'html' },
-      { enabled: true, cadence: 'weekly', sendHour: 8, weekday: 1, format: 'html' },
-      { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 1, format: 'html' },
-      { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'html' },
-      { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'text' },
+      aDigestConfig({ enabled: true }),
+      aDigestConfig({ enabled: true, cadence: 'weekly' }),
+      aDigestConfig({ enabled: true, cadence: 'weekly', sendHour: 20 }),
+      aDigestConfig({ enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5 }),
+      aDigestConfig({ enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'text' }),
     ]);
   });
 
@@ -114,9 +144,52 @@ describe('DigestService', () => {
     digestService.setFormat('text');
 
     expect(digestService.format()).toBe('text');
-    expect(writer.written).toEqual([
-      { enabled: false, cadence: 'daily', sendHour: 8, weekday: 1, format: 'text' },
-    ]);
+    expect(writer.written).toEqual([aDigestConfig({ format: 'text' })]);
+  });
+
+  it('writes the full config when only the image delivery changes', () => {
+    const digestService = service();
+
+    digestService.setImageDelivery('linked');
+
+    expect(digestService.imageDelivery()).toBe('linked');
+    expect(writer.written).toEqual([aDigestConfig({ imageDelivery: 'linked' })]);
+  });
+
+  it('writes the full config when only the image address changes', () => {
+    const digestService = service();
+
+    digestService.setImageBaseUrl('https://images.example.com');
+
+    expect(digestService.imageBaseUrl()).toBe('https://images.example.com');
+    expect(writer.written).toEqual([aDigestConfig({ imageBaseUrl: 'https://images.example.com' })]);
+  });
+
+  it('adopts where the images come from without writing it back', () => {
+    const digestService = service();
+
+    digestService.adopt(
+      user(aDigestConfig({ imageDelivery: 'linked', imageBaseUrl: 'https://images.example.com' })),
+    );
+
+    expect(digestService.imageDelivery()).toBe('linked');
+    expect(digestService.imageBaseUrl()).toBe('https://images.example.com');
+    expect(digestService.imageBaseUrlDefault()).toBe('https://reader.example.com');
+    expect(writer.written).toEqual([]);
+  });
+
+  it('adopts embedded images when the account does not say where they come from', () => {
+    const digestService = service();
+    const older: Partial<DigestConfig> = aDigestConfig();
+    delete older.imageDelivery;
+    delete older.imageBaseUrl;
+    digestService.setImageDelivery('linked');
+    digestService.setImageBaseUrl('https://images.example.com');
+
+    digestService.adopt(user(older as DigestConfig));
+
+    expect(digestService.imageDelivery()).toBe('embedded');
+    expect(digestService.imageBaseUrl()).toBeNull();
   });
 
   it('flags a failed write without reverting the local value', () => {
@@ -132,12 +205,7 @@ describe('DigestService', () => {
   it('adopts the account values without writing them back', () => {
     const digestService = service();
 
-    digestService.adopt(
-      user(
-        { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'text' },
-        'Europe/Berlin',
-      ),
-    );
+    digestService.adopt(user(WEEKLY_TEXT, 'Europe/Berlin'));
 
     expect(digestService.enabled()).toBe(true);
     expect(digestService.cadence()).toBe('weekly');
@@ -151,10 +219,7 @@ describe('DigestService', () => {
   it('adopts defaults without throwing when preferences.digest is missing', () => {
     const digestService = service();
     const malformedUser = {
-      ...user(
-        { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'text' },
-        'Europe/Berlin',
-      ),
+      ...user(WEEKLY_TEXT, 'Europe/Berlin'),
       preferences: { scrapeFallbackEnabled: false } as unknown as CurrentUser['preferences'],
     };
 
@@ -173,7 +238,7 @@ describe('DigestService', () => {
     const digestService = service();
     digestService.adopt(
       user(
-        { enabled: true, cadence: 'weekly', sendHour: 20, weekday: 5, format: 'text' },
+        { ...WEEKLY_TEXT, imageDelivery: 'linked', imageBaseUrl: 'https://images.example.com' },
         'Europe/Berlin',
       ),
     );
@@ -186,6 +251,9 @@ describe('DigestService', () => {
     expect(digestService.weekday()).toBe(1);
     expect(digestService.timezone()).toBe('UTC');
     expect(digestService.format()).toBe('html');
+    expect(digestService.imageDelivery()).toBe('embedded');
+    expect(digestService.imageBaseUrl()).toBeNull();
+    expect(digestService.imageBaseUrlDefault()).toBe('');
     expect(digestService.saveFailed()).toBe(false);
   });
 

@@ -313,6 +313,7 @@ final class MaintenanceControllerTest extends WebTestCase
                 'plannerStatistics',
                 'socialCaches',
                 'listPages',
+                'digestImages',
                 'epubExports',
                 'logShipping',
             ],

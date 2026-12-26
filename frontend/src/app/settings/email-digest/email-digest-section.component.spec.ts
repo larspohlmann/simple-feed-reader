@@ -135,7 +135,7 @@ describe('EmailDigestSectionComponent', () => {
       );
       expect(groups.length).toBe(3);
       expect(new Set(groups).size).toBe(1);
-      expect(root().querySelectorAll('app-settings-group').length).toBe(3);
+      expect(root().querySelectorAll('app-settings-group').length).toBe(4);
     });
 
     it('leads each source with the icon it has in the sidebar or the settings menu', () => {
@@ -161,6 +161,33 @@ describe('EmailDigestSectionComponent', () => {
       expect(TestBed.inject(DigestService).enabled()).toBe(false);
       expect(root().querySelectorAll('app-digest-source').length).toBe(3);
       expect(root().querySelector('app-digest-test-mail')).not.toBeNull();
+    });
+
+    it('ends with the explanation of the image choices, in a group without a title', () => {
+      mount();
+
+      const last = root().querySelector('app-settings-stack')!.lastElementChild!;
+      expect(last.tagName).toBe('APP-SETTINGS-GROUP');
+      expect(last.querySelector('app-digest-image-explanation')).not.toBeNull();
+      expect(last.querySelector('h2')).toBeNull();
+    });
+
+    it('explains the image choices only while they can be made', () => {
+      mount();
+      const explanation = () => root().querySelector('app-digest-image-explanation');
+
+      TestBed.inject(DigestService).setFormat('text');
+      fixture.detectChanges();
+      expect(explanation()).toBeNull();
+
+      TestBed.inject(DigestService).setFormat('html');
+      availability.set('mailDisabled');
+      fixture.detectChanges();
+      expect(explanation()).toBeNull();
+
+      availability.set('unverified');
+      fixture.detectChanges();
+      expect(explanation()).not.toBeNull();
     });
 
     it.each(['mailDisabled', 'unverified'] as const)(

@@ -6,6 +6,7 @@ namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Outbound\Mail\Digest\DigestEnablement;
 use App\Service\Outbound\Mail\Digest\Model\DigestConfigurationModel;
@@ -26,6 +27,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 9,
             weekday: 3,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertTrue($settings->isEnabled());
@@ -48,6 +51,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($now, $settings->getLastSentAt());
@@ -67,6 +72,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 10,
             weekday: 5,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($seededAt, $settings->getLastSentAt());
@@ -85,6 +92,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertFalse($settings->isEnabled());
@@ -105,6 +114,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertFalse($settings->isEnabled());
@@ -128,6 +139,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertEquals($seededAt, $settings->getLastSentAt());
@@ -145,12 +158,33 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         $seededAt = $settings->getLastSentAt();
         self::assertNotNull($seededAt);
         self::assertSame('UTC', $seededAt->getTimezone()->getName());
         self::assertEquals(new \DateTimeImmutable('2026-08-28T10:00:00Z'), $seededAt);
+    }
+
+    public function testApplyToSetsWhereTheImagesComeFrom(): void
+    {
+        $enablement = new DigestEnablement(new NaiveUtcClock(new MockClock('2026-08-28T12:00:00Z')));
+        $settings = UnsavedUserSettings::digest();
+
+        $enablement->applyTo($settings, new DigestConfigurationModel(
+            enabled: true,
+            cadence: DigestCadence::Daily,
+            sendHour: 8,
+            weekday: 1,
+            format: DigestFormat::Html,
+            imageDelivery: DigestImageDelivery::Linked,
+            imageBaseUrl: 'https://images.example.com',
+        ));
+
+        self::assertSame(DigestImageDelivery::Linked, $settings->getImageDelivery());
+        self::assertSame('https://images.example.com', $settings->getImageBaseUrl());
     }
 
     public function testApplyToSetsTheDigestFormat(): void
@@ -164,6 +198,8 @@ final class DigestEnablementTest extends TestCase
             sendHour: 8,
             weekday: 1,
             format: DigestFormat::Text,
+            imageDelivery: DigestImageDelivery::Embedded,
+            imageBaseUrl: null,
         ));
 
         self::assertSame(DigestFormat::Text, $settings->getFormat());

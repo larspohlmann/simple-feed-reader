@@ -2,25 +2,36 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Outbound\Mail\Digest\DigestImageEmbedder;
+namespace App\Tests\Service\Outbound\Mail\Digest\DigestImagePreparer;
 
+use App\Entity\DigestSettings;
+use App\Enum\DigestImageDelivery;
 use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
 use App\Service\Outbound\Image\Model\DownloadedImageModel;
-use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedder;
+use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparer;
+use App\Service\Outbound\Mail\Digest\DigestImageStore;
+use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
+use App\Service\Outbound\Mail\Digest\EmbeddedDigestImages;
+use App\Service\Outbound\Mail\Digest\LinkedDigestImages;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
+use App\Tests\Support\FixedPublicBaseUrl;
+use App\Tests\Support\UnsavedUserSettings;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
-final class DigestImageEmbedderTest extends TestCase
+final class DigestImagePreparerTest extends TestCase
 {
     private function card(?string $imageUrl, ?string $faviconUrl): DigestEntryModel
     {
@@ -38,16 +49,16 @@ final class DigestImageEmbedderTest extends TestCase
 
     private function embeddedFor(DigestImageSetModel $set, string $url): EmbeddedImageModel
     {
-        $cid = $set->findCid($url);
-        self::assertNotNull($cid, "No image was embedded for {$url}.");
+        $source = $set->findSource($url);
+        self::assertNotNull($source, "No image was embedded for {$url}.");
 
         foreach ($set->images as $image) {
-            if ($image->cid === $cid) {
+            if ('cid:' . $image->cid === $source) {
                 return $image;
             }
         }
 
-        self::fail("The image set carries a cid for {$url} but no matching EmbeddedImageModel.");
+        self::fail("The image set carries a source for {$url} but no matching EmbeddedImageModel.");
     }
 
     public function testDedupesASharedFaviconToOneEmbed(): void
@@ -60,15 +71,15 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
+        $set = $this->preparer($downloader, $resizer, new NullLogger())->prepareImages($this->model(
             $this->card('https://cdn/1.jpg', 'https://site/favicon.ico'),
             $this->card('https://cdn/2.jpg', 'https://site/favicon.ico'),
-        ));
+        ), UnsavedUserSettings::digest());
 
         // 2 distinct thumbnails + 1 shared favicon = 3 embeds, not 4.
         self::assertCount(3, $set->images);
-        self::assertNotNull($set->findCid('https://cdn/1.jpg'));
-        self::assertSame($set->findCid('https://site/favicon.ico'), $set->findCid('https://site/favicon.ico'));
+        self::assertNotNull($set->findSource('https://cdn/1.jpg'));
+        self::assertSame($set->findSource('https://site/favicon.ico'), $set->findSource('https://site/favicon.ico'));
     }
 
     public function testEmbedsTheImagesOfEveryPart(): void
@@ -86,10 +97,11 @@ final class DigestImageEmbedderTest extends TestCase
             new DigestPartModel('digest.part_rules', [$rules]),
         ], 2, '');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($model);
+        $set = $this->preparer($downloader, $resizer, new NullLogger())
+            ->prepareImages($model, UnsavedUserSettings::digest());
 
-        self::assertNotNull($set->findCid('https://cdn/1.jpg'));
-        self::assertNotNull($set->findCid('https://cdn/2.jpg'));
+        self::assertNotNull($set->findSource('https://cdn/1.jpg'));
+        self::assertNotNull($set->findSource('https://cdn/2.jpg'));
     }
 
     public function testAFetchFailureDropsThatImageOnly(): void
@@ -108,12 +120,12 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
+        $set = $this->preparer($downloader, $resizer, new NullLogger())->prepareImages($this->model(
             $this->card('https://cdn/bad.jpg', 'https://site/favicon.ico'),
-        ));
+        ), UnsavedUserSettings::digest());
 
-        self::assertNull($set->findCid('https://cdn/bad.jpg'));
-        self::assertNotNull($set->findCid('https://site/favicon.ico'));
+        self::assertNull($set->findSource('https://cdn/bad.jpg'));
+        self::assertNotNull($set->findSource('https://site/favicon.ico'));
     }
 
     /**
@@ -137,12 +149,12 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPG');
         $resizer->method('containPng')->willReturn('PNG');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
+        $set = $this->preparer($downloader, $resizer, new NullLogger())->prepareImages($this->model(
             $this->card('https://cdn/1.jpg', 'https://site/bad.ico'),
-        ));
+        ), UnsavedUserSettings::digest());
 
-        self::assertNull($set->findCid('https://site/bad.ico'));
-        self::assertNotNull($set->findCid('https://cdn/1.jpg'));
+        self::assertNull($set->findSource('https://site/bad.ico'));
+        self::assertNotNull($set->findSource('https://cdn/1.jpg'));
     }
 
     public function testAUrlSeenOnlyAsAFaviconIsResizedWithContainPngToPng(): void
@@ -153,8 +165,8 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->model($this->card(null, 'https://site/favicon.ico')));
+        $set = $this->preparer($downloader, $resizer, new NullLogger())
+            ->prepareImages($this->model($this->card(null, 'https://site/favicon.ico')), UnsavedUserSettings::digest());
 
         $image = $this->embeddedFor($set, 'https://site/favicon.ico');
         self::assertSame('image/png', $image->contentType);
@@ -169,8 +181,8 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->model($this->card('https://cdn/1.jpg', null)));
+        $set = $this->preparer($downloader, $resizer, new NullLogger())
+            ->prepareImages($this->model($this->card('https://cdn/1.jpg', null)), UnsavedUserSettings::digest());
 
         $image = $this->embeddedFor($set, 'https://cdn/1.jpg');
         self::assertSame('image/jpeg', $image->contentType);
@@ -185,10 +197,10 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
+        $set = $this->preparer($downloader, $resizer, new NullLogger())->prepareImages($this->model(
             $this->card('https://shared/pic', null),
             $this->card(null, 'https://shared/pic'),
-        ));
+        ), UnsavedUserSettings::digest());
 
         $image = $this->embeddedFor($set, 'https://shared/pic');
         self::assertSame('image/jpeg', $image->contentType, 'First sighting (as a thumbnail) must win.');
@@ -202,27 +214,13 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer->method('coverJpeg')->willReturn('JPEGBYTES');
         $resizer->method('containPng')->willReturn('PNGBYTES');
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($this->model(
+        $set = $this->preparer($downloader, $resizer, new NullLogger())->prepareImages($this->model(
             $this->card(null, 'https://shared/pic'),
             $this->card('https://shared/pic', null),
-        ));
+        ), UnsavedUserSettings::digest());
 
         $image = $this->embeddedFor($set, 'https://shared/pic');
         self::assertSame('image/png', $image->contentType, 'First sighting (as a favicon) must win.');
-    }
-
-    public function testCidIsDerivedFromASixteenCharacterHashOfTheSourceUrl(): void
-    {
-        $url = 'https://cdn/1.jpg';
-        $downloader = $this->createStub(GuardedImageDownloaderInterface::class);
-        $downloader->method('download')->willReturn(new DownloadedImageModel($url, 'RAW', 'image/jpeg'));
-        $resizer = $this->createStub(ImageResizerInterface::class);
-        $resizer->method('coverJpeg')->willReturn('JPG');
-
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->model($this->card($url, null)));
-
-        self::assertSame('img' . substr(hash('xxh128', $url), 0, 16), $set->findCid($url));
     }
 
     public function testAnImageProcessingExceptionAlsoDropsOnlyThatImage(): void
@@ -232,10 +230,10 @@ final class DigestImageEmbedderTest extends TestCase
         $resizer = $this->createStub(ImageResizerInterface::class);
         $resizer->method('coverJpeg')->willThrowException(new ImageProcessingException('broken image'));
 
-        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))
-            ->embed($this->model($this->card('https://cdn/broken.jpg', null)));
+        $set = $this->preparer($downloader, $resizer, new NullLogger())
+            ->prepareImages($this->model($this->card('https://cdn/broken.jpg', null)), UnsavedUserSettings::digest());
 
-        self::assertNull($set->findCid('https://cdn/broken.jpg'));
+        self::assertNull($set->findSource('https://cdn/broken.jpg'));
         self::assertCount(0, $set->images);
     }
 
@@ -250,7 +248,67 @@ final class DigestImageEmbedderTest extends TestCase
             self::callback(static fn (array $context): bool => ($context['url'] ?? null) === 'https://cdn/broken.jpg'),
         );
 
-        (new DigestImageEmbedder($downloader, $resizer, $logger))
-            ->embed($this->model($this->card('https://cdn/broken.jpg', null)));
+        $this->preparer($downloader, $resizer, $logger)
+            ->prepareImages($this->model($this->card('https://cdn/broken.jpg', null)), UnsavedUserSettings::digest());
+    }
+
+    #[DataProvider('deliveries')]
+    public function testTheAccountsDeliveryDecidesHowTheImagesTravel(
+        DigestImageDelivery $delivery,
+        ?string $imageBaseUrl,
+        int $parts,
+        string $source,
+    ): void {
+        $downloader = $this->createStub(GuardedImageDownloaderInterface::class);
+        $downloader->method('download')->willReturn(new DownloadedImageModel('u', 'RAW', 'image/jpeg'));
+        $resizer = $this->createStub(ImageResizerInterface::class);
+        $resizer->method('coverJpeg')->willReturn('JPG');
+        $settings = $this->settings($delivery, $imageBaseUrl);
+
+        $set = $this->preparer($downloader, $resizer, new NullLogger())
+            ->prepareImages($this->model($this->card('https://cdn/1.jpg', null)), $settings);
+
+        self::assertCount($parts, $set->images);
+        self::assertSame($source, $set->findSource('https://cdn/1.jpg'));
+    }
+
+    /** @return iterable<string, array{DigestImageDelivery, ?string, int, string}> */
+    public static function deliveries(): iterable
+    {
+        $cid = 'cid:img' . substr(hash('xxh128', 'https://cdn/1.jpg'), 0, 16);
+        $name = (new DigestImageStore(new ArrayAdapter()))->saveImage(new DigestImageModel('JPG', 'image/jpeg'));
+        $path = 'api/digest-images/' . $name;
+
+        yield 'embedded' => [DigestImageDelivery::Embedded, 'https://pictures.example', 1, $cid];
+        yield 'linked' => [DigestImageDelivery::Linked, null, 0, 'https://reader.example/' . $path];
+        yield 'linked from the account\'s image address' => [
+            DigestImageDelivery::Linked,
+            'https://pictures.example',
+            0,
+            'https://pictures.example/' . $path,
+        ];
+    }
+
+    private function settings(DigestImageDelivery $delivery, ?string $imageBaseUrl): DigestSettings
+    {
+        $settings = UnsavedUserSettings::digest();
+        $settings->setImageDelivery($delivery);
+        $settings->setImageBaseUrl($imageBaseUrl);
+
+        return $settings;
+    }
+
+    private function preparer(
+        GuardedImageDownloaderInterface $downloader,
+        ImageResizerInterface $resizer,
+        LoggerInterface $logger,
+    ): DigestImagePreparer {
+        $linked = new LinkedDigestImages(
+            new DigestImageStore(new ArrayAdapter()),
+            new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example')),
+            $logger,
+        );
+
+        return new DigestImagePreparer($downloader, $resizer, $logger, new EmbeddedDigestImages(), $linked);
     }
 }

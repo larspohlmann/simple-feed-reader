@@ -28,8 +28,13 @@
       />
     </app-settings-row>
 
-    <app-settings-row [stackable]="true" [title]="'settings.emailDigest.cadence' | transloco">
+    <app-settings-row
+      [stackable]="true"
+      [title]="'settings.emailDigest.cadence' | transloco"
+      labelFor="digest-cadence"
+    >
       <select
+        id="digest-cadence"
         data-testid="digest-cadence"
         [disabled]="controlsDisabled()"
         (change)="onCadence($event)"
@@ -43,8 +48,13 @@
       </select>
     </app-settings-row>
 
-    <app-settings-row [stackable]="true" [title]="'settings.emailDigest.format' | transloco">
+    <app-settings-row
+      [stackable]="true"
+      [title]="'settings.emailDigest.format' | transloco"
+      labelFor="digest-format"
+    >
       <select
+        id="digest-format"
         data-testid="digest-format"
         [disabled]="controlsDisabled()"
         (change)="onFormat($event)"
@@ -58,14 +68,42 @@
       </select>
     </app-settings-row>
 
+    @if (digest.format() === 'html') {
+      <app-settings-row
+        [stackable]="true"
+        [title]="'settings.emailDigest.images' | transloco"
+        labelFor="digest-images"
+      >
+        <select
+          id="digest-images"
+          data-testid="digest-images"
+          [disabled]="controlsDisabled()"
+          (change)="onImages($event)"
+        >
+          <option value="embedded" [selected]="digest.imageDelivery() === 'embedded'">
+            {{ 'settings.emailDigest.imagesEmbedded' | transloco }}
+          </option>
+          <option value="linked" [selected]="digest.imageDelivery() === 'linked'">
+            {{ 'settings.emailDigest.imagesLinked' | transloco }}
+          </option>
+        </select>
+      </app-settings-row>
+
+      @if (digest.imageDelivery() === 'linked') {
+        <app-digest-image-address [disabled]="controlsDisabled()" />
+      }
+    }
+
     <app-settings-row
       [stackable]="true"
       [title]="'settings.emailDigest.sendHour' | transloco"
       [description]="
         'settings.emailDigest.sendHourZone' | transloco: { timezone: digest.timezone() }
       "
+      labelFor="digest-send-hour"
     >
       <select
+        id="digest-send-hour"
         data-testid="digest-send-hour"
         [disabled]="controlsDisabled()"
         (change)="onSendHour($event)"
@@ -79,8 +117,13 @@
     </app-settings-row>
 
     @if (digest.cadence() === 'weekly') {
-      <app-settings-row [stackable]="true" [title]="'settings.emailDigest.weekday' | transloco">
+      <app-settings-row
+        [stackable]="true"
+        [title]="'settings.emailDigest.weekday' | transloco"
+        labelFor="digest-weekday"
+      >
         <select
+          id="digest-weekday"
           data-testid="digest-weekday"
           [disabled]="controlsDisabled()"
           (change)="onWeekday($event)"
@@ -92,6 +135,10 @@
           }
         </select>
       </app-settings-row>
+    }
+
+    @if (digest.saveFailed()) {
+      <app-error-banner class="state" [message]="'settings.scrapingSaveFailed' | transloco" />
     }
   }
 </app-settings-group>

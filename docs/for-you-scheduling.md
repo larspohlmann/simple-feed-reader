@@ -131,7 +131,7 @@ whose feature nobody uses does not run; its report keeps its counts at zero:
       "transcripts": { ... }, "profileImages": { ... }, "hiddenProfiles": { ... },
       "savedSearchMemberships": { ... }, "privateFeedSync": { ... }, "notificationPoll": { ... },
       "trending": { "windowsRebuilt": w, "storiesBuilt": s, "daysTicked": t },
-      "epubExports": { "steps": n, "finished": m },
+      "digestImages": { ... }, "epubExports": { "steps": n, "finished": m },
       "logShipping": { "shipped": a, "failed": b } }
 
 In `trending`, `windowsRebuilt` counts full window builds and `daysTicked` the

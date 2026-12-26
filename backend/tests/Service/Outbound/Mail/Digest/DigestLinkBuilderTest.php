@@ -63,4 +63,23 @@ final class DigestLinkBuilderTest extends TestCase
 
         self::assertSame('https://reader.example/settings/email-digest', $links->settingsUrl());
     }
+
+    public function testAnImageUrlStartsWithThePublicBaseUrlWhenTheAccountNamesNoAddress(): void
+    {
+        self::assertSame(
+            'https://example.com/reader/api/digest-images/abc',
+            $this->builderFor('https://example.com/reader')->imageUrl('abc', null),
+        );
+    }
+
+    public function testAnImageUrlStartsWithTheAccountsAddressAndLinksDoNot(): void
+    {
+        $links = $this->builderFor('https://example.com/reader');
+
+        self::assertSame(
+            'https://images.example.com/api/digest-images/abc',
+            $links->imageUrl('abc', 'https://images.example.com'),
+        );
+        self::assertSame('https://example.com/reader/?entry=1', $links->entryUrl(1));
+    }
 }

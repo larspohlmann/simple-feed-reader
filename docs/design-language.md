@@ -1139,7 +1139,8 @@ and in-sentence link or retry button take the global `.warning-glyph`,
 `.note-link` is amber inside the box and accent outside it. Spacing to its
 neighbours and the wording belong to the consumer — the box holds no i18n. Used
 by `app-paywall-notice` (#785, #855), the reader's fallback note, the throttled
-comments note (#1140) and the unhealthy-feed error box (#847).
+comments note (#1140), the unhealthy-feed error box (#847) and the email
+digest's image address check (#3269).
 
 **Not for:** a danger message with an action — that is `error-banner`. The
 amber ring reads as "heads up", not "this failed".
@@ -1532,7 +1533,7 @@ disclosures.
 | `headless` | `boolean` | `false` — omits the whole header |
 
 A `headless` group omits the whole header: the panel then continues the titled group above it
-(Settings › Offline and Settings › AI put their explanation in a headless group below their controls).
+(Settings › Offline, Settings › AI and Settings › Email digest put their explanation in a headless group below their controls).
 A titled group always renders its header, even while its translated title is still empty.
 
 ```html
@@ -2811,7 +2812,9 @@ app.
 persist confirmed by the one global toast. A text or number field is
 dirty-tracked behind the `<app-settings-save-bar>`'s explicit Save, with the
 "unsaved changes" indicator until the user saves. This is the settled save
-model for settings; do not mix the two on one control.
+model for settings; do not mix the two on one control. One exception: the image
+address of the email digest saves when the field is left, like the rest of its
+page, and a check of the address follows (#3269).
 
 **Feature sections compose the primitives, they never restyle.** The Grouped
 look lives in the `shared/settings/` primitives and the tokens. A feature

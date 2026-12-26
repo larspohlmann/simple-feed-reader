@@ -39,6 +39,7 @@ final class MeJson
         AccountSettingsModel $settings,
         bool $passkeyOfferAnswered,
         string $instanceTimezone,
+        string $imageBaseUrlDefault,
     ): array {
         return [
             'scrapeFallbackEnabled' => $settings->reading->isScrapeFallbackEnabled(),
@@ -64,6 +65,9 @@ final class MeJson
                 'enabled' => $settings->digest->isEnabled(),
                 'cadence' => $settings->digest->getCadence()->value,
                 'format' => $settings->digest->getFormat()->value,
+                'imageDelivery' => $settings->digest->getImageDelivery()->value,
+                'imageBaseUrl' => $settings->digest->getImageBaseUrl(),
+                'imageBaseUrlDefault' => $imageBaseUrlDefault,
                 'sendHour' => $settings->digest->getSendHour(),
                 'weekday' => $settings->digest->getWeekday(),
                 'timezone' => $instanceTimezone,

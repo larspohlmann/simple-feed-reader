@@ -434,6 +434,20 @@ runs, so it cannot follow an ownership check or a condition (30 of the 50 calls 
 `rate_limited` problem; and a per-user key needs a closure on every attribute. Converting only the 20 calls that
 open their action would leave two mechanisms side by side.
 
+## Digest images
+
+A digest mail can link its pictures instead of carrying them. A mail app holds no token, so
+`GET /api/digest-images/{name}` is public. The name is the first 128 bits of the SHA-256 of the image's bytes: nobody
+can guess it, and only someone who already has the picture can compute it. The stored entry holds the bytes and their
+content type, nothing about a user or a mail.
+
+The route has no rate limiter. Gmail fetches images for many people from shared addresses, so a per-client limit
+would block real readers. A request reads one cache entry and never makes the server fetch anything.
+
+`POST /api/me/digest/image-check` does make the server request an address a user entered. It goes through the guarded
+image downloader, which refuses private and reserved targets on every redirect hop, it is limited per user, and only a
+verdict comes back: no status, error message, resolved IP or body of the target.
+
 ## Self-update (updater)
 
 The optional `updater` container (compose profile `updater`, off unless the operator enabled it) mounts the Docker

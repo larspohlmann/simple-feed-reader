@@ -83,8 +83,8 @@ final readonly class DigestHtmlRenderer
             'shortDescription' => $card->shortDescription,
             'url' => $card->url,
             'when' => $this->formatPublishedAt($card->publishedAt, $dateFormatter),
-            'imageCid' => $images->findCid($card->imageUrl),
-            'faviconCid' => $images->findCid($card->faviconUrl),
+            'imageSource' => $images->findSource($card->imageUrl),
+            'faviconSource' => $images->findSource($card->faviconUrl),
         ];
     }
 

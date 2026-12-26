@@ -79,6 +79,8 @@ security:
         # while logged out — but the api firewall still runs the JWT
         # authenticator, so a logged-in report resolves a #[CurrentUser].
         - { path: ^/api/client-errors$, roles: PUBLIC_ACCESS }
+        # Mail apps hold no token; the unguessable name is the access control (docs/security.md).
+        - { path: ^/api/digest-images/[^/]+$, roles: PUBLIC_ACCESS }
         - { path: ^/api/admin/, roles: ROLE_ADMIN }
         - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }
 

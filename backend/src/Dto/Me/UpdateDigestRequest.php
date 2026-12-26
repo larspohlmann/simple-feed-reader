@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Dto\Me;
 
+use App\Dto\Constraint\DigestImageAddress;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
+use App\Http\FullReplacePayload;
 use App\Service\Outbound\Mail\Digest\Model\DigestConfigurationModel;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The whole digest configuration in one write. No field has a default: a value that falls back quietly cannot be
- * told from one the user set.
+ * told from one the user set. The controller maps it with {@see FullReplacePayload::CONTEXT}, or a missing
+ * `imageBaseUrl` reads as null.
  */
 final readonly class UpdateDigestRequest
 {
@@ -23,6 +27,9 @@ final readonly class UpdateDigestRequest
         #[Assert\Range(min: 1, max: 7)]
         public int $weekday,
         public DigestFormat $format,
+        public DigestImageDelivery $imageDelivery,
+        #[DigestImageAddress]
+        public ?string $imageBaseUrl,
     ) {
     }
 
@@ -34,6 +41,8 @@ final readonly class UpdateDigestRequest
             sendHour: $this->sendHour,
             weekday: $this->weekday,
             format: $this->format,
+            imageDelivery: $this->imageDelivery,
+            imageBaseUrl: DigestImageAddress::normalizeAddress($this->imageBaseUrl),
         );
     }
 }

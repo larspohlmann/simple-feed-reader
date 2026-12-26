@@ -7,17 +7,17 @@ namespace App\Service\Outbound\Mail\Digest\Model;
 final readonly class DigestImageSetModel
 {
     /**
-     * @param list<EmbeddedImageModel> $images
-     * @param array<string, string>    $cidByUrl
+     * @param list<EmbeddedImageModel> $images      the parts the mail carries
+     * @param array<string, string>    $sourceByUrl what the markup names as `src`, by source URL
      */
     public function __construct(
         public array $images,
-        private array $cidByUrl,
+        private array $sourceByUrl,
     ) {
     }
 
-    public function findCid(?string $url): ?string
+    public function findSource(?string $url): ?string
     {
-        return $url === null ? null : ($this->cidByUrl[$url] ?? null);
+        return $url === null ? null : ($this->sourceByUrl[$url] ?? null);
     }
 }

@@ -5,27 +5,41 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\User;
+use App\Enum\DigestImageDelivery;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StoredUserSettings;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Includes first-enable seeding: an account's first digest covers only entries that arrive after it opts in. */
 final class MeDigestControllerTest extends ApiTestCase
 {
+    private const array VALID_CONFIGURATION = [
+        'enabled' => true,
+        'cadence' => 'daily',
+        'sendHour' => 8,
+        'weekday' => 1,
+        'format' => 'html',
+        'imageDelivery' => 'embedded',
+        'imageBaseUrl' => null,
+    ];
+
     public function testTheDigestConfigurationCanBeUpdated(): void
     {
         $client = static::createClient();
         $user = $this->factory()->create('digest-update@example.test');
         $this->authenticate($client, $user);
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 3, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, [
+            'enabled' => true,
+            'cadence' => 'weekly',
+            'sendHour' => 9,
+            'weekday' => 3,
+            'format' => 'html',
+            'imageDelivery' => 'linked',
+            'imageBaseUrl' => null,
+        ]);
 
         self::assertResponseIsSuccessful();
         $preferences = $this->payload($client)['preferences'];
@@ -35,6 +49,9 @@ final class MeDigestControllerTest extends ApiTestCase
                 'enabled' => true,
                 'cadence' => 'weekly',
                 'format' => 'html',
+                'imageDelivery' => 'linked',
+                'imageBaseUrl' => null,
+                'imageBaseUrlDefault' => 'http://localhost:4200',
                 'sendHour' => 9,
                 'weekday' => 3,
                 'timezone' => 'UTC',
@@ -45,7 +62,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $this->entityManager()->clear();
         $reloaded = $this->users()->find($user->getId());
         self::assertInstanceOf(User::class, $reloaded);
-        self::assertTrue(StoredUserSettings::digest($this->entityManager(), $reloaded)->isEnabled());
+        $stored = StoredUserSettings::digest($this->entityManager(), $reloaded);
+        self::assertTrue($stored->isEnabled());
+        self::assertSame(DigestImageDelivery::Linked, $stored->getImageDelivery());
     }
 
     public function testTheLowestAndHighestValidSendHoursAreAccepted(): void
@@ -53,26 +72,10 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-hour-boundary@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 0, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['sendHour' => 0]);
         self::assertResponseIsSuccessful();
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 23, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['sendHour' => 23]);
         self::assertResponseIsSuccessful();
         $preferences = $this->payload($client)['preferences'];
         self::assertIsArray($preferences);
@@ -86,21 +89,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-hour-negative@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => -1, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['sendHour' => -1]);
 
-        self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith(
-            'application/problem+json',
-            (string) $client->getResponse()->headers->get('Content-Type'),
-        );
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testAnOutOfRangeSendHourIsRejected(): void
@@ -108,21 +99,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-bad-hour@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 30, 'weekday' => 3, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['sendHour' => 30]);
 
-        self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith(
-            'application/problem+json',
-            (string) $client->getResponse()->headers->get('Content-Type'),
-        );
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testTheHighestValidWeekdayIsAccepted(): void
@@ -130,15 +109,7 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-weekday-boundary@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 7, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['cadence' => 'weekly', 'weekday' => 7]);
 
         self::assertResponseIsSuccessful();
         $preferences = $this->payload($client)['preferences'];
@@ -153,21 +124,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-bad-weekday@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 8, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['cadence' => 'weekly', 'weekday' => 8]);
 
-        self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith(
-            'application/problem+json',
-            (string) $client->getResponse()->headers->get('Content-Type'),
-        );
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testAWeekdayBelowTheValidRangeIsRejected(): void
@@ -175,21 +134,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-weekday-zero@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 0, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['cadence' => 'weekly', 'weekday' => 0]);
 
-        self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith(
-            'application/problem+json',
-            (string) $client->getResponse()->headers->get('Content-Type'),
-        );
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testAnUnknownCadenceIsRejected(): void
@@ -197,21 +144,94 @@ final class MeDigestControllerTest extends ApiTestCase
         $client = static::createClient();
         $this->signIn($client, 'digest-bad-cadence@example.test');
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'hourly', 'sendHour' => 9, 'weekday' => 3, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['cadence' => 'hourly']);
 
-        self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith(
-            'application/problem+json',
-            (string) $client->getResponse()->headers->get('Content-Type'),
-        );
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function missingOrUnknownImageDeliveries(): iterable
+    {
+        yield 'absent' => [[]];
+        yield 'unknown' => [['imageDelivery' => 'ftp']];
+    }
+
+    /** @param array<string, string> $imageDelivery */
+    #[DataProvider('missingOrUnknownImageDeliveries')]
+    public function testAMissingOrUnknownImageDeliveryIsRejected(array $imageDelivery): void
+    {
+        $client = static::createClient();
+        $this->signIn($client, 'digest-bad-images@example.test');
+        $configuration = self::VALID_CONFIGURATION;
+        unset($configuration['imageDelivery']);
+
+        $this->sendDigest($client, [...$configuration, ...$imageDelivery]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /** @return iterable<string, array{?string, ?string}> */
+    public static function acceptedImageBaseUrls(): iterable
+    {
+        $longest = 'https://example.com/' . str_repeat('a', 235);
+
+        yield 'trailing slash' => ['https://images.example.com/reader/', 'https://images.example.com/reader'];
+        yield 'host without a top-level domain' => ['http://nas:8080', 'http://nas:8080'];
+        yield 'exactly 255 characters' => [$longest, $longest];
+        yield 'at sign in the path' => ['https://example.com/@reader', 'https://example.com/@reader'];
+        yield 'empty' => ['', null];
+        yield 'null' => [null, null];
+    }
+
+    #[DataProvider('acceptedImageBaseUrls')]
+    public function testTheImageBaseUrlIsStoredAndAnsweredBesideItsDefault(?string $submitted, ?string $stored): void
+    {
+        $client = static::createClient();
+        $user = $this->factory()->create('digest-image-base@example.test');
+        $this->authenticate($client, $user);
+
+        $this->patchDigest($client, ['imageBaseUrl' => $submitted]);
+
+        self::assertResponseIsSuccessful();
+        $preferences = $this->payload($client)['preferences'];
+        self::assertIsArray($preferences);
+        $digest = $preferences['digest'];
+        self::assertIsArray($digest);
+        self::assertSame($stored, $digest['imageBaseUrl']);
+        self::assertSame('http://localhost:4200', $digest['imageBaseUrlDefault']);
+
+        $this->entityManager()->clear();
+        $reloaded = $this->users()->find($user->getId());
+        self::assertInstanceOf(User::class, $reloaded);
+        self::assertSame($stored, StoredUserSettings::digest($this->entityManager(), $reloaded)->getImageBaseUrl());
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function missingOrInvalidImageBaseUrls(): iterable
+    {
+        yield 'absent' => [[]];
+        yield 'no scheme' => [['imageBaseUrl' => 'images.example.com']];
+        yield 'ftp' => [['imageBaseUrl' => 'ftp://example.com']];
+        yield 'javascript' => [['imageBaseUrl' => 'javascript:alert(1)']];
+        yield 'query' => [['imageBaseUrl' => 'https://reader.example/?entry=5']];
+        yield 'fragment' => [['imageBaseUrl' => 'https://reader.example/#x']];
+        yield 'user and password' => [['imageBaseUrl' => 'https://user:pass@reader.example']];
+        yield 'user alone' => [['imageBaseUrl' => 'https://user@reader.example']];
+        yield '256 characters' => [['imageBaseUrl' => 'https://example.com/' . str_repeat('a', 236)]];
+    }
+
+    /** @param array<string, string> $imageBaseUrl */
+    #[DataProvider('missingOrInvalidImageBaseUrls')]
+    public function testAMissingOrInvalidImageBaseUrlIsRejected(array $imageBaseUrl): void
+    {
+        $client = static::createClient();
+        $this->signIn($client, 'digest-bad-image-base@example.test');
+        $configuration = self::VALID_CONFIGURATION;
+        unset($configuration['imageBaseUrl']);
+
+        $this->sendDigest($client, [...$configuration, ...$imageBaseUrl]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testFirstEnableSeedsDigestLastSentAt(): void
@@ -222,15 +242,7 @@ final class MeDigestControllerTest extends ApiTestCase
 
         self::assertNull(StoredUserSettings::digest($this->entityManager(), $user)->getLastSentAt());
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client);
 
         self::assertResponseIsSuccessful();
 
@@ -246,15 +258,7 @@ final class MeDigestControllerTest extends ApiTestCase
         $user = $this->factory()->create('digest-second-enable@example.test');
         $this->authenticate($client, $user);
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client);
         self::assertResponseIsSuccessful();
 
         $this->entityManager()->clear();
@@ -263,15 +267,7 @@ final class MeDigestControllerTest extends ApiTestCase
         $seededAt = StoredUserSettings::digest($this->entityManager(), $afterFirstEnable)->getLastSentAt();
         self::assertNotNull($seededAt);
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 10, 'weekday' => 5, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['cadence' => 'weekly', 'sendHour' => 10, 'weekday' => 5]);
         self::assertResponseIsSuccessful();
 
         $this->entityManager()->clear();
@@ -287,15 +283,7 @@ final class MeDigestControllerTest extends ApiTestCase
         $user = $this->factory()->create('digest-reenable@example.test');
         $this->authenticate($client, $user);
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client);
         self::assertResponseIsSuccessful();
 
         $this->entityManager()->clear();
@@ -304,26 +292,10 @@ final class MeDigestControllerTest extends ApiTestCase
         $seededAt = StoredUserSettings::digest($this->entityManager(), $afterEnable)->getLastSentAt();
         self::assertNotNull($seededAt);
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => false, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client, ['enabled' => false]);
         self::assertResponseIsSuccessful();
 
-        $client->request(
-            'PATCH',
-            '/api/me/digest',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->patchDigest($client);
         self::assertResponseIsSuccessful();
 
         $this->entityManager()->clear();
@@ -337,16 +309,25 @@ final class MeDigestControllerTest extends ApiTestCase
     {
         $client = static::createClient();
 
+        $this->patchDigest($client);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    /** @param array<string, mixed> $changes */
+    private function patchDigest(KernelBrowser $client, array $changes = []): void
+    {
+        $this->sendDigest($client, [...self::VALID_CONFIGURATION, ...$changes]);
+    }
+
+    /** @param array<string, mixed> $configuration */
+    private function sendDigest(KernelBrowser $client, array $configuration): void
+    {
         $client->request(
             'PATCH',
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
-                \JSON_THROW_ON_ERROR,
-            ),
+            content: json_encode($configuration, \JSON_THROW_ON_ERROR),
         );
-
-        self::assertResponseStatusCodeSame(401);
     }
 }

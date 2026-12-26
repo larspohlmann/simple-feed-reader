@@ -26,9 +26,10 @@ final class MeJsonTest extends TestCase
         $settings->digest->setCadence(DigestCadence::Weekly);
         $settings->digest->setSendHour(9);
         $settings->digest->setWeekday(3);
+        $settings->digest->setImageBaseUrl('https://images.example.com');
 
         $profile = MeJson::profile($user, true);
-        $preferencesJson = MeJson::preferences($settings, false, 'Europe/Berlin');
+        $preferencesJson = MeJson::preferences($settings, false, 'Europe/Berlin', 'https://reader.example');
 
         self::assertSame(['enabled' => true], $profile['mail']);
         self::assertTrue($profile['emailVerified']);
@@ -37,6 +38,9 @@ final class MeJsonTest extends TestCase
                 'enabled' => true,
                 'cadence' => 'weekly',
                 'format' => 'html',
+                'imageDelivery' => 'embedded',
+                'imageBaseUrl' => 'https://images.example.com',
+                'imageBaseUrlDefault' => 'https://reader.example',
                 'sendHour' => 9,
                 'weekday' => 3,
                 'timezone' => 'Europe/Berlin',

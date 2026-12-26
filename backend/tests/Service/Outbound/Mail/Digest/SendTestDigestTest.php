@@ -9,7 +9,7 @@ use App\Enum\DigestFormat;
 use App\Service\Outbound\Mail\Digest\DigestBrandLogo;
 use App\Service\Outbound\Mail\Digest\DigestComposer;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
-use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInterface;
+use App\Service\Outbound\Mail\Digest\DigestImagePreparer\DigestImagePreparerInterface;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailer;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
@@ -137,11 +137,11 @@ final class SendTestDigestTest extends DbTestCase
         $translator->addResource('yaml', "{$translationsDirectory}/emails.de.yaml", 'de', 'emails');
         $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));
 
-        $embedder = $this->createStub(DigestImageEmbedderInterface::class);
-        $embedder->method('embed')->willReturn(new DigestImageSetModel([], []));
+        $preparer = $this->createStub(DigestImagePreparerInterface::class);
+        $preparer->method('prepareImages')->willReturn(new DigestImageSetModel([], []));
 
         $builder = new DigestMailFactory(
-            $embedder,
+            $preparer,
             new DigestTextRenderer($translator),
             new DigestHtmlRenderer(
                 DigestTwigEnvironment::withTranslator($translator),

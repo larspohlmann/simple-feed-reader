@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Controller\Api\DigestImageCheckController;
 use App\Controller\Api\DigestSettingsController;
 use App\Controller\Api\MeController;
 use App\Controller\Api\ReaderPreferencesController;
@@ -23,6 +24,11 @@ final class MeRoutesTest extends ApiTestCase
         ],
         'api_me_update_digest' => ['PATCH', '/api/me/digest', DigestSettingsController::class . '::updateDigest'],
         'api_me_digest_test' => ['POST', '/api/me/digest/test', DigestSettingsController::class . '::sendTestDigest'],
+        'api_me_digest_image_check' => [
+            'POST',
+            '/api/me/digest/image-check',
+            DigestImageCheckController::class . '::checkImageAddress',
+        ],
         'api_me_update_preferences' => [
             'PATCH',
             '/api/me/preferences',

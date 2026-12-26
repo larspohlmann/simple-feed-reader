@@ -10,6 +10,9 @@ const DIGEST_DEFAULTS: UserDigestPreferences = {
   weekday: 1,
   timezone: 'UTC',
   format: 'html',
+  imageDelivery: 'embedded',
+  imageBaseUrl: null,
+  imageBaseUrlDefault: '',
 };
 
 function withDefaults(stored: Partial<UserDigestPreferences> | undefined): UserDigestPreferences {
@@ -22,6 +25,9 @@ function withDefaults(stored: Partial<UserDigestPreferences> | undefined): UserD
     weekday: pick('weekday'),
     timezone: pick('timezone'),
     format: pick('format'),
+    imageDelivery: pick('imageDelivery'),
+    imageBaseUrl: pick('imageBaseUrl'),
+    imageBaseUrlDefault: pick('imageBaseUrlDefault'),
   };
 }
 
@@ -29,7 +35,7 @@ function withDefaults(stored: Partial<UserDigestPreferences> | undefined): UserD
  * Per-account digest settings, mirroring `PreferencesService`: the account is
  * the source of truth, the signals are a cache the UI reads, and a write
  * applies locally first so a toggle does not wait on the network. Unlike
- * `PreferencesService`, the four fields form one config the backend accepts
+ * `PreferencesService`, the fields form one config the backend accepts
  * together, so every setter writes the whole thing back, not just the field
  * that changed.
  */
@@ -45,6 +51,10 @@ export class DigestService {
    *  from the account -- never written back through `writeAll()`. */
   readonly timezone = signal(DIGEST_DEFAULTS.timezone);
   readonly format = signal<'html' | 'text'>(DIGEST_DEFAULTS.format);
+  readonly imageDelivery = signal<'embedded' | 'linked'>(DIGEST_DEFAULTS.imageDelivery);
+  readonly imageBaseUrl = signal(DIGEST_DEFAULTS.imageBaseUrl);
+  /** The address used while `imageBaseUrl` is null; read-only like `timezone`. */
+  readonly imageBaseUrlDefault = signal(DIGEST_DEFAULTS.imageBaseUrlDefault);
 
   /** True when the value applied locally but the account write failed. */
   readonly saveFailed = signal(false);
@@ -71,6 +81,16 @@ export class DigestService {
 
   setFormat(format: 'html' | 'text'): void {
     this.format.set(format);
+    this.writeAll();
+  }
+
+  setImageDelivery(imageDelivery: 'embedded' | 'linked'): void {
+    this.imageDelivery.set(imageDelivery);
+    this.writeAll();
+  }
+
+  setImageBaseUrl(imageBaseUrl: string | null): void {
+    this.imageBaseUrl.set(imageBaseUrl);
     this.writeAll();
   }
 
@@ -109,6 +129,9 @@ export class DigestService {
     this.weekday.set(preferences.weekday);
     this.timezone.set(preferences.timezone);
     this.format.set(preferences.format);
+    this.imageDelivery.set(preferences.imageDelivery);
+    this.imageBaseUrl.set(preferences.imageBaseUrl);
+    this.imageBaseUrlDefault.set(preferences.imageBaseUrlDefault);
   }
 
   private writeAll(): void {
@@ -120,6 +143,8 @@ export class DigestService {
       sendHour: this.sendHour(),
       weekday: this.weekday(),
       format: this.format(),
+      imageDelivery: this.imageDelivery(),
+      imageBaseUrl: this.imageBaseUrl(),
     };
 
     this.writer.write(config).subscribe((ok) => {

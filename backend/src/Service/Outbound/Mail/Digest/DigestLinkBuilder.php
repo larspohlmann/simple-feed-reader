@@ -8,7 +8,7 @@ use App\Service\Operations\Settings\PublicBaseUrl\PublicBaseUrlInterface;
 
 /**
  * Builds absolute reader deep links from the public base URL every account email uses, so a digest link cannot point
- * where a verification link would not.
+ * where a verification link would not. Only images may load from an address the account names.
  */
 final readonly class DigestLinkBuilder
 {
@@ -32,8 +32,13 @@ final readonly class DigestLinkBuilder
         return $this->base() . 'settings/email-digest';
     }
 
-    private function base(): string
+    public function imageUrl(string $name, ?string $imageBaseUrl): string
     {
-        return rtrim($this->publicBaseUrl->get(), '/') . '/';
+        return $this->base($imageBaseUrl) . 'api/digest-images/' . $name;
+    }
+
+    private function base(?string $accountAddress = null): string
+    {
+        return rtrim($accountAddress ?? $this->publicBaseUrl->get(), '/') . '/';
     }
 }

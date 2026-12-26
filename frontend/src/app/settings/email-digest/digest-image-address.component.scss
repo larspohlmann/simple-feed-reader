@@ -1,0 +1,35 @@
+@use '../../theme/breakpoints' as bp;
+@use '../../theme/callout';
+@use '../../shared/settings/field-width';
+@include callout.callout;
+
+:host {
+  display: block;
+}
+
+.warning {
+  margin: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+.warning-text {
+  flex: 1;
+}
+
+.address {
+  @include field-width.url-field;
+}
+
+// Takes the focus from the button "Check again" removes (#3269); a mouse user must see no ring.
+.status:focus {
+  outline: none;
+}
+
+@media (width <= bp.$bp-sm) {
+  .warning {
+    flex-wrap: wrap;
+  }
+
+  .again {
+    flex-basis: 100%;
+  }
+}

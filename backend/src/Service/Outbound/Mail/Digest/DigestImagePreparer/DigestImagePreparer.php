@@ -2,25 +2,28 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Outbound\Mail\Digest\DigestImageEmbedder;
+namespace App\Service\Outbound\Mail\Digest\DigestImagePreparer;
 
+use App\Entity\DigestSettings;
+use App\Enum\DigestImageDelivery;
 use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
+use App\Service\Outbound\Mail\Digest\EmbeddedDigestImages;
+use App\Service\Outbound\Mail\Digest\LinkedDigestImages;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageKind;
+use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
-use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use Psr\Log\LoggerInterface;
 
 /**
- * Fetches every thumbnail and favicon a digest's entries reference, resizes each,
- * and returns them as CID parts keyed by source URL. A distinct URL is fetched
- * once and reused; any fetch or resize failure drops that image, not the mail.
+ * Fetches every thumbnail and favicon a digest's entries reference, resizes each, and hands them on to travel the
+ * way the account chose. A distinct URL is fetched once; any fetch or resize failure drops that image, not the mail.
  */
-final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
+final readonly class DigestImagePreparer implements DigestImagePreparerInterface
 {
     private const int THUMBNAIL_WIDTH = 176;
     private const int THUMBNAIL_HEIGHT = 132;
@@ -30,27 +33,35 @@ final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
         private GuardedImageDownloaderInterface $downloader,
         private ImageResizerInterface $resizer,
         private LoggerInterface $logger,
+        private EmbeddedDigestImages $embeddedImages,
+        private LinkedDigestImages $linkedImages,
     ) {
     }
 
-    public function embed(DigestModel $model): DigestImageSetModel
+    public function prepareImages(DigestModel $model, DigestSettings $settings): DigestImageSetModel
+    {
+        $images = $this->fetchImages($model);
+
+        return match ($settings->getImageDelivery()) {
+            DigestImageDelivery::Embedded => $this->embeddedImages->attachImages($images),
+            DigestImageDelivery::Linked => $this->linkedImages->linkImages($images, $settings->getImageBaseUrl()),
+        };
+    }
+
+    /** @return array<string, DigestImageModel> by source URL */
+    private function fetchImages(DigestModel $model): array
     {
         $images = [];
-        $cidByUrl = [];
 
-        foreach ($this->requests($model) as $url => $kind) {
+        foreach ($this->collectRequests($model) as $url => $kind) {
             try {
-                $image = $this->embedOne($url, $kind);
+                $images[$url] = $this->fetchImage($url, $kind);
             } catch (GuardedImageUnavailableException | ImageProcessingException $exception) {
                 $this->logger->debug('Digest image skipped: {url}', ['url' => $url, 'exception' => $exception]);
-                continue;
             }
-
-            $cidByUrl[$url] = $image->cid;
-            $images[] = $image;
         }
 
-        return new DigestImageSetModel($images, $cidByUrl);
+        return $images;
     }
 
     /**
@@ -58,7 +69,7 @@ final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
      *
      * @return array<string, DigestImageKind>
      */
-    private function requests(DigestModel $model): array
+    private function collectRequests(DigestModel $model): array
     {
         $requests = [];
 
@@ -91,10 +102,9 @@ final readonly class DigestImageEmbedder implements DigestImageEmbedderInterface
      * @throws GuardedImageUnavailableException
      * @throws ImageProcessingException
      */
-    private function embedOne(string $url, DigestImageKind $kind): EmbeddedImageModel
+    private function fetchImage(string $url, DigestImageKind $kind): DigestImageModel
     {
-        return new EmbeddedImageModel(
-            'img' . substr(hash('xxh128', $url), 0, 16),
+        return new DigestImageModel(
             $this->resized($this->downloader->download($url)->bytes, $kind),
             $kind->contentType(),
         );

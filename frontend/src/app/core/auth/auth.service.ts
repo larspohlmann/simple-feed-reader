@@ -24,6 +24,8 @@ import { TokenStore } from './token.store';
 export interface UserDigestPreferences extends DigestConfig {
   /** The instance's `APP_TIMEZONE`, which the send hour is in; read-only, never PATCHed. */
   timezone: string;
+  /** Where linked images load from while `imageBaseUrl` is null; read-only, never PATCHed. */
+  imageBaseUrlDefault: string;
 }
 
 export interface UserPreferences {

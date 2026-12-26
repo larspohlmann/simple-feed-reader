@@ -37,4 +37,10 @@
 
     <app-digest-test-mail [nothingIncluded]="nothingIncluded()" [sourcesLoaded]="sourcesLoaded()" />
   }
+
+  @if (explainsImages()) {
+    <app-settings-group headless>
+      <app-digest-image-explanation />
+    </app-settings-group>
+  }
 </app-settings-stack>

@@ -8,6 +8,7 @@ use App\Entity\DigestSettings;
 use App\Entity\User;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Tests\Support\UnsavedUserSettings;
 use PHPUnit\Framework\TestCase;
 
@@ -23,6 +24,12 @@ final class DigestSettingsTest extends TestCase
         self::assertSame(8, $settings->getSendHour());
         self::assertSame(1, $settings->getWeekday());
         self::assertNull($settings->getLastSentAt());
+        self::assertNull($settings->getImageBaseUrl());
+    }
+
+    public function testImagesAreEmbeddedByDefault(): void
+    {
+        self::assertSame(DigestImageDelivery::Embedded, UnsavedUserSettings::digest()->getImageDelivery());
     }
 
     public function testItKeepsWhatItIsGiven(): void
@@ -36,6 +43,7 @@ final class DigestSettingsTest extends TestCase
         $settings->setSendHour(20);
         $settings->setWeekday(6);
         $settings->setLastSentAt($sentAt);
+        $settings->setImageBaseUrl('https://images.example.com');
 
         self::assertTrue($settings->isEnabled());
         self::assertSame(DigestCadence::Weekly, $settings->getCadence());
@@ -43,6 +51,7 @@ final class DigestSettingsTest extends TestCase
         self::assertSame(20, $settings->getSendHour());
         self::assertSame(6, $settings->getWeekday());
         self::assertSame($sentAt, $settings->getLastSentAt());
+        self::assertSame('https://images.example.com', $settings->getImageBaseUrl());
     }
 
     public function testItPointsBackAtItsUser(): void

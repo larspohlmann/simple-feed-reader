@@ -152,6 +152,12 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
+            # The pictures that digest mails link to. Storing one again renews it; an old mail loses its pictures
+            # after 90 days.
+            digest.image.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 7776000
+
             # When the maintenance tick last refreshed SQLite's planner statistics, so it does so once a day.
             planner_statistics.cache:
                 adapter: cache.adapter.filesystem
@@ -182,6 +188,8 @@ when@test:
                 social.staged_media.cache:
                     adapter: cache.adapter.array
                 social.media_uploads.cache:
+                    adapter: cache.adapter.array
+                digest.image.cache:
                     adapter: cache.adapter.array
                 social.mastodon_instance.cache:
                     adapter: cache.adapter.array

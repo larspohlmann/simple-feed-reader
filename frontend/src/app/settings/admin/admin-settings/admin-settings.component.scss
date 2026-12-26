@@ -1,10 +1,11 @@
 @use '../../../theme/breakpoints' as bp;
+@use '../../../shared/settings/field-width';
 
 // A bare <input> is ~20 characters wide; real values run longer (30+). Sized
 // in `ch`. Live here, not in app-settings-row: projected content carries this
 // component's scope attribute, so a row-scoped selector never matches.
 .url-field {
-  width: 40ch;
+  @include field-width.url-field;
 }
 
 .domain-field {
@@ -13,7 +14,6 @@
 
 // Narrow viewport: the row stacks, so a field takes the whole line.
 @media (width <= bp.$bp-sm) {
-  .url-field,
   .domain-field {
     width: 100%;
   }

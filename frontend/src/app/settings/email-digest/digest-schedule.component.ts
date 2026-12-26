@@ -4,11 +4,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { inputValue } from '../../shared/input-value';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { ToggleComponent } from '../../shared/toggle/toggle.component';
+import { DigestImageAddressComponent } from './digest-image-address.component';
+import { DigestImageCheck } from './digest-image-check.service';
 
 /** The 24 send-hour choices, each labelled as a zero-padded 24-hour clock time
  *  (e.g. "08:00") so the option reads unambiguously as a time of day rather than
@@ -36,18 +39,22 @@ const WEEKDAYS: readonly { value: number; labelKey: string }[] = [
   selector: 'app-digest-schedule',
   imports: [
     ButtonComponent,
+    DigestImageAddressComponent,
+    ErrorBannerComponent,
     IconComponent,
     SettingsGroupComponent,
     SettingsRowComponent,
     ToggleComponent,
     TranslocoPipe,
   ],
+  providers: [DigestImageCheck],
   templateUrl: './digest-schedule.component.html',
   styleUrl: './digest-schedule.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DigestScheduleComponent {
   private readonly auth = inject(AuthService);
+  private readonly imageCheck = inject(DigestImageCheck);
   readonly digest = inject(DigestService);
   readonly state = inject(DigestAvailabilityService).state;
 
@@ -80,5 +87,12 @@ export class DigestScheduleComponent {
 
   onFormat(event: Event): void {
     this.digest.setFormat(inputValue(event) as 'html' | 'text');
+  }
+
+  onImages(event: Event): void {
+    const imageDelivery = inputValue(event) as 'embedded' | 'linked';
+    this.digest.setImageDelivery(imageDelivery);
+    if (imageDelivery === 'linked') this.imageCheck.start(this.digest.imageBaseUrl());
+    else this.imageCheck.clear();
   }
 }
