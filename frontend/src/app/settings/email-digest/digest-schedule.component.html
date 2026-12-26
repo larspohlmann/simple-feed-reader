@@ -59,8 +59,13 @@
     </app-settings-row>
 
     @if (digest.format() === 'html') {
-      <app-settings-row [stackable]="true" [title]="'settings.emailDigest.images' | transloco">
+      <app-settings-row
+        [stackable]="true"
+        [title]="'settings.emailDigest.images' | transloco"
+        labelFor="digest-images"
+      >
         <select
+          id="digest-images"
           data-testid="digest-images"
           [disabled]="controlsDisabled()"
           (change)="onImages($event)"
@@ -113,6 +118,10 @@
           }
         </select>
       </app-settings-row>
+    }
+
+    @if (digest.saveFailed()) {
+      <app-error-banner class="state" [message]="'settings.scrapingSaveFailed' | transloco" />
     }
   }
 </app-settings-group>

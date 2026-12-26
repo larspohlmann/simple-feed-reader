@@ -191,6 +191,23 @@ describe('DigestScheduleComponent', () => {
       expect(element.querySelector('[data-testid="digest-weekday"]')).not.toBeNull();
     });
 
+    it('says so when a change could not be saved, until one is', () => {
+      const fixture = mount(user());
+      const banner = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('app-error-banner')?.textContent;
+      expect(banner()).toBeUndefined();
+
+      write.mockReturnValue(of(false));
+      digest.setSendHour(20);
+      fixture.detectChanges();
+      expect(banner()).toContain(en.settings.scrapingSaveFailed);
+
+      write.mockReturnValue(of(true));
+      digest.setSendHour(21);
+      fixture.detectChanges();
+      expect(banner()).toBeUndefined();
+    });
+
     it('writes the master toggle through DigestService', () => {
       const fixture = mount(user());
       const element = fixture.nativeElement as HTMLElement;
@@ -254,8 +271,8 @@ describe('DigestScheduleComponent', () => {
     const images = () => control<HTMLSelectElement>('digest-images');
     const address = () => control<HTMLInputElement>('digest-image-address');
     const status = () => control('digest-image-check')?.textContent?.trim();
-    const statusIcon = () =>
-      control('digest-image-check')?.querySelector('app-icon')?.textContent?.trim();
+    const callout = () => control('digest-image-check')!.querySelector('.callout');
+    const warning = () => control('digest-image-check')!.querySelector('app-warning-box');
     const alert = () =>
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent?.trim();
     const controlOrder = () =>
@@ -297,6 +314,7 @@ describe('DigestScheduleComponent', () => {
           'digest-send-hour',
         ]);
         expect(images()!.value).toBe('embedded');
+        expect(images()!.labels![0].textContent).toBe(texts.images);
         expect(Array.from(images()!.options).map((option) => option.text.trim())).toEqual([
           'In the email',
           'From the server',
@@ -490,13 +508,13 @@ describe('DigestScheduleComponent', () => {
         expect((fixture.nativeElement as HTMLElement).querySelector(':disabled')).toBeNull();
       });
 
-      it.each<[DigestImageCheckResult, string]>([
-        ['works', 'check_circle'],
-        ['not_public', 'info'],
-        ['no_answer', 'info'],
-        ['wrong_answer', 'info'],
-        ['failed', 'info'],
-      ])('says so while it runs, then its result (%s)', (result, icon) => {
+      it.each<DigestImageCheckResult>([
+        'works',
+        'not_public',
+        'no_answer',
+        'wrong_answer',
+        'failed',
+      ])('says so while it runs, then its result (%s)', (result) => {
         fixture = mount(user());
         choose('digest-images', 'linked');
         expect(control('digest-image-check')!.getAttribute('role')).toBe('status');
@@ -506,8 +524,33 @@ describe('DigestScheduleComponent', () => {
 
         expect(status()).toContain(texts.imageCheck[result]);
         expect(status()).not.toContain(texts.imageCheck.running);
-        expect(statusIcon()).toBe(icon);
       });
+
+      it('confirms an address that works', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        expect(callout()).not.toBeNull();
+        expect(warning()).toBeNull();
+
+        finish(checks[0], 'works');
+
+        expect(callout()!.querySelector('app-icon')!.textContent!.trim()).toBe('check_circle');
+        expect(warning()).toBeNull();
+      });
+
+      it.each<DigestImageCheckResult>(['not_public', 'no_answer', 'wrong_answer', 'failed'])(
+        'warns of an address that may not work (%s)',
+        (result) => {
+          fixture = mount(user());
+          choose('digest-images', 'linked');
+
+          finish(checks[0], result);
+
+          expect(warning()!.textContent).toContain(texts.imageCheck[result]);
+          expect(warning()!.querySelector('.warning-glyph')).not.toBeNull();
+          expect(callout()).toBeNull();
+        },
+      );
 
       it('drops the result of a check that a newer one replaced', () => {
         fixture = mount(user());
@@ -519,6 +562,31 @@ describe('DigestScheduleComponent', () => {
 
         finish(checks[1], 'works');
         expect(status()).toContain(texts.imageCheck.works);
+      });
+
+      it('shows its result only beside the address it is about', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        enter('https://images.example.com');
+        finish(checks[1], 'works');
+
+        type('https://images.example.co');
+        expect(status()).toBe('');
+
+        type('https://images.example.com');
+        expect(status()).toContain(texts.imageCheck.works);
+      });
+
+      it('does not bring an old result back when a refused address is being corrected', () => {
+        fixture = mount(user());
+        choose('digest-images', 'linked');
+        finish(checks[0], 'works');
+        enter('images.example.com');
+
+        type('https://i');
+
+        expect(alert()).toBeUndefined();
+        expect(status()).toBe('');
       });
 
       it('hides its result while the field holds an address that is refused', () => {

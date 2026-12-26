@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { inputValue } from '../../shared/input-value';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
@@ -39,6 +40,7 @@ const WEEKDAYS: readonly { value: number; labelKey: string }[] = [
   imports: [
     ButtonComponent,
     DigestImageAddressComponent,
+    ErrorBannerComponent,
     IconComponent,
     SettingsGroupComponent,
     SettingsRowComponent,

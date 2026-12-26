@@ -24,9 +24,17 @@
 
 <div role="status" data-testid="digest-image-check">
   @if (checkStatus(); as status) {
-    <div class="callout">
-      <app-icon [name]="status === 'works' ? 'check_circle' : 'info'" size="sm" />
-      <span>{{ 'settings.emailDigest.imageCheck.' + status | transloco }}</span>
-    </div>
+    @let text = 'settings.emailDigest.imageCheck.' + status | transloco;
+    @if (status === 'running' || status === 'works') {
+      <div class="callout">
+        <app-icon [name]="status === 'works' ? 'check_circle' : 'info'" size="sm" />
+        <span>{{ text }}</span>
+      </div>
+    } @else {
+      <app-warning-box class="warning">
+        <span class="warning-glyph" aria-hidden="true">⚠</span>
+        <span class="warning-text">{{ text }}</span>
+      </app-warning-box>
+    }
   }
 </div>

@@ -2,6 +2,14 @@
 @use '../../theme/callout';
 @include callout.callout;
 
+:host {
+  display: block;
+}
+
+.warning {
+  margin: var(--panel-inset-y) var(--panel-inset-x);
+}
+
 .address {
   width: 40ch;
 }
