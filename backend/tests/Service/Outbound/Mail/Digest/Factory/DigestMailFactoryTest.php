@@ -20,6 +20,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
+use App\Tests\Support\BuildsDigestParts;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\UnsavedUserSettings;
@@ -30,6 +31,8 @@ use Symfony\Component\Translation\Translator;
 
 final class DigestMailFactoryTest extends TestCase
 {
+    use BuildsDigestParts;
+
     private function factory(DigestImageSetModel $set): DigestMailFactory
     {
         $translator = new Translator('en');
@@ -70,12 +73,7 @@ final class DigestMailFactoryTest extends TestCase
 
         $group = new DigestGroupModel('rust', 1, [$entry], 'https://reader.example/?q=rust');
 
-        return new DigestModel([self::part($group)], 1, 'https://reader.example/');
-    }
-
-    private static function part(DigestGroupModel $first, DigestGroupModel ...$others): DigestPartModel
-    {
-        return new DigestPartModel('digest.part_saved_searches', [$first, ...array_values($others)]);
+        return new DigestModel([self::buildPart($group)], 1, 'https://reader.example/');
     }
 
     public function testBothFormatsShowTheSameArticles(): void
@@ -87,7 +85,7 @@ final class DigestMailFactoryTest extends TestCase
             $urls,
         );
         $model = new DigestModel(
-            [self::part(
+            [self::buildPart(
                 new DigestGroupModel('rust', 12, $entries, ''),
                 new DigestGroupModel('golang', 4, [], 'https://reader.example/?q=golang'),
             )],

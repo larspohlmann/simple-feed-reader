@@ -23,7 +23,7 @@ final readonly class DigestTextRenderer
         $subject = $this->translator->trans('digest.subject', ['%count%' => $model->totalCount], 'emails', $locale);
 
         $intro = $this->translator->trans('digest.intro', [], 'emails', $locale);
-        $blocks = array_map(fn (DigestPartModel $part): string => $this->part($part, $locale), $model->parts);
+        $blocks = array_map(fn (DigestPartModel $part): string => $this->formatPart($part, $locale), $model->parts);
         $footer = $this->translator->trans('digest.footer', [], 'emails', $locale);
 
         $body = $intro . "\n\n" . implode("\n\n", $blocks) . "\n\n" . $footer;
@@ -31,15 +31,15 @@ final readonly class DigestTextRenderer
         return new DigestRenderedMailModel($subject, $body);
     }
 
-    private function part(DigestPartModel $part, string $locale): string
+    private function formatPart(DigestPartModel $part, string $locale): string
     {
         $heading = mb_strtoupper($this->translator->trans($part->titleKey, [], 'emails', $locale));
-        $groups = array_map(fn (DigestGroupModel $group): string => $this->group($group, $locale), $part->groups);
+        $groups = array_map(fn (DigestGroupModel $group): string => $this->formatGroup($group, $locale), $part->groups);
 
         return implode("\n\n", [$heading, ...$groups]);
     }
 
-    private function group(DigestGroupModel $group, string $locale): string
+    private function formatGroup(DigestGroupModel $group, string $locale): string
     {
         $heading = $this->translator->trans(
             'digest.group_heading',
@@ -48,7 +48,7 @@ final readonly class DigestTextRenderer
             $locale,
         );
 
-        $entries = array_map(fn (DigestEntryModel $entry): string => $this->entry($entry), $group->entries);
+        $entries = array_map(fn (DigestEntryModel $entry): string => $this->formatEntry($entry), $group->entries);
         $lines = [$heading, ...$entries];
 
         if ($group->countRemaining() > 0) {
@@ -58,9 +58,9 @@ final readonly class DigestTextRenderer
         return implode("\n", $lines);
     }
 
-    private function entry(DigestEntryModel $entry): string
+    private function formatEntry(DigestEntryModel $entry): string
     {
-        $lines = [$this->headlineLine($entry)];
+        $lines = [$this->formatHeadlineLine($entry)];
 
         if ('' !== $entry->shortDescription) {
             $lines[] = "  {$entry->shortDescription}";
@@ -71,7 +71,7 @@ final readonly class DigestTextRenderer
         return implode("\n", $lines);
     }
 
-    private function headlineLine(DigestEntryModel $entry): string
+    private function formatHeadlineLine(DigestEntryModel $entry): string
     {
         return $entry->isUntitled() ? "• {$entry->feedName}" : "• {$entry->title} — {$entry->feedName}";
     }

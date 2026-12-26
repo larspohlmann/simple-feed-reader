@@ -10,7 +10,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestSectionModel;
 /** Deals the places of one mail to its sections in turn, so no article stands in it twice. */
 final class DigestDealing
 {
-    /** More would take the HTML body past Gmail's clip at about 102 KB. */
+    /** Keeps a typical HTML body under Gmail's clip at about 102 KB. */
     public const int PER_MAIL = 60;
     public const int PER_SECTION = 20;
 

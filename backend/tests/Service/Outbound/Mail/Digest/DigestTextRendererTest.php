@@ -9,6 +9,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
+use App\Tests\Support\BuildsDigestParts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
@@ -20,6 +21,8 @@ use Symfony\Component\Translation\Translator;
  */
 final class DigestTextRendererTest extends TestCase
 {
+    use BuildsDigestParts;
+
     private DigestTextRenderer $renderer;
 
     protected function setUp(): void
@@ -121,7 +124,7 @@ final class DigestTextRendererTest extends TestCase
         $entry = new DigestEntryModel('', 'Rust Blog', '', 'https://example.com/1', null, null, null);
         $group = new DigestGroupModel('rust', 1, [$entry], '');
 
-        $rendered = $this->renderer->render(new DigestModel([self::part($group)], 1, ''), 'en');
+        $rendered = $this->renderer->render(new DigestModel([self::buildPart($group)], 1, ''), 'en');
 
         self::assertStringContainsString("• Rust Blog\n", $rendered->body);
         self::assertStringNotContainsString('—', $rendered->body);
@@ -131,7 +134,7 @@ final class DigestTextRendererTest extends TestCase
     {
         $group = new DigestGroupModel('rust', 3, [], 'https://reader.example/digest?q=rust');
 
-        $body = $this->renderer->render(new DigestModel([self::part($group)], 3, ''), 'en')->body;
+        $body = $this->renderer->render(new DigestModel([self::buildPart($group)], 3, ''), 'en')->body;
 
         self::assertStringContainsString("rust (3)\n+ more → https://reader.example/digest?q=rust\n\n", $body);
     }
@@ -162,11 +165,6 @@ final class DigestTextRendererTest extends TestCase
         yield 'Spanish' => ['es', ['BÚSQUEDAS GUARDADAS', 'NOTICIAS SEGUIDAS', 'REGLAS']];
     }
 
-    private static function part(DigestGroupModel $first, DigestGroupModel ...$others): DigestPartModel
-    {
-        return new DigestPartModel('digest.part_saved_searches', [$first, ...array_values($others)]);
-    }
-
     private function twoGroupModel(): DigestModel
     {
         $rustEntries = [
@@ -189,6 +187,6 @@ final class DigestTextRendererTest extends TestCase
         ];
         $golang = new DigestGroupModel('golang', 2, $golangEntries, '');
 
-        return new DigestModel([self::part($rust, $golang)], 7, '');
+        return new DigestModel([self::buildPart($rust, $golang)], 7, '');
     }
 }
