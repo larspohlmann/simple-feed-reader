@@ -93,11 +93,7 @@ export class PreferencesService {
 
   setHideShorts(hide: boolean, onSaved: () => void): void {
     this.hidingShorts.set(hide);
-    writeTracked(
-      this.writer,
-      { hideShorts: hide },
-      { failed: this.hideShortsSaveFailed, onSaved },
-    );
+    writeTracked(this.writer, { hideShorts: hide }, { failed: this.hideShortsSaveFailed, onSaved });
   }
 
   /**
