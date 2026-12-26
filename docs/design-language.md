@@ -1853,12 +1853,12 @@ the end. Used by the running update's log in Settings → About.
 
 Steps a title down until it fits three lines: `<h3 [appFitTitle]="headline()">`, its value the title's text. The
 title wears `step-1` … `step-n`, and the last one wraps on, uncut. The smaller sizes stand in the title's own rule,
-the biggest first: `@include type.title-steps(var(--fs-title), var(--fs-title-sm))`, which also tells the directive
-their number as `--title-steps`. A title without them keeps its size.
+the biggest first: `@include type.title-steps(var(--fs-xl), var(--fs-title), var(--fs-title-sm))`. The mixin also
+tells the directive their number as `--title-steps`; a title without it keeps its size.
 
 | Title | Sizes |
 |---|---|
-| hero, backdrop, link cover | `--fs-xl`, `--fs-title`, `--fs-title-sm` |
+| hero, backdrop, link cover (`type.big-card-title`) | `--fs-xl`, `--fs-title`, `--fs-title-sm` |
 | trending story header, in the magazine and on the story page | `--fs-2xl` (midway to `--fs-xl` on a phone), `--fs-xl`, `--fs-title`, `--fs-title-sm` |
 
 A hero showing a post's text has none: `post-text` gives that text a size of its own and sets `--title-steps: 0`.

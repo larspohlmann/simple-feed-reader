@@ -45,13 +45,10 @@
 }
 
 .title {
-  @include type.headline(500, 1.3);
-
   margin: 0;
-  font-size: var(--fs-xl);
   color: var(--text-primary);
 
-  @include type.title-steps(var(--fs-title), var(--fs-title-sm));
+  @include type.big-card-title;
 }
 
 .dek {
