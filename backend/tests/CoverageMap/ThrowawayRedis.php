@@ -26,13 +26,20 @@ final readonly class ThrowawayRedis
     private static function waitFor(string $container): void
     {
         for ($attempt = 0; $attempt < 50; $attempt++) {
-            if (self::runDocker('exec ' . $container . ' valkey-cli ping') === 'PONG') {
+            if (self::isAnswering($container)) {
                 return;
             }
             usleep(100_000);
         }
 
         throw new \RuntimeException('Valkey did not answer within 5 s.');
+    }
+
+    private static function isAnswering(string $container): bool
+    {
+        exec('docker exec ' . $container . ' valkey-cli ping 2>&1', $output, $exitCode);
+
+        return $exitCode === 0 && $output === ['PONG'];
     }
 
     private static function runDocker(string $command): string

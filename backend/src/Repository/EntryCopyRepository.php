@@ -17,6 +17,8 @@ use Doctrine\ORM\QueryBuilder;
  */
 final readonly class EntryCopyRepository
 {
+    private const int ID_CHUNK_SIZE = 500;
+
     public function __construct(private EntityManagerInterface $entityManager)
     {
     }
@@ -61,6 +63,32 @@ final readonly class EntryCopyRepository
         }
 
         return $labelIdsByEntryId;
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return array<int, list<string>> by entry id, the keys two copies share one of; an entry that is gone is absent
+     */
+    public function findCopyKeysByEntry(array $entryIds): array
+    {
+        $copyKeysByEntry = [];
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $keyQuery = CollapseKeyDql::project($this->entityManager->createQueryBuilder()->from(Entry::class, 'e'))
+                ->where('e.id IN (:entryIds)')
+                ->setParameter('entryIds', $chunk);
+            /** @var list<array{id: int, urlHash: ?string, itemId: int|string|null, crossPostHash: ?string}> $rows */
+            $rows = $keyQuery->getQuery()->getArrayResult();
+            foreach ($rows as $row) {
+                $copyKeysByEntry[$row['id']] = CollapseKeyDql::buildKeys(
+                    $row['urlHash'],
+                    $row['itemId'],
+                    $row['crossPostHash'],
+                );
+            }
+        }
+
+        return $copyKeysByEntry;
     }
 
     /**

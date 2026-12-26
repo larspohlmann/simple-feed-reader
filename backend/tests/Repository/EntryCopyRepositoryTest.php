@@ -12,11 +12,13 @@ use App\Repository\EntryCopyRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\SeedsUsers;
 
 final class EntryCopyRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use PersistsEntryCopies;
     use SeedsUsers;
 
     private User $user;
@@ -115,13 +117,78 @@ final class EntryCopyRepositoryTest extends DbTestCase
         self::assertSame([$entry->requireId()], $this->findCopyIds($entry));
     }
 
+    public function testCopyKeysOfEntriesInTwoFeedsWithOneUrlMatch(): void
+    {
+        [$entry, $copy] = $this->persistAddressCopies($this->user);
+
+        $this->assertBothHaveCopyKey('url:' . hash('sha256', 'https://article.example/1'), $entry, $copy);
+    }
+
+    public function testCopyKeysOfCrossPostsMatch(): void
+    {
+        [$post, $crossPost] = $this->persistCrossPosts($this->user);
+
+        $this->assertBothHaveCopyKey('crossPost:' . hash('sha256', 'labelled-cross-post'), $post, $crossPost);
+    }
+
+    public function testCopiesOfOneItemShareItsCopyKey(): void
+    {
+        [$entry, $copy] = $this->persistItemCopies($this->user);
+
+        $this->assertBothHaveCopyKey('item:' . $entry->getCanonicalItemId(), $entry, $copy);
+    }
+
+    public function testAnEntryWithoutAUrlHasNoCopyKeyAndAGoneOneIsAbsent(): void
+    {
+        $plain = $this->persistAt($this->feed, null);
+
+        self::assertSame(
+            [$plain->requireId() => []],
+            $this->copies()->findCopyKeysByEntry([$plain->requireId(), 999999]),
+        );
+    }
+
+    public function testCopyKeysAreReadAcrossChunks(): void
+    {
+        $first = $this->persistAt($this->feed, 'https://article.example/1')->requireId();
+        $second = $this->persistAt($this->otherFeed, 'https://article.example/2')->requireId();
+
+        $keys = $this->copies()->findCopyKeysByEntry([$first, ...range(900000, 900600), $second]);
+
+        self::assertSame(
+            [
+                $first => ['url:' . hash('sha256', 'https://article.example/1')],
+                $second => ['url:' . hash('sha256', 'https://article.example/2')],
+            ],
+            $keys,
+        );
+    }
+
+    public function testNoEntriesGiveNoCopyKeys(): void
+    {
+        self::assertSame([], $this->copies()->findCopyKeysByEntry([]));
+    }
+
+    private function assertBothHaveCopyKey(string $copyKey, Entry $entry, Entry $copy): void
+    {
+        $keys = $this->copies()->findCopyKeysByEntry([$entry->requireId(), $copy->requireId()]);
+
+        self::assertContains($copyKey, $keys[$entry->requireId()]);
+        self::assertContains($copyKey, $keys[$copy->requireId()]);
+    }
+
     /** @return list<int> */
     private function findCopyIds(Entry $entry): array
+    {
+        return $this->copies()->findCopyIds($this->user->requireId(), $entry->requireId());
+    }
+
+    private function copies(): EntryCopyRepository
     {
         $copies = self::getContainer()->get(EntryCopyRepository::class);
         self::assertInstanceOf(EntryCopyRepository::class, $copies);
 
-        return $copies->findCopyIds($this->user->requireId(), $entry->requireId());
+        return $copies;
     }
 
     private function persistAt(Feed $feed, ?string $url): Entry

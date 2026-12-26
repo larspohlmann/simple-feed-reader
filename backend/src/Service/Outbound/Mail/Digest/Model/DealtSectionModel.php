@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Mail\Digest\Model;
 
-final readonly class DigestPageModel
+final readonly class DealtSectionModel
 {
-    /** @param list<DigestPageGroupModel> $groups */
+    /** @param list<int> $shownIds */
     public function __construct(
-        public array $groups,
+        public DigestSectionModel $section,
+        public array $shownIds,
         public int $totalCount,
-        public string $openReaderUrl,
     ) {
     }
 }

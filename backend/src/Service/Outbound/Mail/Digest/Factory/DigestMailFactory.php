@@ -23,7 +23,6 @@ use Symfony\Component\Mime\Email;
 final readonly class DigestMailFactory
 {
     public function __construct(
-        private DigestPageFactory $pageFactory,
         private DigestImageEmbedderInterface $embedder,
         private DigestTextRenderer $textRenderer,
         private DigestHtmlRenderer $htmlRenderer,
@@ -57,10 +56,9 @@ final readonly class DigestMailFactory
 
     private function addHtml(Email $email, DigestModel $model, string $locale): Email
     {
-        $page = $this->pageFactory->build($model, DigestPageFactory::DEFAULT_MAX_CARDS);
-        $images = $this->embedder->embed($page);
+        $images = $this->embedder->embed($model);
 
-        $email->html($this->htmlRenderer->render($page, $images, $locale));
+        $email->html($this->htmlRenderer->render($model, $images, $locale));
         foreach ($images->images as $image) {
             $email->embed($image->bytes, $image->cid, $image->contentType);
         }

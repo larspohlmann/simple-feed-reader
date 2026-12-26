@@ -13,6 +13,7 @@ use App\Enum\ShareEnrichmentKind;
 use App\Enum\TrendingWindow;
 use App\Repository\CollapseScope;
 use App\Repository\EntryAliases;
+use App\Repository\EntryCopyRepository;
 use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
@@ -53,6 +54,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     private const int INGEST_BATCH_SIZE = 50;
     private const int EPUB_EXPORTS = 25;
     private const int EPUB_ARTICLES = 50;
+    private const int COPY_KEY_CHUNK = 500;
 
     public function testTrendingDayBuild(): void
     {
@@ -172,6 +174,18 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
             ScenarioKind::Background,
             static fn () => $source->findSections($userId, $since),
             new PlanPin('RuleDigestRepository::findUnreadIdsForLabel', 'entry', 'idx_entry_fold_keys'),
+        );
+    }
+
+    public function testCopyKeysOfADigest(): void
+    {
+        $copies = $this->service(EntryCopyRepository::class);
+        $entryIds = $this->seededIds()->findUnreadEntryIds($this->mainUser()->requireId(), self::COPY_KEY_CHUNK);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertCount(self::COPY_KEY_CHUNK, $copies->findCopyKeysByEntry($entryIds)),
+            new PlanPin('EntryCopyRepository::findCopyKeysByEntry', 'entry', 'idx_entry_fold_keys'),
         );
     }
 

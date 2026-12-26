@@ -30,6 +30,7 @@ final readonly class SavedSearchDigestSource implements DigestSourceInterface
             $entryIds = $this->members->unreadMemberIdsForUserSince($userId, $search->requireId(), $since);
             if ($entryIds !== []) {
                 $sections[] = new DigestSectionModel(
+                    'digest.part_saved_searches',
                     $search->getTerm(),
                     self::buildSearchPath($search),
                     $entryIds,

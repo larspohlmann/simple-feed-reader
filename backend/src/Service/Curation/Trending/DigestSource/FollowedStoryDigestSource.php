@@ -34,6 +34,7 @@ final readonly class FollowedStoryDigestSource implements DigestSourceInterface
             $entryIds = UnreadMemberModel::collectEntryIds($joined);
             if ($entryIds !== []) {
                 $sections[] = new DigestSectionModel(
+                    'digest.part_followed_stories',
                     Whitespace::collapse($story->headline),
                     'trending/stories/' . $story->storyId,
                     $entryIds,

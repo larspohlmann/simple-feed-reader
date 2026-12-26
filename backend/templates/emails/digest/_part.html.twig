@@ -1,0 +1,4 @@
+<tr><td class="part">
+    <div class="part-heading">{{ part.titleKey|trans({}, 'emails', locale) }}</div>
+</td></tr>
+{% for group in part.groups %}{{ include('emails/digest/_group.html.twig') }}{% endfor %}

@@ -48,7 +48,15 @@ final class SavedSearchDigestSourceTest extends DbTestCase
         $this->hide($this->member('2026-07-16T00:00:00Z'));
 
         self::assertEquals(
-            [new DigestSectionModel('klima', '?q=klima', $newestFirst, '?view=saved-searches')],
+            [
+                new DigestSectionModel(
+                    'digest.part_saved_searches',
+                    'klima',
+                    '?q=klima',
+                    $newestFirst,
+                    '?view=saved-searches',
+                ),
+            ],
             $this->source->findSections($this->user->requireId(), $this->since),
         );
     }

@@ -16,6 +16,9 @@ admin_pending_approval:
 digest:
     subject: 'Du nouveau dans vos flux : %count% articles'
     intro: "Voici les nouveaux articles de vos recherches enregistrées, de vos sujets suivis et de vos règles."
+    part_saved_searches: 'Recherches enregistrées'
+    part_followed_stories: 'Sujets suivis'
+    part_rules: 'Règles'
     group_heading: '%title% (%count%)'
     more: 'Voir plus → %url%'
     footer: 'Gérez votre récapitulatif dans Paramètres → Récapitulatif par e-mail.'
