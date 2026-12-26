@@ -26,6 +26,7 @@ import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { ChangeDetectorRef, Provider, WritableSignal, signal } from '@angular/core';
 import { API_BASE_URL } from '../../core/api';
 import { TrendingWindowService } from '../trending/trending-window.service';
+import { DigestService } from '../../core/preferences/digest.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -2662,6 +2663,16 @@ describe('ReaderShellComponent', () => {
     expect(views.find((view) => view.section() === 'for-you')?.forYouUnread()).toBe(3);
     const badge = (fixture.nativeElement as HTMLElement).querySelector('.nav.your-stream .count');
     expect(badge?.textContent?.trim()).toBe('2');
+  });
+
+  it.each([true, false])('tells the sidebar whether the digest is on: %s', (digestEnabled) => {
+    auth.user.update((user) => ({ ...user, mail: { enabled: true } }));
+    TestBed.inject(DigestService).enabled.set(digestEnabled);
+
+    const fixture = boot();
+
+    const sidebar = fixture.debugElement.query(By.directive(SidebarComponent));
+    expect((sidebar.componentInstance as SidebarComponent).digestOn()).toBe(digestEnabled);
   });
 
   it('opening a list reloads the feature counts if stale', () => {
