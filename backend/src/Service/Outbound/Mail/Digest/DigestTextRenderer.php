@@ -7,6 +7,7 @@ namespace App\Service\Outbound\Mail\Digest;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestRenderedMailModel;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -22,12 +23,20 @@ final readonly class DigestTextRenderer
         $subject = $this->translator->trans('digest.subject', ['%count%' => $model->totalCount], 'emails', $locale);
 
         $intro = $this->translator->trans('digest.intro', [], 'emails', $locale);
-        $blocks = array_map(fn (DigestGroupModel $group): string => $this->group($group, $locale), $model->groups);
+        $blocks = array_map(fn (DigestPartModel $part): string => $this->part($part, $locale), $model->parts);
         $footer = $this->translator->trans('digest.footer', [], 'emails', $locale);
 
         $body = $intro . "\n\n" . implode("\n\n", $blocks) . "\n\n" . $footer;
 
         return new DigestRenderedMailModel($subject, $body);
+    }
+
+    private function part(DigestPartModel $part, string $locale): string
+    {
+        $heading = mb_strtoupper($this->translator->trans($part->titleKey, [], 'emails', $locale));
+        $groups = array_map(fn (DigestGroupModel $group): string => $this->group($group, $locale), $part->groups);
+
+        return implode("\n\n", [$heading, ...$groups]);
     }
 
     private function group(DigestGroupModel $group, string $locale): string

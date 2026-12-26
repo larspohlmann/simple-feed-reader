@@ -6,9 +6,9 @@ namespace App\Service\Outbound\Mail\Digest\Model;
 
 final readonly class DigestModel
 {
-    /** @param list<DigestGroupModel> $groups */
+    /** @param list<DigestPartModel> $parts */
     public function __construct(
-        public array $groups,
+        public array $parts,
         public int $totalCount,
         public string $openReaderUrl,
     ) {

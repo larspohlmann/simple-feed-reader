@@ -137,8 +137,18 @@ final class FollowedStoryDigestSourceTest extends DbTestCase
 
         self::assertEquals(
             [
-                new DigestSectionModel('Second', self::path($secondStory), [$second->requireId()]),
-                new DigestSectionModel('First', self::path($firstStory), [$first->requireId()]),
+                new DigestSectionModel(
+                    'digest.part_followed_stories',
+                    'Second',
+                    self::path($secondStory),
+                    [$second->requireId()],
+                ),
+                new DigestSectionModel(
+                    'digest.part_followed_stories',
+                    'First',
+                    self::path($firstStory),
+                    [$first->requireId()],
+                ),
             ],
             $this->findSections(),
         );

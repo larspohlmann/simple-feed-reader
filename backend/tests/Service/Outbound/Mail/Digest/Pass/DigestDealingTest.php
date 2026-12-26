@@ -98,7 +98,7 @@ final class DigestDealingTest extends TestCase
     {
         $sections = [];
         foreach ($entryIdsByTitle as $title => $entryIds) {
-            $sections[] = new DigestSectionModel($title, 'more', $entryIds);
+            $sections[] = new DigestSectionModel('digest.part_rules', $title, 'more', $entryIds);
         }
         $entryIds = array_merge(...array_values($entryIdsByTitle));
         $dealing = new DigestDealing($sections, $articleByEntry ?? array_combine($entryIds, $entryIds));

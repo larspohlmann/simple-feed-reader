@@ -8,6 +8,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use Psr\Clock\ClockInterface;
 use Twig\Environment;
 
@@ -26,7 +27,7 @@ final readonly class DigestHtmlRenderer
     public function render(DigestModel $model, DigestImageSetModel $images, string $locale): string
     {
         $dateFormatter = new \IntlDateFormatter($locale, \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT, 'UTC');
-        $group = fn (DigestGroupModel $group): array => $this->group($group, $images, $dateFormatter);
+        $part = fn (DigestPartModel $part): array => $this->part($part, $images, $dateFormatter);
 
         return $this->twig->render('emails/digest/digest.html.twig', [
             'locale' => $locale,
@@ -35,8 +36,22 @@ final readonly class DigestHtmlRenderer
             'logoCid' => self::LOGO_CID,
             'openReaderUrl' => $model->openReaderUrl,
             'settingsUrl' => $this->links->settingsUrl(),
-            'groups' => array_map($group, $model->groups),
+            'parts' => array_map($part, $model->parts),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function part(
+        DigestPartModel $part,
+        DigestImageSetModel $images,
+        \IntlDateFormatter $dateFormatter,
+    ): array {
+        $group = fn (DigestGroupModel $group): array => $this->group($group, $images, $dateFormatter);
+
+        return [
+            'titleKey' => $part->titleKey,
+            'groups' => array_map($group, $part->groups),
+        ];
     }
 
     /** @return array<string, mixed> */

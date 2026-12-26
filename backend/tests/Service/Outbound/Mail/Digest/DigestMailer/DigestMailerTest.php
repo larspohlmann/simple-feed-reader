@@ -17,6 +17,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
 use App\Tests\Support\DigestTwigEnvironment;
@@ -86,7 +87,9 @@ final class DigestMailerTest extends TestCase
         ];
         $group = new DigestGroupModel('rust', 1, $entries, '');
 
-        return new DigestModel([$group], 1, '');
+        $part = new DigestPartModel('digest.part_saved_searches', [$group]);
+
+        return new DigestModel([$part], 1, '');
     }
 
     private function settings(DigestFormat $format): DigestSettings

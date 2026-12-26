@@ -21,6 +21,9 @@
 
         .intro { padding: 16px 16px 0; font-size: 15px; line-height: 1.5; color: #5f5f5c; }
 
+        .part { padding: 28px 16px 0; }
+        .part-heading { font-size: 18px; font-weight: 600; color: #2a2a2a; }
+
         .group { padding: 20px 16px 4px; }
         .group-heading { padding-bottom: 10px; border-bottom: 1px solid #e4e4e2;
                          font-size: 14px; font-weight: 600; color: #5f5f5c; }
@@ -56,7 +59,7 @@
         <div class="subtitle">{{ 'digest.header'|trans({'%date%': today, '%count%': totalCount}, 'emails', locale) }}</div>
     </td></tr>
     <tr><td class="intro">{{ 'digest.intro'|trans({}, 'emails', locale) }}</td></tr>
-    {% for group in groups %}{{ include('emails/digest/_group.html.twig') }}{% endfor %}
+    {% for part in parts %}{{ include('emails/digest/_part.html.twig') }}{% endfor %}
     <tr><td class="footer">
         <div class="footer-open">
             <a href="{{ openReaderUrl }}" class="open-reader">{{ 'digest.open_reader'|trans({}, 'emails', locale) }} &rarr;</a>

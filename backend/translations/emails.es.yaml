@@ -16,6 +16,9 @@ admin_pending_approval:
 digest:
     subject: 'Novedades en tus feeds: %count% entradas'
     intro: "Estas son las entradas nuevas de tus búsquedas guardadas, noticias seguidas y reglas."
+    part_saved_searches: 'Búsquedas guardadas'
+    part_followed_stories: 'Noticias seguidas'
+    part_rules: 'Reglas'
     group_heading: '%title% (%count%)'
     more: 'Ver más → %url%'
     footer: 'Gestiona tu resumen en Configuración → Resumen por correo.'

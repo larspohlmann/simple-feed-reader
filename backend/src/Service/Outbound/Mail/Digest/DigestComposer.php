@@ -15,6 +15,7 @@ use App\Service\Outbound\Mail\Digest\Model\DealtSectionModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestSectionModel;
 use App\Service\Outbound\Mail\Digest\Pass\DigestDealing;
 use App\Service\Outbound\Mail\Digest\Support\ArticleNumbers;
@@ -53,7 +54,7 @@ final readonly class DigestComposer
         );
 
         return new DigestModel(
-            array_values($groups),
+            self::buildParts($dealtSections, $groups),
             \count(array_unique($articleByEntry)),
             $this->links->pageUrl($overview->section->overviewPath ?? ''),
         );
@@ -95,6 +96,26 @@ final readonly class DigestComposer
         }
 
         return $groups;
+    }
+
+    /**
+     * @param list<DealtSectionModel>      $dealtSections
+     * @param array<int, DigestGroupModel> $groups        by the section's position
+     *
+     * @return list<DigestPartModel> in the order in which their first sections stand
+     */
+    private static function buildParts(array $dealtSections, array $groups): array
+    {
+        $groupsByKey = [];
+        foreach ($groups as $position => $group) {
+            $groupsByKey[$dealtSections[$position]->section->partTitleKey][] = $group;
+        }
+        $parts = [];
+        foreach ($groupsByKey as $titleKey => $partGroups) {
+            $parts[] = new DigestPartModel($titleKey, $partGroups);
+        }
+
+        return $parts;
     }
 
     /**

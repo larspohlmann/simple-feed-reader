@@ -40,6 +40,8 @@ screenshots; the [gallery](screenshots.md) has more.
   you choose label. Settings → Email digest switches the mail on, sets when it
   goes out, lists all three kinds with a switch each, and sends a test mail. The
   ⋯ menu of a saved search or followed story in the sidebar has the same switch.
+  The mail names its three parts (saved searches, followed stories, rules),
+  lists each article once and holds up to 60 articles, 20 per section.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,

@@ -24,6 +24,7 @@ final readonly class LabelDigestSource implements DigestSourceInterface
             $entryIds = $this->digestRules->findUnreadIdsForLabel($userId, $label->requireId(), $since);
             if ($entryIds !== []) {
                 $sections[] = new DigestSectionModel(
+                    'digest.part_rules',
                     $label->getName(),
                     '?view=labeled&label=' . $label->requireId(),
                     $entryIds,

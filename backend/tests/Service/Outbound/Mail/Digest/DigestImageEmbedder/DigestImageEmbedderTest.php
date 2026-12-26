@@ -14,6 +14,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -30,7 +31,9 @@ final class DigestImageEmbedderTest extends TestCase
     {
         $list = array_values($cards);
 
-        return new DigestModel([new DigestGroupModel('t', \count($list), $list, '')], \count($list), '');
+        $group = new DigestGroupModel('t', \count($list), $list, '');
+
+        return new DigestModel([new DigestPartModel('digest.part_rules', [$group])], \count($list), '');
     }
 
     private function embeddedFor(DigestImageSetModel $set, string $url): EmbeddedImageModel
@@ -66,6 +69,27 @@ final class DigestImageEmbedderTest extends TestCase
         self::assertCount(3, $set->images);
         self::assertNotNull($set->findCid('https://cdn/1.jpg'));
         self::assertSame($set->findCid('https://site/favicon.ico'), $set->findCid('https://site/favicon.ico'));
+    }
+
+    public function testEmbedsTheImagesOfEveryPart(): void
+    {
+        $downloader = $this->createStub(GuardedImageDownloaderInterface::class);
+        $downloader->method('download')->willReturnCallback(
+            static fn (string $url): DownloadedImageModel => new DownloadedImageModel($url, 'RAW', 'image/png'),
+        );
+        $resizer = $this->createStub(ImageResizerInterface::class);
+        $resizer->method('coverJpeg')->willReturn('JPG');
+        $searches = new DigestGroupModel('rust', 1, [$this->card('https://cdn/1.jpg', null)], '');
+        $rules = new DigestGroupModel('Work', 1, [$this->card('https://cdn/2.jpg', null)], '');
+        $model = new DigestModel([
+            new DigestPartModel('digest.part_saved_searches', [$searches]),
+            new DigestPartModel('digest.part_rules', [$rules]),
+        ], 2, '');
+
+        $set = (new DigestImageEmbedder($downloader, $resizer, new NullLogger()))->embed($model);
+
+        self::assertNotNull($set->findCid('https://cdn/1.jpg'));
+        self::assertNotNull($set->findCid('https://cdn/2.jpg'));
     }
 
     public function testAFetchFailureDropsThatImageOnly(): void

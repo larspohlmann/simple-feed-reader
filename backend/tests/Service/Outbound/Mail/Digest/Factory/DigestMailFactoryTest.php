@@ -16,6 +16,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Service\Outbound\Mail\Digest\Model\EmbeddedImageModel;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Service\Outbound\Mail\Settings\Model\MailIdentityModel;
@@ -69,7 +70,12 @@ final class DigestMailFactoryTest extends TestCase
 
         $group = new DigestGroupModel('rust', 1, [$entry], 'https://reader.example/?q=rust');
 
-        return new DigestModel([$group], 1, 'https://reader.example/');
+        return new DigestModel([self::part($group)], 1, 'https://reader.example/');
+    }
+
+    private static function part(DigestGroupModel $first, DigestGroupModel ...$others): DigestPartModel
+    {
+        return new DigestPartModel('digest.part_saved_searches', [$first, ...array_values($others)]);
     }
 
     public function testBothFormatsShowTheSameArticles(): void
@@ -80,7 +86,14 @@ final class DigestMailFactoryTest extends TestCase
                 => new DigestEntryModel('Post', 'Feed', '', $url, null, null, null),
             $urls,
         );
-        $model = new DigestModel([new DigestGroupModel('rust', 12, $entries, '')], 12, '');
+        $model = new DigestModel(
+            [self::part(
+                new DigestGroupModel('rust', 12, $entries, ''),
+                new DigestGroupModel('golang', 4, [], 'https://reader.example/?q=golang'),
+            )],
+            16,
+            '',
+        );
 
         $email = $this->factory(new DigestImageSetModel([], []))
             ->build($this->settings(DigestFormat::Html), $model);
@@ -89,6 +102,8 @@ final class DigestMailFactoryTest extends TestCase
             self::assertStringContainsString($url, (string) $email->getHtmlBody());
             self::assertStringContainsString($url, (string) $email->getTextBody());
         }
+        self::assertStringContainsString('golang (4)', (string) $email->getHtmlBody());
+        self::assertStringContainsString('golang (4)', (string) $email->getTextBody());
     }
 
     private function settings(DigestFormat $format): DigestSettings

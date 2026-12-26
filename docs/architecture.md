@@ -354,7 +354,8 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
 - **A digest source lives with its data** (#3233). `Outbound/Mail` owns `DigestSourceInterface` and turns the ids a
   source returns into the mail; `Library/Search` (saved searches), `Curation/Trending` (followed stories) and
   `Library/Label` (labels set by rules) implement it, so `Outbound/Mail` names none of them. Their `#[AsTaggedItem]`
-  priority is the order of the mail.
+  priority is the order of the mail. A source also names its part of the mail by a translation key, and
+  `Outbound/Mail` deals the places and drops copies.
 - **Linking a self-thread's continuations is its own module** (#2658): `Social/Thread` (`ThreadParents`) would close
   `BlueskyPost → Social → Subscription → Completion → BlueskyPost` in `Social/Social`.
 

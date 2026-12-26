@@ -10,6 +10,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -51,6 +52,93 @@ final class DigestHtmlRendererTest extends TestCase
         );
     }
 
+    private static function part(DigestGroupModel $first, DigestGroupModel ...$others): DigestPartModel
+    {
+        return new DigestPartModel('digest.part_saved_searches', [$first, ...array_values($others)]);
+    }
+
+    public function testNamesEachPartAboveItsSections(): void
+    {
+        $searches = new DigestPartModel(
+            'digest.part_saved_searches',
+            [new DigestGroupModel('Thailand', 10, [], 'https://reader.example/?q=Thailand')],
+        );
+        $rules = new DigestPartModel(
+            'digest.part_rules',
+            [new DigestGroupModel('Work', 2, [], 'https://reader.example/?view=labeled&label=1')],
+        );
+
+        $html = $this->renderer()->render(
+            new DigestModel([$searches, $rules], 12, 'https://reader.example/'),
+            new DigestImageSetModel([], []),
+            'en',
+        );
+
+        $savedSearchesPosition = self::findPartHeadingPosition($html, 'Saved searches');
+        $rulesPosition = self::findPartHeadingPosition($html, 'Rules');
+        self::assertNotNull($savedSearchesPosition);
+        self::assertNotNull($rulesPosition);
+        self::assertLessThan(strpos($html, 'Thailand (10)'), $savedSearchesPosition);
+        self::assertGreaterThan(strpos($html, 'Thailand (10)'), $rulesPosition);
+        self::assertLessThan(strpos($html, 'Work (2)'), $rulesPosition);
+    }
+
+    public function testAPartWithoutSectionsIsNotNamed(): void
+    {
+        $rules = new DigestPartModel('digest.part_rules', [new DigestGroupModel('Work', 2, [], '')]);
+
+        $html = $this->renderer()->render(new DigestModel([$rules], 2, ''), new DigestImageSetModel([], []), 'en');
+
+        self::assertNotNull(self::findPartHeadingPosition($html, 'Rules'));
+        self::assertNull(self::findPartHeadingPosition($html, 'Saved searches'));
+        self::assertNull(self::findPartHeadingPosition($html, 'Followed stories'));
+    }
+
+    public function testAFullMailStaysBelowGmailsClip(): void
+    {
+        $cidByUrl = [];
+        $parts = [];
+        $entryId = 1234567;
+        foreach (['saved_searches', 'followed_stories', 'rules'] as $partName) {
+            $groups = [];
+            for ($section = 1; $section <= 5; ++$section) {
+                $entries = [];
+                for ($index = 0; $index < 4; ++$index, ++$entryId) {
+                    $imageUrl = "https://cdn.example.com/images/{$entryId}.jpg";
+                    $faviconUrl = "https://news{$entryId}.example.com/favicon.ico";
+                    $cidByUrl[$imageUrl] = 'img' . substr(hash('xxh128', $imageUrl), 0, 16);
+                    $cidByUrl[$faviconUrl] = 'img' . substr(hash('xxh128', $faviconUrl), 0, 16);
+                    $entries[] = new DigestEntryModel(
+                        str_pad('Council agrees on the new budget after a long night', 90, ' of talks'),
+                        'The Example Morning Post',
+                        str_pad('The vote came after weeks of argument', 200, ' about schools and roads'),
+                        'https://reader.example/?entry=' . $entryId,
+                        new \DateTimeImmutable('2026-08-30T09:48:00Z'),
+                        $imageUrl,
+                        $faviconUrl,
+                    );
+                }
+                $groups[] = new DigestGroupModel(
+                    "Climate policy {$section}",
+                    31,
+                    $entries,
+                    'https://reader.example/?q=climate%20policy%20' . $section,
+                );
+            }
+            $parts[] = new DigestPartModel('digest.part_' . $partName, $groups);
+        }
+
+        $html = $this->renderer()->render(
+            new DigestModel($parts, 465, 'https://reader.example/?view=saved-searches'),
+            new DigestImageSetModel([], $cidByUrl),
+            'en',
+        );
+
+        self::assertSame(60, substr_count($html, 'class="card-title"'));
+        self::assertSame(120, substr_count($html, 'src="cid:img'));
+        self::assertLessThan(102 * 1024, \strlen($html));
+    }
+
     public function testRendersCardWithImageAndTheEntryLink(): void
     {
         $group = new DigestGroupModel(
@@ -59,7 +147,7 @@ final class DigestHtmlRendererTest extends TestCase
             array_fill(0, 3, $this->card('Thailand-Urlaub', 'https://cdn/1.jpg')),
             'https://reader.example/?q=Thailand',
         );
-        $model = new DigestModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
@@ -84,7 +172,7 @@ final class DigestHtmlRendererTest extends TestCase
             [$this->card('No image here', null)],
             'https://reader.example/?q=Thailand',
         );
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
         $images = new DigestImageSetModel([], ['https://site/favicon.ico' => 'imgFAV']);
 
         $html = $this->renderer()->render($model, $images, 'en');
@@ -96,7 +184,7 @@ final class DigestHtmlRendererTest extends TestCase
     public function testOverflowGroupRendersHeadingAndMoreLinkOnly(): void
     {
         $group = new DigestGroupModel('Bundesliga', 12, [], 'https://reader.example/?q=Bundesliga');
-        $model = new DigestModel([$group], 12, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 12, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -108,7 +196,7 @@ final class DigestHtmlRendererTest extends TestCase
     {
         $entries = [$this->card('All shown', null)];
         $group = new DigestGroupModel('Thailand', 1, $entries, 'https://reader.example/?q=Thailand');
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -140,7 +228,7 @@ final class DigestHtmlRendererTest extends TestCase
     {
         $group = new DigestGroupModel('Thailand', 10, [], 'https://reader.example/?q=Thailand');
 
-        $model = new DigestModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 10, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -160,6 +248,13 @@ final class DigestHtmlRendererTest extends TestCase
         );
     }
 
+    private static function findPartHeadingPosition(string $html, string $heading): ?int
+    {
+        $pattern = '~class="part-heading"[^>]*>\s*' . preg_quote($heading, '~') . '\s*<~';
+
+        return 1 === preg_match($pattern, $html, $matches, PREG_OFFSET_CAPTURE) ? $matches[0][1] : null;
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function provideSettingsLinkLabels(): iterable
     {
@@ -177,7 +272,7 @@ final class DigestHtmlRendererTest extends TestCase
             array_fill(0, 3, $this->card('Thailand-Urlaub', 'https://cdn/1.jpg')),
             'https://reader.example/?q=Thailand',
         );
-        $model = new DigestModel([$group], 10, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
@@ -243,7 +338,7 @@ final class DigestHtmlRendererTest extends TestCase
             [$this->card('Thailand-Urlaub', null)],
             'https://reader.example/?q=Thailand',
         );
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -261,7 +356,7 @@ final class DigestHtmlRendererTest extends TestCase
             [$this->card('<script>alert(1)</script>', null)],
             'https://reader.example/?q=Thailand',
         );
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -281,7 +376,7 @@ final class DigestHtmlRendererTest extends TestCase
             null,
         );
         $group = new DigestGroupModel('Thailand', 1, [$card], 'https://reader.example/?q=Thailand');
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -291,7 +386,7 @@ final class DigestHtmlRendererTest extends TestCase
     public function testAStoryTitleIsShownAsText(): void
     {
         $group = new DigestGroupModel('Q&A <b>"live"</b>', 1, [], 'https://reader.example/trending/stories/1');
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
@@ -312,7 +407,7 @@ final class DigestHtmlRendererTest extends TestCase
     {
         $cards = [$this->card('', null)];
         $group = new DigestGroupModel('Thailand', 1, $cards, 'https://reader.example/?q=Thailand');
-        $model = new DigestModel([$group], 1, 'https://reader.example/');
+        $model = new DigestModel([self::part($group)], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($model, new DigestImageSetModel([], []), 'en');
 
