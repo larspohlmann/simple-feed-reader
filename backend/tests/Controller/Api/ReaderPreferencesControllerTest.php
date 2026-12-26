@@ -23,6 +23,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         'trendingEnabled' => true,
         'confirmMarkRead' => true,
         'articleLinkMenu' => false,
+        'hideShorts' => false,
     ];
 
     private function patchScope(KernelBrowser $client, string $body): void
@@ -72,6 +73,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
             'trendingEnabled' => $preferences['trendingEnabled'],
             'confirmMarkRead' => $preferences['confirmMarkRead'],
             'articleLinkMenu' => $preferences['articleLinkMenu'],
+            'hideShorts' => $preferences['hideShorts'],
         ];
     }
 
@@ -96,6 +98,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                 'trendingEnabled' => true,
                 'confirmMarkRead' => true,
                 'articleLinkMenu' => false,
+                'hideShorts' => false,
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -131,6 +134,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'trending' => ['trendingEnabled', false];
         yield 'mark-read confirmation' => ['confirmMarkRead', false];
         yield 'article link menu' => ['articleLinkMenu', true];
+        yield 'hiding Shorts' => ['hideShorts', true];
     }
 
     #[DataProvider('readingSettingChangedAlone')]
@@ -196,6 +200,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'a string for trending' => ['{"trendingEnabled":"false"}'];
         yield 'a string for mark-read confirmation' => ['{"confirmMarkRead":"false"}'];
         yield 'a string for the article link menu' => ['{"articleLinkMenu":"true"}'];
+        yield 'a string for hiding Shorts' => ['{"hideShorts":"true"}'];
         yield 'an unknown magazine style' => ['{"magazineStyle":"cards"}'];
         yield 'an unknown sidebar style' => ['{"sidebarStyle":"cards"}'];
         yield 'an unknown theme' => ['{"theme":"sepia"}'];

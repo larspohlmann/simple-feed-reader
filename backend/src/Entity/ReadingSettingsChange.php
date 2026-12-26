@@ -23,6 +23,7 @@ final readonly class ReadingSettingsChange
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
         public ?bool $articleLinkMenu = null,
+        public ?bool $hideShorts = null,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class ReadingSettingsChange
             && null === $this->readingWidth
             && null === $this->trendingEnabled
             && null === $this->confirmMarkRead
-            && null === $this->articleLinkMenu;
+            && null === $this->articleLinkMenu
+            && null === $this->hideShorts;
     }
 }

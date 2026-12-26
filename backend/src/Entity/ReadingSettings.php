@@ -47,6 +47,9 @@ final class ReadingSettings
     #[ORM\Column(name: 'article_link_menu', options: ['default' => false])]
     private bool $articleLinkMenuEnabled = false;
 
+    #[ORM\Column(name: 'hide_shorts', options: ['default' => false])]
+    private bool $hidingShorts = false;
+
     public function apply(ReadingSettingsChange $change): void
     {
         $this->scrapeFallbackEnabled = $change->scrapeFallbackEnabled ?? $this->scrapeFallbackEnabled;
@@ -58,6 +61,7 @@ final class ReadingSettings
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
         $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
         $this->articleLinkMenuEnabled = $change->articleLinkMenu ?? $this->articleLinkMenuEnabled;
+        $this->hidingShorts = $change->hideShorts ?? $this->hidingShorts;
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -148,5 +152,15 @@ final class ReadingSettings
     public function setArticleLinkMenuEnabled(bool $enabled): void
     {
         $this->articleLinkMenuEnabled = $enabled;
+    }
+
+    public function isHidingShorts(): bool
+    {
+        return $this->hidingShorts;
+    }
+
+    public function setHidingShorts(bool $hiding): void
+    {
+        $this->hidingShorts = $hiding;
     }
 }

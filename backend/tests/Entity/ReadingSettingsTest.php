@@ -28,6 +28,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
         self::assertFalse($settings->isArticleLinkMenuEnabled());
+        self::assertFalse($settings->isHidingShorts());
     }
 
     public function testApplyingASidebarStyleLeavesTheMagazineStyleAlone(): void
@@ -144,6 +145,16 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isConfirmingMarkRead());
     }
 
+    public function testApplyHidesShorts(): void
+    {
+        $settings = UnsavedUserSettings::reading();
+
+        $settings->apply(new ReadingSettingsChange(hideShorts: true));
+
+        self::assertTrue($settings->isHidingShorts());
+        self::assertFalse($settings->isArticleLinkMenuEnabled());
+    }
+
     public function testApplyChangesOnlyTheGivenSettings(): void
     {
         $settings = UnsavedUserSettings::reading();
@@ -173,6 +184,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
         self::assertFalse($settings->isArticleLinkMenuEnabled());
+        self::assertFalse($settings->isHidingShorts());
     }
 
     public function testItBelongsToTheUserItWasBuiltWith(): void

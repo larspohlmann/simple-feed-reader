@@ -23,6 +23,7 @@ final readonly class ReadingSettingsLineModel
         public bool $trendingEnabled,
         public bool $confirmMarkRead,
         public bool $articleLinkMenu,
+        public bool $hideShorts,
     ) {
     }
 
@@ -38,6 +39,7 @@ final readonly class ReadingSettingsLineModel
             trendingEnabled: $settings->isTrendingEnabled(),
             confirmMarkRead: $settings->isConfirmingMarkRead(),
             articleLinkMenu: $settings->isArticleLinkMenuEnabled(),
+            hideShorts: $settings->isHidingShorts(),
         );
     }
 }
