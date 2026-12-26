@@ -16,19 +16,8 @@
   @include magazine-card.padding;
 
   cursor: pointer;
-}
 
-/* Pointer-only: a touch tap fires :hover, which must not highlight a card
-   during a drag-scroll (#704). */
-@media (hover: hover) {
-  .quote:hover {
-    --rim-base: var(--border-strong);
-  }
-
-  .quote:hover .pull {
-    text-decoration: var(--card-hover-decoration);
-    text-underline-offset: 3px;
-  }
+  @include magazine-card.card-states($with-post: false, $opener: '.pull');
 }
 
 /* The card is what said "quote". On a text-rich feed a quote is one block in

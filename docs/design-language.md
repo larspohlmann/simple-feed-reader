@@ -563,10 +563,12 @@ in the list it is the head of its first article card: `magazine-block` sets
 `--card-radius-top: 0` and `--card-lead` on that card, so its top edge is the
 hairline and a text-first block (`magazine-card.padding`) opens with
 `--card-lead` more. Hero and wide start with their image and take no lead.
-Every chrome block but quote takes its states from `magazine-card.card-states`: the
+Every chrome block takes its states from `magazine-card.card-states`: the
 hover rim, the title's hover underline and a
-post's `.title.post`. Quote keeps its own pull-quote underline, compact its hover
-background. Every block and the list row open their entry through `[appOpensEntry]`
+post's `.title.post`. The underline is `magazine-card.opener-hover`, on quote's
+pull quote instead of a title, and compact includes it beside its hover background;
+it marks what a click on the card opens, so it stays off while the pointer is on a
+link or button inside the card (#3272). Every block and the list row open their entry through `[appOpensEntry]`
 (`reader/list/opens-entry.directive.ts`).
 Every list title, thread reply and quoted post renders its words through `<app-social-text>`
 (`reader/social-text/`): a hashtag or mention reads `--text-muted`, so the sentence leads.
