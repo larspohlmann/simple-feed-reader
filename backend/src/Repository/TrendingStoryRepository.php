@@ -54,6 +54,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
      */
     public function rankedForUser(ReaderWindowModel $reader, int $limit): array
     {
+        $newSources = '(coverage + sharing_accounts - settled_sources)';
         /**
          * @var list<array{
          *     story_id: int|string,
@@ -68,9 +69,10 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             // MariaDB rejects an aggregate's alias inside an ORDER BY expression (1247); the outer query sees columns.
             \sprintf(
-                'SELECT visible.*, (coverage + sharing_accounts - settled_sources) AS new_sources FROM (%s) visible'
-                . ' ORDER BY (coverage + sharing_accounts - settled_sources) >= %d DESC, coverage DESC,'
-                . ' sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %d',
+                'SELECT visible.*, %1$s AS new_sources FROM (%2$s) visible'
+                . ' ORDER BY %1$s >= %3$d DESC, coverage DESC,'
+                . ' sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %4$d',
+                $newSources,
                 self::visibleStories($reader) . self::visibleCoverage(),
                 TrendingWindow::RISING_SOURCES,
                 $limit,
