@@ -230,6 +230,7 @@
         "wrong_answer": "Something answers at this address, but it is not this reader.",
         "failed": "The address could not be checked. Try again later."
       },
+      "imageCheckAgain": "Check again",
       "sendHour": "Send at",
       "sendHourZone": "Times are shown in {{timezone}}.",
       "weekday": "Send on",

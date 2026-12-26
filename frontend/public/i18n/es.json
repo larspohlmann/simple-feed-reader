@@ -230,6 +230,7 @@
         "wrong_answer": "Algo responde en esta dirección, pero no es este lector.",
         "failed": "No se pudo comprobar la dirección. Inténtalo más tarde."
       },
+      "imageCheckAgain": "Comprobar de nuevo",
       "sendHour": "Enviar a las",
       "sendHourZone": "Las horas se muestran en {{timezone}}.",
       "weekday": "Enviar el",

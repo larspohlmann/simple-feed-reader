@@ -230,6 +230,7 @@
         "wrong_answer": "Unter dieser Adresse antwortet etwas, aber nicht dieser Reader.",
         "failed": "Die Adresse konnte nicht geprüft werden. Versuche es später erneut."
       },
+      "imageCheckAgain": "Erneut prüfen",
       "sendHour": "Senden um",
       "sendHourZone": "Zeiten werden in {{timezone}} angezeigt.",
       "weekday": "Senden am",

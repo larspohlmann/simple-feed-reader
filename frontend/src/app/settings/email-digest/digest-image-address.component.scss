@@ -10,6 +10,10 @@
   margin: var(--panel-inset-y) var(--panel-inset-x);
 }
 
+.warning-text {
+  flex: 1;
+}
+
 .address {
   width: 40ch;
 }
@@ -17,5 +21,13 @@
 @media (width <= bp.$bp-sm) {
   .address {
     width: 100%;
+  }
+
+  .warning {
+    flex-wrap: wrap;
+  }
+
+  .again {
+    flex-basis: 100%;
   }
 }

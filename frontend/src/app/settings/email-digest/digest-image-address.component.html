@@ -34,6 +34,15 @@
       <app-warning-box class="warning">
         <span class="warning-glyph" aria-hidden="true">⚠</span>
         <span class="warning-text">{{ text }}</span>
+        <app-button
+          class="again"
+          size="sm"
+          data-testid="digest-image-check-again"
+          [disabled]="disabled()"
+          (click)="checkAgain()"
+        >
+          {{ 'settings.emailDigest.imageCheckAgain' | transloco }}
+        </app-button>
       </app-warning-box>
     }
   }

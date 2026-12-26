@@ -9,6 +9,7 @@ import {
   DigestImageCheckResult,
 } from '../../core/preferences/digest-writer';
 import { DigestService } from '../../core/preferences/digest.service';
+import { DigestImageCheck } from './digest-image-check.service';
 import { DigestScheduleComponent } from './digest-schedule.component';
 import en from '../../../../public/i18n/en.json';
 import { SHARING_EVERYTHING } from '../../core/preferences/sharing';
@@ -551,6 +552,52 @@ describe('DigestScheduleComponent', () => {
           expect(callout()).toBeNull();
         },
       );
+
+      describe('again', () => {
+        const again = () =>
+          control('digest-image-check-again')?.querySelector<HTMLButtonElement>('button') ?? null;
+
+        it.each<[DigestImageCheckResult, string | null]>([
+          ['not_public', 'https://images.example.com'],
+          ['no_answer', 'https://images.example.com'],
+          ['wrong_answer', 'https://images.example.com'],
+          ['failed', 'https://images.example.com'],
+          ['failed', null],
+        ])('checks the saved address once and saves nothing (%s, %s)', (result, imageBaseUrl) => {
+          fixture = mount(userWithDigest({ imageBaseUrl }));
+          choose('digest-images', 'linked');
+          finish(checks[0], result);
+          write.mockClear();
+          checkImageAddress.mockClear();
+          expect(again()!.textContent!.trim()).toBe(texts.imageCheckAgain);
+
+          again()!.click();
+          fixture.detectChanges();
+
+          expect(checkImageAddress.mock.calls).toEqual([[imageBaseUrl]]);
+          expect(write).not.toHaveBeenCalled();
+          expect(status()).toContain(texts.imageCheck.running);
+        });
+
+        it('is offered neither while a check runs nor for an address that works', () => {
+          fixture = mount(user());
+          choose('digest-images', 'linked');
+          expect(again()).toBeNull();
+
+          finish(checks[0], 'works');
+
+          expect(again()).toBeNull();
+        });
+
+        it('is disabled together with the field', () => {
+          fixture = mount(userWithDigest(LINKED, { emailVerified: false }));
+          fixture.debugElement.injector.get(DigestImageCheck).start(null);
+          finish(checks[0], 'failed');
+
+          expect(address()!.disabled).toBe(true);
+          expect(again()!.disabled).toBe(true);
+        });
+      });
 
       it('drops the result of a check that a newer one replaced', () => {
         fixture = mount(user());

@@ -95,6 +95,7 @@ every outbound fetch uses. That is the way a mail service takes. The result stan
 | no answer | The server could not connect to this address. Its port or certificate may be wrong. Send a test email to be sure. | Der Server konnte keine Verbindung zu dieser Adresse aufbauen. Vielleicht stimmt der Port oder das Zertifikat nicht. Sende zur Sicherheit eine Test-E-Mail. | Le serveur n'a pas pu se connecter à cette adresse. Le port ou le certificat est peut-être incorrect. Envoyez un e-mail de test pour en être sûr. | El servidor no ha podido conectarse a esta dirección. Puede que el puerto o el certificado no sean correctos. Envía un correo de prueba para asegurarte. |
 | wrong answer | Something answers at this address, but it is not this reader. | Unter dieser Adresse antwortet etwas, aber nicht dieser Reader. | Quelque chose répond à cette adresse, mais ce n'est pas ce lecteur. | Algo responde en esta dirección, pero no es este lector. |
 | not checked | The address could not be checked. Try again later. | Die Adresse konnte nicht geprüft werden. Versuche es später erneut. | L'adresse n'a pas pu être vérifiée. Réessayez plus tard. | No se pudo comprobar la dirección. Inténtalo más tarde. |
+| button beside a warning | Check again | Erneut prüfen | Vérifier à nouveau | Comprobar de nuevo |
 
 ## How it works
 

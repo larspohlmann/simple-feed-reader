@@ -230,6 +230,7 @@
         "wrong_answer": "Quelque chose répond à cette adresse, mais ce n'est pas ce lecteur.",
         "failed": "L'adresse n'a pas pu être vérifiée. Réessayez plus tard."
       },
+      "imageCheckAgain": "Vérifier à nouveau",
       "sendHour": "Envoyer à",
       "sendHourZone": "Les heures sont affichées dans le fuseau {{timezone}}.",
       "weekday": "Envoyer le",

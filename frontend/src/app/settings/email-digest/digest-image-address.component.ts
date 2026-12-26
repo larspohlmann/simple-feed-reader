@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { DigestService } from '../../core/preferences/digest.service';
+import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { inputValue } from '../../shared/input-value';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
@@ -23,7 +24,13 @@ function isRefused(typed: string): boolean {
 /** The address linked digest images load from, and whether it works (#3269). */
 @Component({
   selector: 'app-digest-image-address',
-  imports: [IconComponent, SettingsRowComponent, TranslocoPipe, WarningBoxComponent],
+  imports: [
+    ButtonComponent,
+    IconComponent,
+    SettingsRowComponent,
+    TranslocoPipe,
+    WarningBoxComponent,
+  ],
   templateUrl: './digest-image-address.component.html',
   styleUrl: './digest-image-address.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +58,10 @@ export class DigestImageAddressComponent {
     this.typed.set(inputValue(event));
     this.invalid.set(isRefused(this.typed()));
     if (!this.invalid()) this.save(parseImageAddress(this.typed()));
+  }
+
+  protected checkAgain(): void {
+    this.check.start(this.digest.imageBaseUrl());
   }
 
   private save(address: string | null): void {
