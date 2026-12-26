@@ -18,6 +18,7 @@ use App\Service\Outbound\Mail\Digest\EmbeddedDigestImages;
 use App\Service\Outbound\Mail\Digest\LinkedDigestImages;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
@@ -275,8 +276,8 @@ final class DigestImagePreparerTest extends TestCase
     public static function deliveries(): iterable
     {
         $cid = 'cid:img' . substr(hash('xxh128', 'https://cdn/1.jpg'), 0, 16);
-        $hash = substr(hash('sha256', 'JPG', true), 0, 16);
-        $path = 'api/digest-images/' . rtrim(strtr(base64_encode($hash), '+/', '-_'), '=');
+        $name = (new DigestImageStore(new ArrayAdapter()))->saveImage(new DigestImageModel('JPG', 'image/jpeg'));
+        $path = 'api/digest-images/' . $name;
 
         yield 'embedded' => [DigestImageDelivery::Embedded, 'https://pictures.example', 1, $cid];
         yield 'linked' => [DigestImageDelivery::Linked, null, 0, 'https://reader.example/' . $path];

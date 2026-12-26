@@ -22,6 +22,7 @@ use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
 use App\Service\Outbound\Mail\Digest\LinkedDigestImages;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageSetModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPartModel;
@@ -178,7 +179,7 @@ final class DigestMailFactoryTest extends TestCase
 
         $filenames = array_map(static fn ($part) => $part->getFilename(), $email->getAttachments());
         self::assertSame([DigestHtmlRenderer::LOGO_CID], $filenames);
-        $name = rtrim(strtr(base64_encode(substr(hash('sha256', 'JPG', true), 0, 16)), '+/', '-_'), '=');
+        $name = $store->saveImage(new DigestImageModel('JPG', 'image/jpeg'));
         self::assertStringContainsString(
             'src="https://reader.example/api/digest-images/' . $name . '"',
             (string) $email->getHtmlBody(),

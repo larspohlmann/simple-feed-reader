@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Service\Outbound\Mail\Digest\DigestImageStore;
+use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\Model\DigestImageModel;
 use App\Tests\Support\ApiTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,9 +17,9 @@ final class DigestImageControllerTest extends ApiTestCase
     public function testAStoredImageIsServedWithoutALogin(): void
     {
         $client = self::createClient();
-        $name = $this->storeImage();
+        $path = $this->parseLinkedPath($this->storeImage());
 
-        $client->request('GET', '/api/digest-images/' . $name);
+        $client->request('GET', $path);
 
         $response = $client->getResponse();
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
@@ -34,9 +35,9 @@ final class DigestImageControllerTest extends ApiTestCase
     public function testAHeadRequestAnswersWithoutABody(): void
     {
         $client = self::createClient();
-        $name = $this->storeImage();
+        $path = $this->parseLinkedPath($this->storeImage());
 
-        $client->request('HEAD', '/api/digest-images/' . $name);
+        $client->request('HEAD', $path);
 
         self::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
         self::assertSame('', $client->getResponse()->getContent());
@@ -68,5 +69,13 @@ final class DigestImageControllerTest extends ApiTestCase
         $images = self::getContainer()->get(DigestImageStore::class);
 
         return $images->saveImage(new DigestImageModel('JPEG', 'image/jpeg'));
+    }
+
+    private function parseLinkedPath(string $name): string
+    {
+        /** @var DigestLinkBuilder $links */
+        $links = self::getContainer()->get(DigestLinkBuilder::class);
+
+        return (string) parse_url($links->imageUrl($name, null), PHP_URL_PATH);
     }
 }
