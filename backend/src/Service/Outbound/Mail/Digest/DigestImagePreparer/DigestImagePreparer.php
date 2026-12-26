@@ -53,7 +53,7 @@ final readonly class DigestImagePreparer implements DigestImagePreparerInterface
     {
         $images = [];
 
-        foreach ($this->requests($model) as $url => $kind) {
+        foreach ($this->collectRequests($model) as $url => $kind) {
             try {
                 $images[$url] = $this->fetchImage($url, $kind);
             } catch (GuardedImageUnavailableException | ImageProcessingException $exception) {
@@ -69,7 +69,7 @@ final readonly class DigestImagePreparer implements DigestImagePreparerInterface
      *
      * @return array<string, DigestImageKind>
      */
-    private function requests(DigestModel $model): array
+    private function collectRequests(DigestModel $model): array
     {
         $requests = [];
 
