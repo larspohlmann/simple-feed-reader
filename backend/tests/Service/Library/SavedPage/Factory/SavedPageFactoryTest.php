@@ -21,7 +21,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class SavedPageFactoryTest extends TestCase
 {
-    #[DataProviderExternal(ShortAddresses::class, 'provide')]
+    #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
     public function testMarksASavedShort(string $url, bool $isShort): void
     {
         $page = ExtractionResultModel::ok($url, 'Title', null, null, '<p>Body</p>', null);

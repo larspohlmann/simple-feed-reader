@@ -45,6 +45,13 @@ final class StateMarks
         return $state;
     }
 
+    public static function markViewed(EntryState $state, ?\DateTimeImmutable $when = null): EntryState
+    {
+        $state->markViewed($when ?? new \DateTimeImmutable());
+
+        return $state;
+    }
+
     private static function replaceMarks(EntryState $state, EntryMarks $marks): EntryState
     {
         $state->replaceMarks($marks);

@@ -123,17 +123,6 @@ final class ArrivedEntriesTest extends DbTestCase
         self::assertSame([[$labelled->requireId(), $rule->requireId()]], $this->findLabelRows($label));
     }
 
-    public function testAPostHiddenByTwoRulesIsMutedOnce(): void
-    {
-        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
-        $this->persistRule($this->reader, RuleConditionKind::Words, 'tablet');
-        $hidden = $this->persistEntry($this->copies->all->getFeed(), '(g+) tablet');
-
-        $this->arrived->settle([$hidden]);
-
-        self::assertSame([$hidden->requireId()], $this->findMutedEntryIds());
-    }
-
     public function testAMutedCopyStillInheritsTheRead(): void
     {
         $this->persistRule($this->reader, RuleConditionKind::Words, 'post title');

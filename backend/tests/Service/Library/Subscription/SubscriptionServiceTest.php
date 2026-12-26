@@ -231,34 +231,22 @@ final class SubscriptionServiceTest extends DbTestCase
         self::assertSame($unreadCount, $service->subscribe($user, $url)->unreadCount);
     }
 
-    public function testAnAlreadyFetchedFeedAnswersNoUnreadCount(): void
+    public function testAnAlreadyFetchedFeedKeepsItsScheduleAndAnswersNoUnreadCount(): void
     {
         $fetchedAt = new \DateTimeImmutable('2026-05-30T09:00:00Z');
         $shared = new Feed('https://example.com/feed.xml');
         $shared->recordSuccessfulFetch($fetchedAt, 60);
         $this->entityManager->persist($shared);
-        $this->entityManager->persist(new Entry($shared, 'stored', null, 'Stored', $fetchedAt, $fetchedAt));
+        $stored = new Entry($shared, 'stored', null, 'Stored', $fetchedAt, $fetchedAt);
+        $this->entityManager->persist($stored);
         $this->entityManager->flush();
 
         $service = $this->service($this->discoveryReturning($this->discovered('https://example.com/feed.xml')));
-        $outcome = $service->subscribe($this->factory()->create('late@example.com'), 'https://example.com/feed');
+        $outcome = $service->subscribe($this->factory()->create('second@example.com'), 'https://example.com/feed');
 
         self::assertSame(0, $outcome->unreadCount);
-    }
-
-    public function testAnAlreadyFetchedFeedKeepsItsSchedule(): void
-    {
-        $fetchedAt = new \DateTimeImmutable('2026-05-30T09:00:00Z');
-        $shared = new Feed('https://example.com/feed.xml');
-        $shared->recordSuccessfulFetch($fetchedAt, 60);
-        $this->entityManager->persist($shared);
-        $this->entityManager->flush();
-
-        $service = $this->service($this->discoveryReturning($this->discovered('https://example.com/feed.xml')));
-        $service->subscribe($this->factory()->create('second@example.com'), 'https://example.com/feed');
-
         self::assertSame($fetchedAt->format('c'), $shared->getLastFetchedAt()?->format('c'));
-        self::assertSame([], $this->entityManager->getRepository(Entry::class)->findBy(['feed' => $shared]));
+        self::assertSame([$stored], $this->entityManager->getRepository(Entry::class)->findBy(['feed' => $shared]));
     }
 
     public function testSecondSubscriptionToSameFeedIsRejected(): void

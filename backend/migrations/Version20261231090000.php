@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace DoctrineMigrations;
 
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use App\Repository\DatabasePlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Schema;
@@ -34,7 +34,7 @@ final class Version20261231090000 extends AbstractMigration
         $this->skipIf($this->hasMarkInIndex($entries), 'Already applied.');
 
         if (!$entries->hasColumn('is_short')) {
-            $type = $this->isMySql() ? 'TINYINT(1)' : 'BOOLEAN';
+            $type = DatabasePlatform::isMySql($this->connection) ? 'TINYINT(1)' : 'BOOLEAN';
             $this->addSql(\sprintf('ALTER TABLE entry ADD COLUMN is_short %s DEFAULT 0 NOT NULL', $type));
         }
         $this->markStoredShorts();
@@ -54,7 +54,7 @@ final class Version20261231090000 extends AbstractMigration
     /** MySQL commits each DDL statement, so a transaction would protect nothing there. */
     public function isTransactional(): bool
     {
-        return !$this->isMySql();
+        return !DatabasePlatform::isMySql($this->connection);
     }
 
     private function markStoredShorts(): void
@@ -71,7 +71,7 @@ final class Version20261231090000 extends AbstractMigration
     private function replaceIndex(Table $entries, string $columns): void
     {
         $exists = $entries->hasIndex(self::INDEX);
-        if ($this->isMySql()) {
+        if (DatabasePlatform::isMySql($this->connection)) {
             $drop = $exists ? 'DROP INDEX ' . self::INDEX . ', ' : '';
             $this->addSql(\sprintf('ALTER TABLE entry %sADD INDEX %s (%s)', $drop, self::INDEX, $columns));
 
@@ -102,13 +102,8 @@ final class Version20261231090000 extends AbstractMigration
     {
         $platform = $this->connection->getDatabasePlatform();
         $this->abortIf(
-            !$platform instanceof AbstractMySQLPlatform && !$platform instanceof SQLitePlatform,
+            !DatabasePlatform::isMySql($this->connection) && !$platform instanceof SQLitePlatform,
             \sprintf('No DDL defined for platform %s; only MySQL and SQLite are supported.', $platform::class),
         );
-    }
-
-    private function isMySql(): bool
-    {
-        return $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform;
     }
 }

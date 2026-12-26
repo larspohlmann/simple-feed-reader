@@ -157,24 +157,19 @@ final class StateCountsTest extends DbTestCase
         $feed = $this->persistFeed('https://example.com/muted-counts.xml');
         $this->subscribe($user, $feed);
         $rule = $this->persistRule($user, RuleConditionKind::Words, 'sports');
-        $view = static function (EntryState $state) use ($when): EntryState {
-            $state->markViewed($when);
-
-            return $state;
-        };
         $muted = $this->persistEntry($feed, 'muted');
         $favorite = $this->persistEntry($feed, 'muted favorite');
         $kept = $this->persistEntry($feed, 'muted kept');
-        $this->persistState($user, $muted, $view);
+        $this->persistState($user, $muted, StateMarks::markViewed(...));
         $this->persistState(
             $user,
             $favorite,
-            static fn (EntryState $state): EntryState => StateMarks::markFavorite($view($state)),
+            static fn (EntryState $state): EntryState => StateMarks::markFavorite(StateMarks::markViewed($state)),
         );
         $this->persistState(
             $user,
             $kept,
-            static fn (EntryState $state): EntryState => StateMarks::markKept($view($state)),
+            static fn (EntryState $state): EntryState => StateMarks::markKept(StateMarks::markViewed($state)),
         );
         foreach ([$muted, $favorite, $kept] as $entry) {
             $this->muteEntry($user, $entry, $rule);

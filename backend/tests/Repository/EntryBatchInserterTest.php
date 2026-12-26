@@ -255,7 +255,7 @@ final class EntryBatchInserterTest extends DbTestCase
         self::assertNull($rows[1]['url_hash'], 'A url-less entry dedupes on guid alone.');
     }
 
-    #[DataProviderExternal(ShortAddresses::class, 'provide')]
+    #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
     public function testMarksARestoredShort(string $url, bool $isShort): void
     {
         $feedId = $this->createFeed('https://batch.example/feed.xml');

@@ -21,12 +21,13 @@ trait HidesShorts
         $this->storeHidingShorts($user, false);
     }
 
-    private function persistShort(Feed $feed, string $title): Entry
+    /** Two Shorts with one $videoId, in different feeds, are copies of each other. */
+    private function persistShort(Feed $feed, string $title, ?string $videoId = null): Entry
     {
         $published = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $guid = uniqid('short-', true);
-        $url = 'https://www.youtube.com/shorts/' . $guid;
-        $short = new Entry($feed, $guid, $url, $title, $published, $published);
+        $videoId ??= uniqid('short-', true);
+        $url = 'https://www.youtube.com/shorts/' . $videoId;
+        $short = new Entry($feed, $videoId, $url, $title, $published, $published, hash('sha256', $url));
         $short->getLocation()->markShort();
         $this->entityManager->persist($short);
         $this->entityManager->flush();

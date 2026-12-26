@@ -139,7 +139,7 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertStringNotContainsString(' srcset=', $content);
     }
 
-    #[DataProviderExternal(ShortAddresses::class, 'provide')]
+    #[DataProviderExternal(ShortAddresses::class, 'provideAddresses')]
     public function testMarksAShort(string $url, bool $isShort): void
     {
         self::assertSame($isShort, $this->entryAt($url)->getLocation()->isShort());

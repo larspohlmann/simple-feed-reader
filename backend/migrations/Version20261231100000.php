@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace DoctrineMigrations;
 
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use App\Repository\DatabasePlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
@@ -28,7 +28,7 @@ final class Version20261231100000 extends AbstractMigration
             'ALTER TABLE %s ADD COLUMN %s %s DEFAULT 0 NOT NULL',
             self::TABLE,
             self::COLUMN,
-            $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform ? 'TINYINT(1)' : 'BOOLEAN',
+            DatabasePlatform::isMySql($this->connection) ? 'TINYINT(1)' : 'BOOLEAN',
         ));
     }
 
@@ -54,7 +54,7 @@ final class Version20261231100000 extends AbstractMigration
     {
         $platform = $this->connection->getDatabasePlatform();
         $this->abortIf(
-            !$platform instanceof AbstractMySQLPlatform && !$platform instanceof SQLitePlatform,
+            !DatabasePlatform::isMySql($this->connection) && !$platform instanceof SQLitePlatform,
             \sprintf('No DDL defined for platform %s; only MySQL and SQLite are supported.', $platform::class),
         );
     }

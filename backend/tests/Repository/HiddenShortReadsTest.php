@@ -5,21 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\RecommendationItem;
-use App\Entity\RecommendationRun;
 use App\Entity\Rule;
-use App\Entity\SavedSearch;
-use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Enum\EntryView;
-use App\Enum\RecommendationEngineKind;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRepository;
@@ -50,8 +45,10 @@ use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Service\Outbound\Mail\Digest\DigestSource\DigestSourceInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\HidesShorts;
+use App\Tests\Support\HoldsEntriesInSavedSearches;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\RecommendsEntries;
 use App\Tests\Support\RequiresServices;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\TrendingFixtures;
@@ -60,8 +57,10 @@ use App\Tests\Support\TrendingFixtures;
 final class HiddenShortReadsTest extends DbTestCase
 {
     use HidesShorts;
+    use HoldsEntriesInSavedSearches;
     use MutesEntries;
     use NamesLabels;
+    use RecommendsEntries;
     use RequiresServices;
 
     private const string AT = '2026-11-29 12:00:00';
@@ -184,11 +183,7 @@ final class HiddenShortReadsTest extends DbTestCase
     {
         foreach ([$this->reader, $this->other] as $user) {
             foreach ([$this->short, $this->video] as $entry) {
-                $this->persistState($user, $entry, static function (EntryState $state): EntryState {
-                    $state->markViewed(new \DateTimeImmutable(self::AT));
-
-                    return $state;
-                });
+                $this->persistState($user, $entry, StateMarks::markViewed(...));
             }
         }
         $history = $this->requireFromContainer(ReadingHistoryRepository::class);
@@ -210,8 +205,8 @@ final class HiddenShortReadsTest extends DbTestCase
 
     public function testForYou(): void
     {
-        $this->recommendBothTo($this->reader);
-        $this->recommendBothTo($this->other);
+        $this->recommend($this->reader, $this->short, $this->video);
+        $this->recommend($this->other, $this->short, $this->video);
         $items = $this->entityManager->getRepository(RecommendationItem::class);
         self::assertInstanceOf(RecommendationItemRepository::class, $items);
 
@@ -324,8 +319,8 @@ final class HiddenShortReadsTest extends DbTestCase
     {
         $playlist = $this->persistFeed('https://hidden-shorts-playlist.example/feed.xml');
         $this->subscribe($this->reader, $playlist);
-        $listed = $this->persistShortCopy($this->feed);
-        $favorited = $this->persistShortCopy($playlist);
+        $listed = $this->persistShort($this->feed, 'One short', 'dQw4w9WgXcQ');
+        $favorited = $this->persistShort($playlist, 'One short', 'dQw4w9WgXcQ');
         $this->persistState($this->reader, $favorited, StateMarks::markFavorite(...));
         $query = new EntryQuery($this->reader->requireId());
 
@@ -380,17 +375,13 @@ final class HiddenShortReadsTest extends DbTestCase
     {
         $searchIds = [];
         foreach ([$this->reader, $this->other] as $user) {
-            $search = new SavedSearch($user, 'election', false);
+            $this->holdInSavedSearch($user, $this->short);
+            $this->holdInSavedSearch($user, $this->video);
+            $search = $this->savedSearchesByUser[$user->requireId()];
             $search->setIncludeInDigest(true);
-            $this->entityManager->persist($search);
-            foreach ([$this->short, $this->video] as $entry) {
-                $this->entityManager->persist(
-                    new SavedSearchEntry($search, $entry, new \DateTimeImmutable(self::AT)),
-                );
-            }
-            $this->entityManager->flush();
             $searchIds[$user->requireId()] = $search->requireId();
         }
+        $this->entityManager->flush();
 
         return $searchIds;
     }
@@ -428,29 +419,6 @@ final class HiddenShortReadsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $stories;
-    }
-
-    private function recommendBothTo(User $user): void
-    {
-        $run = new RecommendationRun($user, new \DateTimeImmutable('2026-11-29 09:00:00'));
-        $run->snapshot(RecommendationEngineKind::Llm, [[1]]);
-        $run->complete(new \DateTimeImmutable('2026-11-29 09:05:00'));
-        $this->entityManager->persist($run);
-        $this->entityManager->persist(new RecommendationItem($run, $this->short, 1, 'reason'));
-        $this->entityManager->persist(new RecommendationItem($run, $this->video, 2, 'reason'));
-        $this->entityManager->flush();
-    }
-
-    private function persistShortCopy(Feed $feed): Entry
-    {
-        $published = new \DateTimeImmutable('2026-11-29 11:00:00');
-        $url = 'https://www.youtube.com/shorts/dQw4w9WgXcQ';
-        $copy = new Entry($feed, 'copy', $url, 'One short', $published, $published, hash('sha256', $url));
-        $copy->getLocation()->markShort();
-        $this->entityManager->persist($copy);
-        $this->entityManager->flush();
-
-        return $copy;
     }
 
     private function findSubscription(User $user): Subscription
