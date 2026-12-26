@@ -64,11 +64,11 @@ reader dirty too.
   concurrent upsert can leave a copy unrecorded; the cache accepts this gap.
 - **Large batches:** a call that changes more than 500 entry states (`ReaderWrites::MAX_PATCHED_STATES`) records
   `ReaderWide`, and a page with more than 500 state changes since its stamp is a miss, which bounds the patch cost.
-- **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute and shows a hidden
-  YouTube Short, so it records `ReaderWide` only when the entry, or a copy of its item, is muted or is a Short while
-  the reader hides Shorts (`MuteExemptionWrites`, one lookup per write through `MutedEntryDql::buildUnwanted()`).
-  Deleting a label does so when a muted entry, or such a Short, carries it by hand, and discarding an unprotected
-  saved post records `ReaderWide`.
+- **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute and shows an entry
+  hidden by a trait, so it records `ReaderWide` only when the entry, or a copy of its item, is muted or has a trait
+  the reader hides (`MuteExemptionWrites`, one lookup per write through `MutedEntryDql::buildUnwanted()`).
+  Deleting a label does so when a muted entry, or one with such a trait, carries it by hand, and discarding an
+  unprotected saved post records `ReaderWide`.
 - **Failed writes:** in a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), a
   non-2xx response after a write to a reader table records `ReaderWide`, since the service may have committed rows
   it never recorded. A failed request that touched no reader table records nothing.
