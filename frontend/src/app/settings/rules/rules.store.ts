@@ -1,9 +1,7 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { map } from 'rxjs';
-import { EntriesStore } from '../../reader/state/entries.store';
 import { PendingDigestChoices } from '../../reader/state/pending-digest-choices';
-import { ReadingCounts } from '../../reader/state/reading-counts.service';
-import { TrendingCountStore } from '../../reader/trending/trending-count.store';
+import { ReaderListReload } from '../../reader/state/reader-list-reload.service';
 import { WatchedList } from '../watched-list';
 import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 
@@ -11,15 +9,13 @@ import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 @Injectable({ providedIn: 'root' })
 export class RulesStore {
   private readonly api = inject(RulesApi);
-  private readonly entries = inject(EntriesStore);
-  private readonly readingCounts = inject(ReadingCounts);
-  private readonly trendingCount = inject(TrendingCountStore);
+  private readonly listReload = inject(ReaderListReload);
 
   private readonly list = new WatchedList<RuleDto>({
     list: () => this.api.list().pipe(map(({ rules }) => rules)),
     isUnfinished: (rule) => rule.matching,
     adopted: (before, fresh) => {
-      if (this.hasFinishedMatching(before, fresh)) this.reloadLists();
+      if (this.hasFinishedMatching(before, fresh)) this.listReload.reload();
     },
   });
   private readonly digestChoices = new PendingDigestChoices({
@@ -47,7 +43,7 @@ export class RulesStore {
       return change.type === 'saved' ? [...others, change.rule] : others;
     });
     this.list.followChange();
-    this.reloadLists();
+    this.listReload.reload();
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
@@ -57,11 +53,5 @@ export class RulesStore {
   private hasFinishedMatching(before: readonly RuleDto[], fresh: readonly RuleDto[]): boolean {
     const matchingIds = new Set(before.filter((rule) => rule.matching).map((rule) => rule.id));
     return fresh.some((rule) => !rule.matching && matchingIds.has(rule.id));
-  }
-
-  private reloadLists(): void {
-    this.entries.reload();
-    this.readingCounts.reloadWithLabels();
-    this.trendingCount.load();
   }
 }

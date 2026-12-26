@@ -44,6 +44,7 @@ export interface UserPreferences {
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
   articleLinkMenu: boolean;
+  hideShorts: boolean;
   feedDirectoryScope?: FeedDirectoryScope;
 }
 

@@ -48,6 +48,7 @@ function account(preferences: Partial<UserPreferences> = {}): CurrentUser {
       trendingEnabled: true,
       confirmMarkRead: true,
       articleLinkMenu: false,
+      hideShorts: false,
       ...preferences,
     },
     ai: {
@@ -309,6 +310,64 @@ describe('PreferencesService', () => {
 
       expect(preferencesService.articleLinkMenu()).toBe(false);
       expect(preferencesService.articleLinkMenuSaveFailed()).toBe(false);
+    });
+  });
+
+  describe('hiding YouTube Shorts (#3283)', () => {
+    it('is off by default', () => {
+      expect(service().hideShorts()).toBe(false);
+    });
+
+    it('applies the value at once and writes only that preference through', () => {
+      const preferencesService = service();
+
+      preferencesService.saveHideShorts(true);
+
+      expect(preferencesService.hideShorts()).toBe(true);
+      expect(writer.written).toEqual([{ hideShorts: true }]);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(false);
+    });
+
+    it('flags a failed write, keeping the local value, and emits false', () => {
+      writer.result = false;
+      const preferencesService = service();
+      const saved: boolean[] = [];
+
+      preferencesService.saveHideShorts(true).subscribe((ok) => saved.push(ok));
+
+      expect(preferencesService.hideShorts()).toBe(true);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(true);
+      expect(saved).toEqual([false]);
+    });
+
+    it('adopts the account value', () => {
+      const preferencesService = service();
+
+      preferencesService.adopt(account({ hideShorts: true }));
+
+      expect(preferencesService.hideShorts()).toBe(true);
+    });
+
+    it('stays off when an older server sends no value', () => {
+      const preferencesService = service();
+      preferencesService.saveHideShorts(true);
+      const fromAnOlderServer: Partial<UserPreferences> = account().preferences;
+      delete fromAnOlderServer.hideShorts;
+
+      preferencesService.adopt({ ...account(), preferences: fromAnOlderServer as UserPreferences });
+
+      expect(preferencesService.hideShorts()).toBe(false);
+    });
+
+    it('is off again for the next account after a sign-out', () => {
+      writer.result = false;
+      const preferencesService = service();
+      preferencesService.saveHideShorts(true).subscribe();
+
+      preferencesService.reset();
+
+      expect(preferencesService.hideShorts()).toBe(false);
+      expect(preferencesService.hideShortsSaveFailed()).toBe(false);
     });
   });
 });

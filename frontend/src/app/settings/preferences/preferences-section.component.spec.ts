@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { PREFERENCES_WRITER } from '../../core/preferences/preferences-writer';
+import { ReaderListReload } from '../../reader/state/reader-list-reload.service';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { PreferencesSectionComponent } from './preferences-section.component';
@@ -12,8 +14,12 @@ import en from '../../../../public/i18n/en.json';
 describe('PreferencesSectionComponent', () => {
   let saveFailed: ReturnType<typeof signal<boolean>>;
   let preferences: PreferencesService;
+  const listReload = { reload: jest.fn() };
 
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.clear();
+  });
 
   function mount() {
     TestBed.resetTestingModule();
@@ -23,6 +29,7 @@ describe('PreferencesSectionComponent', () => {
       providers: [
         provideAccountIdentity(),
         { provide: LanguageService, useValue: { lang: signal('en'), set: jest.fn(), saveFailed } },
+        { provide: ReaderListReload, useValue: listReload },
       ],
     });
     preferences = TestBed.inject(PreferencesService);
@@ -52,7 +59,7 @@ describe('PreferencesSectionComponent', () => {
     expect(labels).toEqual(['Language']);
   });
 
-  it('keeps language, mark-read confirmation, list autoplay and scraping, in order, and no Trending or appearance row', () => {
+  it('keeps language, mark-read confirmation, list autoplay, Shorts and scraping, in order, and no Trending or appearance row', () => {
     const element = mount().nativeElement as HTMLElement;
     const toggleIds = Array.from(
       element.querySelectorAll('app-settings-stack > app-settings-group app-toggle input'),
@@ -62,6 +69,7 @@ describe('PreferencesSectionComponent', () => {
       'confirm-mark-read-toggle',
       'article-link-menu-toggle',
       'list-autoplay-toggle',
+      'hide-shorts-toggle',
       'scrape-fallback-toggle',
     ]);
     expect(element.querySelector('#trending-toggle')).toBeNull();
@@ -195,5 +203,42 @@ describe('PreferencesSectionComponent', () => {
     fixture.detectChanges();
 
     expect(TestBed.inject(ListAutoplayService).enabled()).toBe(false);
+  });
+
+  it('offers to hide YouTube Shorts, switched off by default, with its description', () => {
+    const fixture = mount();
+    const toggle = fixture.nativeElement.querySelector('#hide-shorts-toggle') as HTMLInputElement;
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.hideShortsHint);
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('reloads the lists once the Shorts choice is saved, and not before', () => {
+    const fixture = mount();
+    const answer = new Subject<boolean>();
+    const write = jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write').mockReturnValue(answer);
+
+    (fixture.nativeElement.querySelector('#hide-shorts-toggle') as HTMLInputElement).click();
+
+    expect(write).toHaveBeenCalledWith({ hideShorts: true });
+    expect(listReload.reload).not.toHaveBeenCalled();
+
+    fixture.destroy();
+    answer.next(true);
+
+    expect(listReload.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a banner and keeps the lists when the Shorts choice could not be saved', () => {
+    const fixture = mount();
+    const answer = new Subject<boolean>();
+    jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write').mockReturnValue(answer);
+
+    (fixture.nativeElement.querySelector('#hide-shorts-toggle') as HTMLInputElement).click();
+    answer.next(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.hideShortsSaveFailed);
+    expect(listReload.reload).not.toHaveBeenCalled();
   });
 });

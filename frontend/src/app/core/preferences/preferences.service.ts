@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 import { CurrentUser } from '../auth/auth.service';
 import { TokenStore } from '../auth/token.store';
 import { userIdClaim } from '../auth/user-id-claim';
@@ -59,6 +60,10 @@ export class PreferencesService {
   readonly articleLinkMenu = this.linkMenuEnabled.asReadonly();
   readonly articleLinkMenuSaveFailed = signal(false);
 
+  private readonly hidingShorts = signal(false);
+  readonly hideShorts = this.hidingShorts.asReadonly();
+  readonly hideShortsSaveFailed = signal(false);
+
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
     writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, this.saveFailed);
@@ -79,6 +84,17 @@ export class PreferencesService {
     writeTracked(this.writer, { articleLinkMenu: enabled }, this.articleLinkMenuSaveFailed);
   }
 
+  /** Unlike the setters above, the write starts on subscribe: the lists can only reload after it. */
+  saveHideShorts(hide: boolean): Observable<boolean> {
+    this.hidingShorts.set(hide);
+    this.hideShortsSaveFailed.set(false);
+    return this.writer.write({ hideShorts: hide }).pipe(
+      tap((saved) => {
+        if (!saved) this.hideShortsSaveFailed.set(true);
+      }),
+    );
+  }
+
   /**
    * Take the account's values, typically right after `AuthService.loadMe()`.
    * Caches only — a value that just arrived from the server is never PATCHed
@@ -89,6 +105,7 @@ export class PreferencesService {
     this.applyTrending(user.preferences.trendingEnabled ?? true);
     this.confirmingMarkRead.set(user.preferences.confirmMarkRead ?? true);
     this.linkMenuEnabled.set(user.preferences.articleLinkMenu ?? false);
+    this.hidingShorts.set(user.preferences.hideShorts ?? false);
   }
 
   /**
@@ -108,6 +125,8 @@ export class PreferencesService {
     this.confirmMarkReadSaveFailed.set(false);
     this.linkMenuEnabled.set(false);
     this.articleLinkMenuSaveFailed.set(false);
+    this.hidingShorts.set(false);
+    this.hideShortsSaveFailed.set(false);
   }
 
   private applyTrending(enabled: boolean): void {

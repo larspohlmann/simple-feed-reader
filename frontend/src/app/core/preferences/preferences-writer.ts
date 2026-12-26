@@ -16,6 +16,7 @@ export interface ReadingPreferences {
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
   articleLinkMenu: boolean;
+  hideShorts: boolean;
 }
 
 /**

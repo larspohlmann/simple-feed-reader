@@ -41,6 +41,7 @@ const user: CurrentUser = {
     trendingEnabled: true,
     confirmMarkRead: true,
     articleLinkMenu: false,
+    hideShorts: false,
   },
   ai: {
     ready: false,
