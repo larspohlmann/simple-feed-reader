@@ -238,6 +238,23 @@ follows is what it writes, and how to do it by hand.
   A proxy with limits of its own must let through request bodies of 64 MB and wait 240 s for the answer when a
   post with a video is sent (nginx defaults to 1 MB and 60 s).
 
+  To load the images of the email digest from the server, only `/api/digest-images/*` has to be reachable from the
+  internet; the rest of the app can stay private, on Tailscale for example. Give the images a host of their own that
+  proxies only that path:
+
+  ```
+  images.example.org {
+      handle /api/digest-images/* {
+          reverse_proxy 127.0.0.1:3333
+      }
+      handle {
+          respond 404
+      }
+  }
+  ```
+
+  Then enter `https://images.example.org` under Settings → Email digest → Image address.
+
 Either way, set `PUBLIC_URL` in `.env.prod` to the HTTPS origin users
 actually use — mail links and OAuth redirects are built from it.
 
@@ -493,8 +510,8 @@ but it signs every user out.
   every 5 minutes, sends due digest
   mails every hour, fills saved-search memberships every minute, rebuilds the
   due Trending windows every 5 minutes, and once a day purges failed messages
-  older than 30 days. A task whose feature nobody uses neither runs nor shows
-  on the Background tasks page. Watch it with
+  older than 30 days and removes expired digest images. A task whose feature
+  nobody uses neither runs nor shows on the Background tasks page. Watch it with
   `docker compose -p simple-feed-reader-prod logs -f worker`. If it is down,
   the app degrades automatically rather than breaking: once the worker's
   heartbeat is 16 minutes old (`WorkerPresence::FRESH_SECONDS`), a
