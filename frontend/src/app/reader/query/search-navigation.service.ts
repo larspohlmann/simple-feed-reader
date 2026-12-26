@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { NavigationExtras, NavigationStart, ParamMap, Params, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import { EntriesStore } from '../state/entries.store';
 import { entryChangeParams } from './link-param';
 
 const SEARCH_EDIT = 'searchEdit';
@@ -14,9 +15,10 @@ export function namesArticleToReturnTo(params: ParamMap): boolean {
 @Injectable({ providedIn: 'root' })
 export class SearchNavigation {
   private readonly router = inject(Router);
+  private readonly entries = inject(EntriesStore);
 
   private readonly editing = signal(false);
-  /** Whether the last navigation changed the term of the search shown; it holds until the next one. */
+  /** Whether the last navigation changed the term of a search whose rows are shown; it holds until the next one. */
   readonly editingSearch = this.editing.asReadonly();
 
   constructor() {
@@ -32,8 +34,15 @@ export class SearchNavigation {
       this.close();
       return;
     }
-    const editing = this.currentParams().has('q');
-    this.navigate({ q: term, ...entryChangeParams(null) }, { state: { [SEARCH_EDIT]: editing } });
+    this.navigate(
+      { q: term, ...entryChangeParams(null) },
+      { state: { [SEARCH_EDIT]: this.changesShownSearch() } },
+    );
+  }
+
+  /** A new search still loading has none of its rows on screen, only those of the list it left (#3281). */
+  private changesShownSearch(): boolean {
+    return this.currentParams().has('q') && (this.editing() || !this.entries.loading());
   }
 
   close(): void {
