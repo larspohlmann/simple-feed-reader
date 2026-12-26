@@ -308,8 +308,8 @@ failed download is read from the exception chain: `SsrfBlockedException` → `No
     keeps `linked`.
   - `digest-schedule.component.spec.ts`: `[data-testid="digest-image-address"]` directly follows the images row, only for HTML with
     `linked`; its placeholder is the default address. Leaving the field with `https://images.example.com` writes it, leaving it
-    empty writes `null`, an unchanged value writes nothing. `images.example.com` and `ftp://example.com` show the error on the
-    row and write nothing; correcting the value clears the error.
+    empty writes `null`, an unchanged value writes nothing. `images.example.com`, `ftp://example.com`,
+    `https://example.com/?view=all`, `https://example.com/#x` and `https://user:pass@example.com` show the error on the row and write nothing; correcting the value clears the error.
   - `digest-schedule.component.spec.ts`, the check: saving a new address and choosing "From the server" each run it once with
     the current address (`null` when empty); opening the page, an invalid and an unchanged value run none. While it runs the
     row shows `running`, then the text of each result (`it.each` over the five). A result that arrives after a newer check

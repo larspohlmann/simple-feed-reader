@@ -67,8 +67,8 @@ setting on this page, and only the image links use it: article links keep the pu
 Tailscale while only the images are reachable from the internet. Empty means the public base URL, which the empty field
 shows as its placeholder; a wrong one such as `http://localhost:3333` is visible there.
 
-It takes a full `http` or `https` address of at most 255 characters, with a path if the app runs in one, and saves when the
-field is left. Anything else shows the error and is not saved.
+It takes a full `http` or `https` address of at most 255 characters, with a path if the app runs in one but no query, fragment
+or login, and saves when the field is left. Anything else shows the error and is not saved.
 
 | | Label | Description | Error |
 |---|---|---|---|
