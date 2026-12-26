@@ -50,6 +50,7 @@ final readonly class RuleController
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] RuleRequest $request): JsonResponse
     {
         $rule = $this->editor->add($user, $request->toDefinition(), $request->toFeeds());
+        $this->digestInclusion->applyChoice($rule, $request->includeInDigest);
         $this->backfill->matchChosenFeedsNow($rule);
 
         return new JsonResponse(
@@ -67,6 +68,7 @@ final readonly class RuleController
     ): JsonResponse {
         $rule = $this->rules->requireOneForUser($user->requireId(), $id);
         $this->editor->change($rule, $request->toDefinition(), $request->toFeeds());
+        $this->digestInclusion->applyChoice($rule, $request->includeInDigest);
         $this->backfill->matchChosenFeedsNow($rule);
 
         return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))]);

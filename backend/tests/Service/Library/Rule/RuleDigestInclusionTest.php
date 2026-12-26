@@ -49,6 +49,27 @@ final class RuleDigestInclusionTest extends DbTestCase
         self::assertFalse($this->reload($rule)->isIncludeInDigest());
     }
 
+    #[DataProvider('switchPositions')]
+    public function testAChoiceIsStoredWithTheRule(bool $includeInDigest): void
+    {
+        $rule = $this->persistRule($this->user('reader@example.com'), RuleConditionKind::Words, 'election');
+
+        $this->inclusion()->applyChoice($rule, $includeInDigest);
+
+        self::assertSame($includeInDigest, $rule->isIncludeInDigest());
+        self::assertSame($includeInDigest, $this->reload($rule)->isIncludeInDigest());
+    }
+
+    public function testNoChoiceKeepsTheSwitch(): void
+    {
+        $rule = $this->persistRule($this->user('reader@example.com'), RuleConditionKind::Words, 'election');
+        $this->inclusion()->applyChoice($rule, true);
+
+        $this->inclusion()->applyChoice($rule, null);
+
+        self::assertTrue($this->reload($rule)->isIncludeInDigest());
+    }
+
     public function testChangeRefusesAnotherReadersRuleAndLeavesIt(): void
     {
         $rule = $this->persistRule($this->user('owner@example.com'), RuleConditionKind::Words, 'election');
