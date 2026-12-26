@@ -134,17 +134,17 @@ measureLine(): Record<CountsForm, number>;
 
 ```ts
 // title-step.ts
-export type TitleStep = 0 | 1 | 2;
+export type TitleStep = 0 | 1 | 2 | 3;
 export const TITLE_LINES = 3;
 /** The first step whose title fits TITLE_LINES, else the smallest. */
 export function pickTitleStep(countLines: (step: TitleStep) => number): TitleStep;
 ```
 
-- `--fs-title: 22px` in the type scale, so it follows the text size like every other step.
-- `.title` carries `step-1` or `step-2`, none at step 0. Only the `front` mixin gives the classes a size, so the list layout is untouched.
+- `--fs-title: 22px` and `--fs-title-sm: 20px` in the type scale, so they follow the text size like every other step.
+- `.title` carries `step-1`, `step-2` or `step-3`, none at step 0. Only the `front` mixin gives the classes a size, so the list layout is untouched.
 
 - [ ] **Step 1: Write the failing unit tests**
-  - `pickTitleStep`: lines `[3, 3, 3]` give 0, `[4, 3, 3]` give 1, `[5, 4, 3]` give 2, `[6, 5, 4]` give 2; it does not count step 1 when step 0 fits.
+  - `pickTitleStep`: lines `[3, 3, 3, 3]` give 0, `[4, 3, 3, 3]` give 1, `[5, 4, 3, 3]` give 2, `[5, 4, 4, 3]` and `[6, 5, 5, 4]` give 3; it does not count step 1 when step 0 fits.
   - Component, with stubbed line heights: a title of 4 lines at step 0 and 3 at step 1 gets `step-1`; a new short title on the same component goes back to no class; a hidden headline (`clientWidth` 0) keeps its step; a second resize callback with the same size changes nothing.
 - [ ] **Step 2: Run them, see them fail.** `docker compose exec -T frontend npx jest src/app/reader/trending/story-headline`
 - [ ] **Step 3: Implement.** Judge after render when the title changes and through `observeResize` on the title. Counting puts the step's class on the element, divides the title's content height by its computed line height and rounds; the class left on the element is the picked step's. The callback must settle: judging an unchanged title in an unchanged column always picks the same step.
@@ -152,9 +152,9 @@ export function pickTitleStep(countLines: (step: TitleStep) => number): TitleSte
 - [ ] **Step 5: Extend the Playwright spec**, airy at 390 px and 120 % text size:
   - `Russia strikes Kyiv after Christmas ceasefire ends, cutting water and power` takes at most 3 lines and is smaller than a short title (`Fire in Brazil`) on the same page, which keeps today's size;
   - the existing size test (#3093) keeps its short title and its expectations;
-  - a 190-character title sits at `var(--fs-title)`, is not cut off, and does not overflow its column;
+  - a 190-character title sits at `var(--fs-title-sm)`, is not cut off, and does not overflow its column;
   - in the list layout the long title has the short one's size.
-- [ ] **Step 6: Document** the token and the three steps in `design-language.md`.
+- [ ] **Step 6: Document** the tokens and the four steps in `design-language.md`.
 - [ ] **Step 7: Commit** `feat(#3287): a long story headline shrinks to three lines`
 
 ### Task 5: Real render and gates
