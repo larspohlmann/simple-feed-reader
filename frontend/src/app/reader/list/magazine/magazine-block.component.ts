@@ -13,7 +13,6 @@ import { EntryLinkComponent } from './blocks/entry-link/entry-link.component';
 import { EntryThreadComponent } from './blocks/entry-thread/entry-thread.component';
 import { EntryMediaComponent } from './blocks/entry-media/entry-media.component';
 import { EntryQuotingComponent } from './blocks/entry-quoting/entry-quoting.component';
-import { risingSourcesOf } from '../../trending/story';
 import { STORY_CONTEXT } from '../../trending/story-context';
 import { TRENDING_CARD_CONTEXT } from '../../trending/trending-card-context';
 import { TrendingStoryDto } from '../../trending/trending.models';
@@ -58,8 +57,6 @@ export class MagazineBlockComponent {
     const block = this.block();
     return block.kind === 'group' ? null : block.story;
   });
-
-  protected readonly risingSourcesOf = risingSourcesOf;
 
   protected unreadCountOf(storyId: number): number {
     return this.cardContext?.countUnread(storyId) ?? 0;

@@ -24,12 +24,13 @@ import { StoryDatesComponent } from '../story-dates/story-dates.component';
 import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
 import {
   STORY_LIST_QUERY_PARAMS,
+  risingSourcesOf,
   storyListLink,
   storyRisingId,
   storySynopsisId,
   storyTitleId,
 } from '../story';
-import { StoryCard } from '../trending.models';
+import { StoryCard, TrendingStoryDto } from '../trending.models';
 import { injectShownTrendingWindow } from '../shown-trending-window';
 
 /** A story's event headline, counts, dates and actions: one card on the Trending list, the magazine and the story page, linking to the story's list unless it is on that page (#2329, #2447). */
@@ -51,9 +52,8 @@ import { injectShownTrendingWindow } from '../shown-trending-window';
 export class StoryTitleComponent {
   private readonly zone = inject(NgZone);
 
-  readonly story = input.required<StoryCard>();
+  readonly story = input.required<StoryCard | TrendingStoryDto>();
   readonly linked = input(true);
-  readonly risingSources = input<number | null>(null);
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
@@ -63,6 +63,7 @@ export class StoryTitleComponent {
   protected readonly postCount = computed(() =>
     Math.max(this.story().memberCount, this.unreadCount()),
   );
+  protected readonly risingSources = computed(() => risingSourcesOf(this.story()));
   protected readonly storyLink = computed(() => storyListLink(this.story().id));
   protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
   protected readonly titleId = computed(() => storyTitleId(this.story().id));
@@ -106,7 +107,6 @@ export class StoryTitleComponent {
       read: () => {
         this.story();
         this.countsWindow();
-        this.risingSources();
         this.actions().actions();
         this.fitCounts();
       },

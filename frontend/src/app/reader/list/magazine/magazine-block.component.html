@@ -3,7 +3,6 @@
 @if (story(); as titled) {
   <app-story-title
     [story]="titled"
-    [risingSources]="risingSourcesOf(titled)"
     [unreadCount]="unreadCountOf(titled.id)"
     collapsibleSynopsis
     [class.tucked]="current.kind !== 'compact'"

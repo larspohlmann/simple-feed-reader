@@ -395,6 +395,13 @@ describe('StoryLayerComponent (#2329)', () => {
       expect(unread()).toBe('1');
     });
 
+    it('wears no flame and names no new sources, as its page does not say whether it is rising (#3287)', () => {
+      const card = mountCard();
+
+      expect(card.querySelector('.lead app-icon')?.textContent?.trim()).toBe('trending_up');
+      expect(card.querySelector('.rising')).toBeNull();
+    });
+
     it('ends with Hide and Follow, and the bar above it holds no Follow', () => {
       const card = mountCard();
 

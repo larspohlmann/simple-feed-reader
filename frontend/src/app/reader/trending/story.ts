@@ -1,7 +1,7 @@
 import { Params } from '@angular/router';
 import { EntryDto } from '../models';
 import { entriesOf } from '../state/list-item';
-import { TrendingStoryDto } from './trending.models';
+import { StoryCard, TrendingStoryDto } from './trending.models';
 
 /** The glyph that marks a Trending story wherever a card names one. */
 export const STORY_ICON = 'trending_up';
@@ -53,9 +53,9 @@ export function isStoryViewed(story: TrendingStoryDto): boolean {
   return story.viewed || entriesOf(story).some((entry) => entry.isViewed);
 }
 
-/** The new sources that make a story rising, null when it is not (#3287). */
-export function risingSourcesOf(story: TrendingStoryDto): number | null {
-  return story.rising ? story.newSourceCount : null;
+/** The new sources that make a story rising; null when it is not, and for a card that does not say (#3287). */
+export function risingSourcesOf(story: StoryCard | TrendingStoryDto): number | null {
+  return 'rising' in story && story.rising ? story.newSourceCount : null;
 }
 
 /** Whether a card shows the unread dot: an ordinary row by its read state, a Trending lead by its story. */
