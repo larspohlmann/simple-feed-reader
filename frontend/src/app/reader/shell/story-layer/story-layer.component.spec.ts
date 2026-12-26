@@ -372,7 +372,7 @@ describe('StoryLayerComponent (#2329)', () => {
     it('dates the story between the title and the synopsis, and counts its sources and shares at the foot', () => {
       const card = mountCard();
 
-      expect(card.querySelector('h3.title + app-story-dates + p.synopsis')).not.toBeNull();
+      expect(card.querySelector('.title-column + app-story-dates + p.synopsis')).not.toBeNull();
       expect(card.querySelector('.story-foot app-story-source-count')?.textContent).toContain(
         '14 sources',
       );

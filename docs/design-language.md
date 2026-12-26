@@ -290,7 +290,7 @@ the same selector.
 service, and nowhere else.** No component, template or service branches on a theme's name, and no rule uses
 `!important` to win against one. A surface that differs per theme reads a token.
 
-Classic sets nine type tokens in `:root[data-theme-name='classic']` (`theme/tokens.scss`). A consumer reads
+Classic sets eight type tokens in `:root[data-theme-name='classic']` (`theme/tokens.scss`). A consumer reads
 `var(--token, literal)` with the literal graphite renders today, so graphite defines none of them and the
 fallback is the only value it ever sees. A new consumer keeps that shape; a token a theme sets is declared in
 no other block. A sidebar count needs no token: Literata's default figures are lining, and graphite's
@@ -301,7 +301,6 @@ no other block. A sidebar count needs no token: Literata's default figures are l
 | `--title-weight` | `600` | the weight `type.headline()` is given | entry and article titles, the Trending story headline and the comments heading (`theme/_type.scss:4`) |
 | `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:6`) |
 | `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:5`) and the Trending story headline (`story-headline.component.scss:11`) |
-| `--title-digit-width` | `0.5967` | `0.6555` | the width of a title's `0` in em; a Trending story headline is as wide as 36 (airy) or 32 (boxed) of them at its biggest size, whatever step it wears (`story-headline.component.scss`, #3287) |
 | `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:10`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
 | `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`); a pill does not take it |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
@@ -1864,9 +1863,10 @@ tells the directive their number as `--title-steps`; a title without it keeps it
 A hero showing a post's text has none: `post-text` gives that text a size of its own and sets `--title-steps: 0`.
 
 It counts the lines the title really takes, and counts again when the text, the width, a loaded font or the theme
-changes. A title's `max-width` must not follow the step (no `ch` or `em`): every step would then hold the same
-characters a line and gain nothing. A title that fits is read and never written; all titles of a render are read
-before the first one is changed.
+changes. A `max-width` in `ch` or `em` belongs on a box around the title that keeps the biggest size
+(`.title-column` in the story headline): on the title itself every step would hold the same characters a line and
+gain nothing. A title that fits is read and never written; all titles of a render are read before the first one is
+changed.
 
 ### `<app-feed-exclusion-marker>`
 

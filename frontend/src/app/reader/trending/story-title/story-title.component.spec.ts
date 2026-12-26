@@ -325,7 +325,7 @@ it('shows the synopsis beneath the title', () => {
     'Any event',
     12,
     'Dockers walked out at dawn. The port is shut.',
-  ).querySelector('h3.title ~ p.synopsis');
+  ).querySelector('.title-column ~ p.synopsis');
 
   expect(synopsis?.textContent?.trim()).toBe('Dockers walked out at dawn. The port is shut.');
 });
@@ -396,7 +396,7 @@ describe("the card's counts and actions (#2435)", () => {
   it('names the dates between the title and the synopsis', () => {
     const element = mountStory(aStory({ synopsis: 'Dockers walked out.' }));
 
-    expect(element.querySelector('h3.title + app-story-dates + p.synopsis')).not.toBeNull();
+    expect(element.querySelector('.title-column + app-story-dates + p.synopsis')).not.toBeNull();
   });
 
   it('offers the actions at the bottom of the card, after the synopsis', () => {
