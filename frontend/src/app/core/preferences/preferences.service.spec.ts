@@ -321,23 +321,25 @@ describe('PreferencesService', () => {
     it('applies the value at once and writes only that preference through', () => {
       const preferencesService = service();
 
-      preferencesService.saveHideShorts(true).subscribe();
+      const onSaved = jest.fn();
+      preferencesService.setHideShorts(true, onSaved);
 
       expect(preferencesService.hideShorts()).toBe(true);
       expect(writer.written).toEqual([{ hideShorts: true }]);
+      expect(onSaved).toHaveBeenCalledTimes(1);
       expect(preferencesService.hideShortsSaveFailed()).toBe(false);
     });
 
-    it('flags a failed write, keeping the local value, and emits false', () => {
+    it('flags a failed write, keeping the local value, and does not call it saved', () => {
       writer.result = false;
       const preferencesService = service();
-      const saved: boolean[] = [];
+      const onSaved = jest.fn();
 
-      preferencesService.saveHideShorts(true).subscribe((ok) => saved.push(ok));
+      preferencesService.setHideShorts(true, onSaved);
 
       expect(preferencesService.hideShorts()).toBe(true);
       expect(preferencesService.hideShortsSaveFailed()).toBe(true);
-      expect(saved).toEqual([false]);
+      expect(onSaved).not.toHaveBeenCalled();
     });
 
     it('adopts the account value', () => {
@@ -350,7 +352,7 @@ describe('PreferencesService', () => {
 
     it('stays off when an older server sends no value', () => {
       const preferencesService = service();
-      preferencesService.saveHideShorts(true);
+      preferencesService.setHideShorts(true, jest.fn());
       const fromAnOlderServer: Partial<UserPreferences> = account().preferences;
       delete fromAnOlderServer.hideShorts;
 
@@ -362,7 +364,7 @@ describe('PreferencesService', () => {
     it('is off again for the next account after a sign-out', () => {
       writer.result = false;
       const preferencesService = service();
-      preferencesService.saveHideShorts(true).subscribe();
+      preferencesService.setHideShorts(true, jest.fn());
 
       preferencesService.reset();
 

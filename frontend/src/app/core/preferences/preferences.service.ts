@@ -1,5 +1,4 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
 import { CurrentUser } from '../auth/auth.service';
 import { TokenStore } from '../auth/token.store';
 import { userIdClaim } from '../auth/user-id-claim';
@@ -66,32 +65,38 @@ export class PreferencesService {
 
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
-    writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, this.saveFailed);
+    writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, { failed: this.saveFailed });
   }
 
   setTrendingEnabled(enabled: boolean): void {
     this.applyTrending(enabled);
-    writeTracked(this.writer, { trendingEnabled: enabled }, this.trendingSaveFailed);
+    writeTracked(this.writer, { trendingEnabled: enabled }, { failed: this.trendingSaveFailed });
   }
 
   setConfirmMarkRead(confirm: boolean): void {
     this.confirmingMarkRead.set(confirm);
-    writeTracked(this.writer, { confirmMarkRead: confirm }, this.confirmMarkReadSaveFailed);
+    writeTracked(
+      this.writer,
+      { confirmMarkRead: confirm },
+      { failed: this.confirmMarkReadSaveFailed },
+    );
   }
 
   setArticleLinkMenu(enabled: boolean): void {
     this.linkMenuEnabled.set(enabled);
-    writeTracked(this.writer, { articleLinkMenu: enabled }, this.articleLinkMenuSaveFailed);
+    writeTracked(
+      this.writer,
+      { articleLinkMenu: enabled },
+      { failed: this.articleLinkMenuSaveFailed },
+    );
   }
 
-  /** Unlike the setters above, the write starts on subscribe: the lists can only reload after it. */
-  saveHideShorts(hide: boolean): Observable<boolean> {
+  setHideShorts(hide: boolean, onSaved: () => void): void {
     this.hidingShorts.set(hide);
-    this.hideShortsSaveFailed.set(false);
-    return this.writer.write({ hideShorts: hide }).pipe(
-      tap((saved) => {
-        if (!saved) this.hideShortsSaveFailed.set(true);
-      }),
+    writeTracked(
+      this.writer,
+      { hideShorts: hide },
+      { failed: this.hideShortsSaveFailed, onSaved },
     );
   }
 

@@ -37,8 +37,6 @@ export class PreferencesSectionComponent {
   private readonly listReload = inject(ReaderListReload);
 
   setHideShorts(hide: boolean): void {
-    this.preferences.saveHideShorts(hide).subscribe((saved) => {
-      if (saved) this.listReload.reload();
-    });
+    this.preferences.setHideShorts(hide, () => this.listReload.reload());
   }
 }

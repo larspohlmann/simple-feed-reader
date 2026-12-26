@@ -34,13 +34,19 @@ export const PREFERENCES_WRITER = new InjectionToken<PreferencesWriter>('PREFERE
   factory: (): PreferencesWriter => ({ write: () => of(true) }),
 });
 
+export interface WriteOutcome {
+  readonly failed: WritableSignal<boolean>;
+  readonly onSaved?: () => void;
+}
+
 export function writeTracked(
   writer: PreferencesWriter,
   change: Partial<ReadingPreferences>,
-  failed: WritableSignal<boolean>,
+  { failed, onSaved }: WriteOutcome,
 ): void {
   failed.set(false);
   writer.write(change).subscribe((ok) => {
-    if (!ok) failed.set(true);
+    if (ok) onSaved?.();
+    else failed.set(true);
   });
 }

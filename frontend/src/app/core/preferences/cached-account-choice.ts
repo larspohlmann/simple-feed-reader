@@ -32,7 +32,7 @@ export abstract class CachedAccountChoice<Field extends ChoiceField> {
 
   set(choice: ReadingPreferences[Field]): void {
     this.cache(choice);
-    writeTracked(this.writer, { [this.options.field]: choice }, this.saveFailed);
+    writeTracked(this.writer, { [this.options.field]: choice }, { failed: this.saveFailed });
   }
 
   /** Caches only: a value just read from the account is never written straight back. */
