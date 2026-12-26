@@ -46,12 +46,16 @@ follow, on rising stories and all others. The row takes the first form that fits
 long:          Last 24 h: ↗ 7 sources · +4 in 2 h · < 3 shares   [Hide] [Follow]
 short-window:  24h ↗ 7 sources · +4 in 2 h · < 3 shares          [Hide] [Follow]
 numbers:       24h ↗ 7 · +4 in 2 h · < 3                         [Hide] [Follow] [envelope]
+bare-numbers:  ↗ 7 · +4 in 2 h · < 3                             [Hide] [Follow] [envelope]
 ```
 
 - "+4 in 2 h" always keeps its words.
 - This replaces the rule of #3279 that a row too long for the short label breaks from the start. Measured before the
   change: at 360 px and 120 % text size stories with 15 sources and 19 shares stood on two lines.
-- Where not even `numbers` fits, the row shows `numbers` and wraps. Only three-digit counts on a rising story reach that.
+- `bare-numbers` leaves out "24h", which the page's own header names. Assistive tech still reads the full label. The list
+  layout needs it: at 360 px and 120 % text size a rising story's `numbers` take 149 px beside three buttons, and the
+  row has 142.
+- Where not even `bare-numbers` fits, the row shows it and wraps. Only three-digit counts on a rising story reach that.
 
 ## Headline size
 

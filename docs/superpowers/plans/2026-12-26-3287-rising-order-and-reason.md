@@ -100,7 +100,7 @@ export function risingSourcesOf(story: TrendingStoryDto): number | null;
 // StoryTitleComponent: replaces `rising`; the flame shows when it is not null
 readonly risingSources = input<number | null>(null);
 // StorySourceCountComponent: replaces `shortWindow`
-export type CountsForm = 'long' | 'short-window' | 'numbers';
+export type CountsForm = 'long' | 'short-window' | 'numbers' | 'bare-numbers';
 readonly form = input<CountsForm>('long');
 readonly risingSources = input<number | null>(null);
 measureLine(): Record<CountsForm, number>;
@@ -112,7 +112,7 @@ measureLine(): Record<CountsForm, number>;
   - `risingSourcesOf`: 4 for a rising story with 4, null for one that is not rising with 2.
   - Source count: with `risingSources` 4 the parts read `7 sources`, `+4 in 2 h`, `2 shares` in that order; the new part has title and clipped text `4 new sources in the last 2 hours`, and its short text is `aria-hidden`; with null there is no such part; with no shares it is the last part.
   - Story title: `risingSources` 4 shows the flame and the part, null shows neither.
-  - Fitting (extend `mountOnLine`): every story, rising or not, takes the first of `long`, `short-window`, `numbers` that fits beside the buttons shown, else `numbers`. Cover room for each form, a follow that moves the row on by one form, and an unfollow that moves it back.
+  - Fitting (extend `mountOnLine`): every story, rising or not, takes the first of `long`, `short-window`, `numbers`, `bare-numbers` that fits beside the buttons shown, else `bare-numbers`. Cover room for each form, a follow that moves the row on by one form, and an unfollow that moves it back.
 - [ ] **Step 2: Run them, see them fail**
 
   Run: `docker compose exec -T frontend npx jest src/app/reader/trending src/app/reader/list/magazine/magazine-block.component.spec.ts`
