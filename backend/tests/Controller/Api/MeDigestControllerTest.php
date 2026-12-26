@@ -130,7 +130,7 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -159,7 +159,7 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -218,7 +218,7 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -247,7 +247,7 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -276,7 +276,7 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -494,6 +494,6 @@ final class MeDigestControllerTest extends ApiTestCase
             ),
         );
 
-        self::assertResponseStatusCodeSame(401);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 }
