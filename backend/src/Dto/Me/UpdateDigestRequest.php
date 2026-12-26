@@ -42,14 +42,7 @@ final readonly class UpdateDigestRequest
             weekday: $this->weekday,
             format: $this->format,
             imageDelivery: $this->imageDelivery,
-            imageBaseUrl: $this->normalizeImageBaseUrl(),
+            imageBaseUrl: DigestImageAddress::normalizeAddress($this->imageBaseUrl),
         );
-    }
-
-    private function normalizeImageBaseUrl(): ?string
-    {
-        $imageBaseUrl = rtrim((string) $this->imageBaseUrl, '/');
-
-        return '' === $imageBaseUrl ? null : $imageBaseUrl;
     }
 }

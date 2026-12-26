@@ -444,6 +444,10 @@ content type, nothing about a user or a mail.
 The route has no rate limiter. Gmail fetches images for many people from shared addresses, so a per-client limit
 would block real readers. A request reads one cache entry and never makes the server fetch anything.
 
+`POST /api/me/digest/image-check` does make the server request an address a user entered. It goes through the guarded
+image downloader, which refuses private and reserved targets on every redirect hop, it is limited per user, and only a
+verdict comes back: no status, error message, resolved IP or body of the target.
+
 ## Self-update (updater)
 
 The optional `updater` container (compose profile `updater`, off unless the operator enabled it) mounts the Docker

@@ -235,6 +235,13 @@ framework:
             interval: '15 minutes'
             cache_pool: cache.rate_limiter
 
+        # Per user: each check stores a picture and has the server request an address the user entered.
+        digest_image_check:
+            policy: 'sliding_window'
+            limit: 20
+            interval: '15 minutes'
+            cache_pool: cache.rate_limiter
+
         # Per user: the address is not yet proved, so an unverified account could otherwise spam its own inbox.
         resend_verification:
             policy: 'sliding_window'
