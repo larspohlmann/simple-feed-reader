@@ -173,8 +173,12 @@ final class MeDigestControllerTest extends ApiTestCase
     /** @return iterable<string, array{?string, ?string}> */
     public static function acceptedImageBaseUrls(): iterable
     {
+        $longest = 'https://example.com/' . str_repeat('a', 235);
+
         yield 'trailing slash' => ['https://images.example.com/reader/', 'https://images.example.com/reader'];
         yield 'host without a top-level domain' => ['http://nas:8080', 'http://nas:8080'];
+        yield 'exactly 255 characters' => [$longest, $longest];
+        yield 'at sign in the path' => ['https://example.com/@reader', 'https://example.com/@reader'];
         yield 'empty' => ['', null];
         yield 'null' => [null, null];
     }
@@ -209,6 +213,10 @@ final class MeDigestControllerTest extends ApiTestCase
         yield 'no scheme' => [['imageBaseUrl' => 'images.example.com']];
         yield 'ftp' => [['imageBaseUrl' => 'ftp://example.com']];
         yield 'javascript' => [['imageBaseUrl' => 'javascript:alert(1)']];
+        yield 'query' => [['imageBaseUrl' => 'https://reader.example/?entry=5']];
+        yield 'fragment' => [['imageBaseUrl' => 'https://reader.example/#x']];
+        yield 'user and password' => [['imageBaseUrl' => 'https://user:pass@reader.example']];
+        yield 'user alone' => [['imageBaseUrl' => 'https://user@reader.example']];
         yield '256 characters' => [['imageBaseUrl' => 'https://example.com/' . str_repeat('a', 236)]];
     }
 

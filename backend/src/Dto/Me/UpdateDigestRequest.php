@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\Me;
 
+use App\Dto\Constraint\DigestImageAddress;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
 use App\Enum\DigestImageDelivery;
@@ -27,8 +28,7 @@ final readonly class UpdateDigestRequest
         public int $weekday,
         public DigestFormat $format,
         public DigestImageDelivery $imageDelivery,
-        #[Assert\Url(requireTld: false)]
-        #[Assert\Length(max: 255)]
+        #[DigestImageAddress]
         public ?string $imageBaseUrl,
     ) {
     }
