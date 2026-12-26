@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\EntryTraits;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\StoredUserSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -13,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ReaderPreferencesControllerTest extends ApiTestCase
 {
+    use ReloadsEntities;
+
     private const array READING_DEFAULTS = [
         'scrapeFallbackEnabled' => false,
         'magazineStyle' => 'boxed',
@@ -23,7 +27,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         'trendingEnabled' => true,
         'confirmMarkRead' => true,
         'articleLinkMenu' => false,
-        'hideShorts' => false,
+        'hiddenTraits' => ['youtube_short' => false],
     ];
 
     private function patchScope(KernelBrowser $client, string $body): void
@@ -73,7 +77,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
             'trendingEnabled' => $preferences['trendingEnabled'],
             'confirmMarkRead' => $preferences['confirmMarkRead'],
             'articleLinkMenu' => $preferences['articleLinkMenu'],
-            'hideShorts' => $preferences['hideShorts'],
+            'hiddenTraits' => $preferences['hiddenTraits'],
         ];
     }
 
@@ -98,7 +102,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                 'trendingEnabled' => true,
                 'confirmMarkRead' => true,
                 'articleLinkMenu' => false,
-                'hideShorts' => false,
+                'hiddenTraits' => ['youtube_short' => false],
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -134,7 +138,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'trending' => ['trendingEnabled', false];
         yield 'mark-read confirmation' => ['confirmMarkRead', false];
         yield 'article link menu' => ['articleLinkMenu', true];
-        yield 'hiding Shorts' => ['hideShorts', true];
+        yield 'hiding Shorts' => ['hiddenTraits', ['youtube_short' => true]];
     }
 
     #[DataProvider('readingSettingChangedAlone')]
@@ -146,6 +150,34 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(array_replace(self::READING_DEFAULTS, [$key => $value]), $this->readingSettings($client));
+    }
+
+    public function testChangingOneTraitLeavesTheOthersHidden(): void
+    {
+        $client = self::createClient();
+        $user = $this->signIn($client, 'prefs-other-traits@example.test');
+        StoredUserSettings::reading($this->entityManager(), $user)->setHiddenTraits(new EntryTraits(6));
+        $this->entityManager()->flush();
+
+        $this->patchPreferences($client, '{"hiddenTraits":{"youtube_short":true}}');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(7, $this->storedHiddenBits($user));
+
+        $this->patchPreferences($client, '{"hiddenTraits":{"youtube_short":false}}');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(6, $this->storedHiddenBits($user));
+
+        $this->patchPreferences($client, '{"handedness":"left"}');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(6, $this->storedHiddenBits($user));
+    }
+
+    private function storedHiddenBits(User $user): int
+    {
+        return StoredUserSettings::reading($this->entityManager(), $this->reload($user))->getHiddenTraits()->toBits();
     }
 
     public function testTwoSettingsChangeInOneWrite(): void
@@ -200,7 +232,17 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'a string for trending' => ['{"trendingEnabled":"false"}'];
         yield 'a string for mark-read confirmation' => ['{"confirmMarkRead":"false"}'];
         yield 'a string for the article link menu' => ['{"articleLinkMenu":"true"}'];
-        yield 'a string for hiding Shorts' => ['{"hideShorts":"true"}'];
+        yield 'the retired Shorts switch' => ['{"hideShorts":true}'];
+        yield 'traits as a list' => ['{"hiddenTraits":["youtube_short"]}'];
+        yield 'an unknown trait' => ['{"hiddenTraits":{"podcast":true}}'];
+        yield 'a string for a trait' => ['{"hiddenTraits":{"youtube_short":"true"}}'];
+        yield 'null for a trait' => ['{"hiddenTraits":{"youtube_short":null}}'];
+        yield 'no trait named' => ['{"hiddenTraits":{}}'];
+        yield 'a list of traits beside a setting' => ['{"handedness":"left","hiddenTraits":["youtube_short"]}'];
+        yield 'an unknown trait beside a setting' => ['{"handedness":"left","hiddenTraits":{"podcast":true}}'];
+        yield 'a string for a trait beside a setting' => [
+            '{"handedness":"left","hiddenTraits":{"youtube_short":"true"}}',
+        ];
         yield 'an unknown magazine style' => ['{"magazineStyle":"cards"}'];
         yield 'an unknown sidebar style' => ['{"sidebarStyle":"cards"}'];
         yield 'an unknown theme' => ['{"theme":"sepia"}'];

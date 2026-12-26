@@ -192,7 +192,7 @@ final class MeControllerTest extends ApiTestCase
                 'trendingEnabled' => true,
                 'confirmMarkRead' => true,
                 'articleLinkMenu' => false,
-                'hideShorts' => false,
+                'hiddenTraits' => ['youtube_short' => false],
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -228,7 +228,7 @@ final class MeControllerTest extends ApiTestCase
             'trendingEnabled' => false,
             'confirmMarkRead' => false,
             'articleLinkMenu' => true,
-            'hideShorts' => true,
+            'hiddenTraits' => ['youtube_short' => true],
         ]);
         $this->patch($client, '/api/me/feed-directory-scope', ['countries' => ['DE'], 'languages' => ['de']]);
         $this->patch(
@@ -252,7 +252,7 @@ final class MeControllerTest extends ApiTestCase
         $expected = '{"scrapeFallbackEnabled":true,"magazineStyle":"airy","sidebarStyle":"boxed","theme":"classic",'
             . '"handedness":"left","readingWidth":"wide",'
             . '"passkeyOfferAnswered":true,"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,'
-            . '"hideShorts":true,'
+            . '"hiddenTraits":{"youtube_short":true},'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"sharing":{"enabled":false,"hiddenTargets":["x","email"],"rememberShares":false},'
             . '"digest":{"enabled":true,"cadence":"weekly","format":"text","imageDelivery":"embedded",'

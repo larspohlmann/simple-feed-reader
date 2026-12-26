@@ -186,7 +186,7 @@ final class SavedSearchResultFillTest extends DbTestCase
         $hits = [new EntryCursor($shown->getEffectiveDate(), $shown->requireId())];
         for ($minute = 1; $minute <= 100; $minute++) {
             $short = $this->entry('Climate short ' . $minute, $minute);
-            $short->getLocation()->markShort();
+            $this->recordAsShort($short);
             array_unshift($hits, new EntryCursor($short->getEffectiveDate(), $short->requireId()));
         }
         $this->hideShorts($this->user);

@@ -43,10 +43,10 @@ final readonly class AccountPreferencesWriter
     public function changeReadingSettings(User $user, ReadingSettingsChange $change): void
     {
         $settings = $this->readingSettings->forUser($user);
-        $wasHidingShorts = $settings->isHidingShorts();
+        $hiddenBefore = $settings->getHiddenTraits()->toBits();
         $settings->apply($change);
         $this->entityManager->flush();
-        if ($settings->isHidingShorts() !== $wasHidingShorts) {
+        if ($settings->getHiddenTraits()->toBits() !== $hiddenBefore) {
             $this->readerWrites->recordReaderWide($user->requireId());
         }
     }

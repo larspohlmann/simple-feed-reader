@@ -20,6 +20,7 @@ use App\Entity\SharedLink;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
+use App\Enum\EntryTrait;
 use App\Enum\SourceFormat;
 use App\Repository\EntryRepository;
 use App\Repository\LinkCardRepository;
@@ -29,6 +30,7 @@ use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryShareFixtures;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SharedLinks;
@@ -39,6 +41,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedPostRepositoryTest extends DbTestCase
 {
+    use HidesShorts;
     use NamesLabels;
 
     private const string AT = '2026-10-17 10:00:00';
@@ -134,7 +137,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $entry->recordText($entry->getText()->withSummary('Summary'));
         $entry->recordText($entry->getText()->withContentHtml('<p>Body</p>'));
         $entry->setAuthor(new EntryAuthor('Jane', 'https://jane.example', null));
-        $entry->getLocation()->markShort();
+        $this->recordAsShort($entry);
         $this->entityManager->flush();
 
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
@@ -148,7 +151,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame($saved->requireId(), $copy->getFeed()->requireId());
         self::assertSame('guid-1', $copy->getGuid());
         self::assertSame('https://copied.example/1', $copy->getUrl());
-        self::assertTrue($copy->getLocation()->isShort());
+        self::assertTrue($copy->getLocation()->getTraits()->has(EntryTrait::YouTubeShort));
         self::assertSame('Summary', $copy->getText()->getSummary());
         self::assertSame('<p>Body</p>', $copy->getText()->getContentHtml());
         self::assertSame('Jane', $copy->getAuthor()->getName());

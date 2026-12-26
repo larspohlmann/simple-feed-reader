@@ -74,12 +74,12 @@
     >
       <app-toggle
         inputId="hide-shorts-toggle"
-        [checked]="preferences.hideShorts()"
+        [checked]="preferences.hiddenTraits().youtube_short ?? false"
         [label]="'settings.hideShorts' | transloco"
-        (toggled)="setHideShorts($event)"
+        (toggled)="setTraitHidden('youtube_short', $event)"
       />
     </app-settings-row>
-    @if (preferences.hideShortsSaveFailed()) {
+    @if (preferences.hiddenTraitsSaveFailed().youtube_short) {
       <app-error-banner class="state" [message]="'settings.hideShortsSaveFailed' | transloco" />
     }
 

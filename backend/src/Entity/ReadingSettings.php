@@ -47,8 +47,14 @@ final class ReadingSettings
     #[ORM\Column(name: 'article_link_menu', options: ['default' => false])]
     private bool $articleLinkMenuEnabled = false;
 
-    #[ORM\Column(name: 'hide_shorts', options: ['default' => false])]
-    private bool $hidingShorts = false;
+    #[ORM\Embedded(class: EntryTraits::class, columnPrefix: 'hidden_')]
+    private EntryTraits $hiddenTraits;
+
+    public function __construct(User $user)
+    {
+        $this->user = $user;
+        $this->hiddenTraits = new EntryTraits();
+    }
 
     public function apply(ReadingSettingsChange $change): void
     {
@@ -61,7 +67,7 @@ final class ReadingSettings
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
         $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
         $this->articleLinkMenuEnabled = $change->articleLinkMenu ?? $this->articleLinkMenuEnabled;
-        $this->hidingShorts = $change->hideShorts ?? $this->hidingShorts;
+        $this->hiddenTraits = $this->hiddenTraits->changedBy($change->hiddenTraits);
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -154,13 +160,13 @@ final class ReadingSettings
         $this->articleLinkMenuEnabled = $enabled;
     }
 
-    public function isHidingShorts(): bool
+    public function getHiddenTraits(): EntryTraits
     {
-        return $this->hidingShorts;
+        return $this->hiddenTraits;
     }
 
-    public function setHidingShorts(bool $hiding): void
+    public function setHiddenTraits(EntryTraits $traits): void
     {
-        $this->hidingShorts = $hiding;
+        $this->hiddenTraits = $traits;
     }
 }

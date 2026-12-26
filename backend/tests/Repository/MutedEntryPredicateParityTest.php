@@ -6,6 +6,7 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\EntryState;
+use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\Rule;
 use App\Entity\User;
@@ -21,6 +22,8 @@ use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\StoredUserSettings;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** MutedEntryDql and its native twin MutedEntrySql read one fixture set the same way. */
 final class MutedEntryPredicateParityTest extends DbTestCase
@@ -126,6 +129,41 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         $this->assertLeftOutAsMuted($short->requireId());
     }
 
+    /** @return iterable<string, array{int, list<string>}> */
+    public static function provideHiddenTraits(): iterable
+    {
+        $withoutTheUnpickedOne = ['no trait', 'favorited'];
+        $all = ['two traits', ...$withoutTheUnpickedOne];
+
+        yield 'its first trait' => [2, $withoutTheUnpickedOne];
+        yield 'its second trait' => [4, $withoutTheUnpickedOne];
+        yield 'both its traits' => [6, $withoutTheUnpickedOne];
+        yield 'one of its traits and another' => [12, $withoutTheUnpickedOne];
+        yield 'every trait' => [2147483647, $withoutTheUnpickedOne];
+        yield 'a lower trait it lacks' => [1, $all];
+        yield 'a higher trait it lacks' => [8, $all];
+        yield 'no trait' => [0, $all];
+    }
+
+    /** @param list<string> $visibleNames */
+    #[DataProvider('provideHiddenTraits')]
+    public function testTheTwinsLeaveOutAnEntryThatHasATraitItsReaderHides(int $hiddenBits, array $visibleNames): void
+    {
+        $this->feed = $this->persistFeed('https://traits-parity.example/feed.xml');
+        $this->persistEntryWithTraits('two traits', 6);
+        $this->persistEntryWithTraits('no trait', 0);
+        $favorited = $this->persistEntryWithTraits('favorited', 6);
+        $this->persistState($this->user, $favorited, StateMarks::markFavorite(...));
+        StoredUserSettings::reading($this->entityManager, $this->user)->setHiddenTraits(new EntryTraits($hiddenBits));
+        $this->entityManager->flush();
+
+        $visible = $this->collectIds(...$visibleNames);
+
+        self::assertSame($visible, $this->readDql(MutedEntryDql::buildNotMuted('e')), 'DQL');
+        self::assertSame($visible, $this->readSql(), 'SQL');
+        self::assertSame([], $this->readDql(MutedEntryDql::buildMutedOnly('e')));
+    }
+
     public function testARuleLabelDoesNotExemptFromAMute(): void
     {
         $byRule = $this->entryIds['labelled by a rule'];
@@ -226,6 +264,15 @@ final class MutedEntryPredicateParityTest extends DbTestCase
     {
         $entry = $this->persistEntry($this->feed, 'Election ' . $name);
         $this->muteEntry($this->user, $entry, $this->rule);
+        $this->remember($name, $entry);
+
+        return $entry;
+    }
+
+    private function persistEntryWithTraits(string $name, int $bits): Entry
+    {
+        $entry = $this->persistEntry($this->feed, $name);
+        $entry->getLocation()->recordTraits(new EntryTraits($bits));
         $this->remember($name, $entry);
 
         return $entry;

@@ -9,14 +9,14 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-final class Version20261231100000 extends AbstractMigration
+final class Version20261231120000 extends AbstractMigration
 {
     private const string TABLE = 'user_reading_settings';
-    private const string COLUMN = 'hide_shorts';
+    private const string COLUMN = 'hidden_traits';
 
     public function getDescription(): string
     {
-        return 'Let an account hide YouTube Shorts in every list (#3283).';
+        return 'Store the traits whose entries an account hides in every list (#3285).';
     }
 
     public function up(Schema $schema): void
@@ -25,10 +25,9 @@ final class Version20261231100000 extends AbstractMigration
 
         $this->abortIfUnsupportedPlatform();
         $this->addSql(\sprintf(
-            'ALTER TABLE %s ADD COLUMN %s %s DEFAULT 0 NOT NULL',
+            'ALTER TABLE %s ADD COLUMN %s INTEGER DEFAULT 0 NOT NULL',
             self::TABLE,
             self::COLUMN,
-            DatabasePlatform::isMySql($this->connection) ? 'TINYINT(1)' : 'BOOLEAN',
         ));
     }
 

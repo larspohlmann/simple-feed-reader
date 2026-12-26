@@ -347,8 +347,8 @@ final class IndexedEntrySearchTest extends DbTestCase
             $this->entry('short-2', '2026-07-13T00:00:00Z'),
             $this->entry('oldest', '2026-07-12T00:00:00Z'),
         ];
-        $entries[1]->getLocation()->markShort();
-        $entries[2]->getLocation()->markShort();
+        $this->recordAsShort($entries[1]);
+        $this->recordAsShort($entries[2]);
         $this->hideShorts($this->user);
         $index = self::buildIndex(...$entries);
 

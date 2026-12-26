@@ -10,8 +10,8 @@ use App\Entity\EntryMedia;
 use App\Entity\QuotedPostContent;
 use App\Enum\CommentsLoad;
 use App\Enum\ShareKind;
+use App\Service\Foundation\EntryTrait\Support\AddressTraits;
 use App\Service\Foundation\Url\EntryUrlHash;
-use App\Service\Foundation\Url\Support\YouTubeUrl;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use Doctrine\DBAL\ArrayParameterType;
@@ -19,7 +19,7 @@ use Doctrine\DBAL\Connection;
 
 /**
  * Multi-row INSERTs into `entry`, 500 rows a statement: 14× faster than the ORM at restore scale (spec appendix).
- * url_hash, is_short and image_url_hash are recomputed, never read from the file (#556); dates bind as the
+ * url_hash, traits and image_url_hash are recomputed, never read from the file (#556); dates bind as the
  * naive-UTC strings Doctrine stores.
  */
 final readonly class EntryBatchInserter
@@ -34,7 +34,7 @@ final readonly class EntryBatchInserter
     ];
 
     private const array COLUMNS = [
-        'feed_id', 'guid', 'guid_hash', 'url', 'url_hash', 'is_short', 'title', 'author',
+        'feed_id', 'guid', 'guid_hash', 'url', 'url_hash', 'traits', 'title', 'author',
         'summary', 'content_html', 'language',
         'image_url', 'image_url_hash', 'image_width', 'image_height', 'image_renditions',
         'media', 'attachments', 'chapters', 'chapters_url',
@@ -142,7 +142,7 @@ final readonly class EntryBatchInserter
     {
         return [
             $feedId, $line->guid, $line->guidHash, $line->url,
-            $this->urlHash->hashEntryUrl($line->guid, $line->url), (int) YouTubeUrl::isShort($line->url),
+            $this->urlHash->hashEntryUrl($line->guid, $line->url), AddressTraits::detectTraits($line->url)->toBits(),
             $line->title, $line->author, $line->summary, $line->contentHtml, $line->language?->value, $line->imageUrl,
             $line->imageUrl === null ? null : EntryImage::hashUrl($line->imageUrl),
             $line->imageWidth, $line->imageHeight, self::encodeList($line->imageRenditions),

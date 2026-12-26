@@ -47,6 +47,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\EntryIngestors;
 use App\Tests\Support\FeedSchedulers;
+use App\Tests\Support\HidesShorts;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingFeedDiscovery;
 use App\Tests\Support\RecordingSubscribeRoute;
@@ -60,6 +61,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SubscriptionServiceTest extends DbTestCase
 {
+    use HidesShorts;
+
     private function factory(): UserFactory
     {
         /** @var UserPasswordHasherInterface $hasher */
@@ -218,8 +221,9 @@ final class SubscriptionServiceTest extends DbTestCase
     public function testANewChannelsUnreadCountFollowsTheShortsPreference(bool $hidesShorts, int $unreadCount): void
     {
         $user = $this->factory()->create('new-channel@example.com');
-        StoredUserSettings::reading($this->entityManager, $user)->setHidingShorts($hidesShorts);
-        $this->entityManager->flush();
+        if ($hidesShorts) {
+            $this->hideShorts($user);
+        }
         $url = 'https://example.com/channel.xml';
         $service = $this->service($this->discoveryReturning(FeedDiscoveryResultModel::directFeed(
             new DiscoveredFeedModel($url, new ParsedFeedModel('Channel', null, null, null, [

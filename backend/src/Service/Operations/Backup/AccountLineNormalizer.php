@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
+use App\Entity\EntryTraits;
 use App\Entity\Label;
 use App\Entity\Rule;
 use App\Enum\Handedness;
@@ -67,7 +68,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             'trendingEnabled' => $data->reading->trendingEnabled,
             'confirmMarkRead' => $data->reading->confirmMarkRead,
             'articleLinkMenu' => $data->reading->articleLinkMenu,
-            'hideShorts' => $data->reading->hideShorts,
+            'hiddenTraits' => $data->reading->hiddenTraits->toNames(),
             'feedDirectoryScope' => [
                 'countries' => $data->feedDirectoryScope->countries,
                 'languages' => $data->feedDirectoryScope->languages,
@@ -175,7 +176,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             trendingEnabled: LineFieldWithDefault::bool($line, 'trendingEnabled', true),
             confirmMarkRead: LineFieldWithDefault::bool($line, 'confirmMarkRead', true),
             articleLinkMenu: LineFieldWithDefault::bool($line, 'articleLinkMenu', false),
-            hideShorts: LineFieldWithDefault::bool($line, 'hideShorts', false),
+            hiddenTraits: EntryTraits::fromNames(...LineFieldWithDefault::stringList($line, 'hiddenTraits')),
         );
     }
 

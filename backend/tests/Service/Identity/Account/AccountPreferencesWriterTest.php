@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Identity\Account;
 
+use App\Entity\EntryTraits;
+use App\Entity\EntryTraitsChange;
 use App\Entity\ReadingSettingsChange;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
 use App\Enum\DigestImageDelivery;
+use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\SupportedLocale;
@@ -54,17 +57,22 @@ final class AccountPreferencesWriterTest extends DbTestCase
         self::assertTrue($reloaded->isTrendingEnabled());
     }
 
-    public function testOnlyAChangeOfHideShortsMakesTheReadersListsStale(): void
+    public function testOnlyAChangeOfTheHiddenTraitsMakesTheReadersListsStale(): void
     {
         $user = $this->user('prefs-hide-shorts@example.com');
 
         $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(handedness: Handedness::Left));
-        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(hideShorts: false));
+        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(
+            hiddenTraits: new EntryTraitsChange(removed: EntryTraits::fromTraits(EntryTrait::YouTubeShort)),
+        ));
         self::assertSame([], $this->collectRecordedKinds($user->requireId()));
 
-        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(hideShorts: true));
+        $this->writer()->changeReadingSettings($user, new ReadingSettingsChange(
+            hiddenTraits: new EntryTraitsChange(added: EntryTraits::fromTraits(EntryTrait::YouTubeShort)),
+        ));
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
-        self::assertTrue(StoredUserSettings::reading($this->entityManager, $this->reload($user))->isHidingShorts());
+        $reloaded = StoredUserSettings::reading($this->entityManager, $this->reload($user));
+        self::assertTrue($reloaded->getHiddenTraits()->has(EntryTrait::YouTubeShort));
     }
 
     public function testChangeSharingPersistsAllThreeValues(): void

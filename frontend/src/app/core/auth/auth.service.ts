@@ -7,6 +7,7 @@ import { SummaryAvailability, SummaryAvailabilityService } from '../summary-avai
 import { API_BASE_URL } from '../api';
 import { DigestService } from '../preferences/digest.service';
 import { DigestConfig } from '../preferences/digest-writer';
+import { HiddenTraits } from '../preferences/entry-trait';
 import { FeedDirectoryScope } from '../preferences/feed-directory-scope';
 import { LanguageService } from '../i18n/language.service';
 import { HandednessService } from '../preferences/handedness.service';
@@ -44,7 +45,7 @@ export interface UserPreferences {
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
   articleLinkMenu: boolean;
-  hideShorts: boolean;
+  hiddenTraits: HiddenTraits;
   feedDirectoryScope?: FeedDirectoryScope;
 }
 

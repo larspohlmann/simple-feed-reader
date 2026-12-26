@@ -8,8 +8,8 @@ use App\Entity\Entry;
 use App\Repository\MutedEntryRepository;
 
 /**
- * A favourite, keep, like, vote, share or label set by hand lifts a mute and shows a Short its reader hides, so it
- * changes a page only when it touches a muted entry or such a Short, or a copy of one.
+ * A favourite, keep, like, vote, share or label set by hand lifts a mute and shows an entry with a trait its reader
+ * hides, so it changes a page only when it touches such an entry or a muted one, or a copy of either.
  */
 final readonly class MuteExemptionWrites
 {

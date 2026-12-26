@@ -119,7 +119,7 @@ const account = (trialEndsAt: string | null): CurrentUser => ({
     trendingEnabled: true,
     confirmMarkRead: true,
     articleLinkMenu: false,
-    hideShorts: false,
+    hiddenTraits: {},
   },
   ai: {
     ready: false,

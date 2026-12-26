@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\EntryTraits;
 use App\Entity\Feed;
 use App\Entity\NetworkExclusion;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\User;
+use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
@@ -49,7 +51,7 @@ final class AccountLineSourceTest extends DbTestCase
         $reading->setTrendingEnabled(false);
         $reading->setConfirmingMarkRead(false);
         $reading->setArticleLinkMenuEnabled(true);
-        $reading->setHidingShorts(true);
+        $reading->setHiddenTraits(EntryTraits::fromTraits(EntryTrait::YouTubeShort));
         $sharing = StoredUserSettings::sharing($this->entityManager, $user);
         $sharing->setHiddenTargets(['mastodon', 'email']);
         $sharing->setRememberingShares(false);
@@ -68,7 +70,7 @@ final class AccountLineSourceTest extends DbTestCase
             . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide","sharingEnabled":true,'
             . '"hiddenShareTargets":["mastodon","email"],'
             . '"rememberShares":false,'
-            . '"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,"hideShorts":true,'
+            . '"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,"hiddenTraits":["youtube_short"],'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"savedSearchIncludedNetworks":["bluesky"],'
             . '"forYouExcludedNetworks":["mastodon"],'

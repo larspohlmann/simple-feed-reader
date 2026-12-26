@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\EntryTraits;
 use App\Entity\Label;
 use App\Entity\Rule;
+use App\Enum\EntryTrait;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
@@ -84,14 +86,18 @@ final class AccountLineNormalizerTest extends KernelTestCase
     {
         $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
-        self::assertFalse($line->reading->hideShorts);
+        self::assertEquals(new EntryTraits(), $line->reading->hiddenTraits);
     }
 
-    public function testItReadsTheHidingOfShorts(): void
+    public function testItRestoresTheHiddenTraitsItKnows(): void
     {
-        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'hideShorts' => true]);
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'hiddenTraits' => ['podcast', 'youtube_short'],
+        ]);
 
-        self::assertTrue($line->reading->hideShorts);
+        self::assertEquals(EntryTraits::fromTraits(EntryTrait::YouTubeShort), $line->reading->hiddenTraits);
     }
 
     public function testAnOlderBackupHasNoFeedDirectoryScope(): void

@@ -10,11 +10,11 @@ use App\Entity\ReadingSettings;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * The one DQL definition of "the lists leave it out": a muted_entry row of :user, or a YouTube Short while :user's
- * preference hides those, unless the entry is starred, kept, liked, shared or labelled by hand by :user. The caller
- * binds :user; every alias carries the entry alias, so the fragment sits beside EntryLikeDql, EntryShareDql and
- * EntryLabelDql on the same entry and once per entry alias in one query. buildMutedOnly() and buildMutedByRule() ask
- * about rules alone. Its native twin is MutedEntrySql: change the conditions in both.
+ * The one DQL definition of "the lists leave it out": a muted_entry row of :user, or a trait :user hides, unless the
+ * entry is starred, kept, liked, shared or labelled by hand by :user. The caller binds :user; every alias carries the
+ * entry alias, so the fragment sits beside EntryLikeDql, EntryShareDql and EntryLabelDql on the same entry and once
+ * per entry alias in one query. buildMutedOnly() and buildMutedByRule() ask about rules alone. Its native twin is
+ * MutedEntrySql: change the conditions in both.
  */
 final class MutedEntryDql
 {
@@ -39,13 +39,13 @@ final class MutedEntryDql
         );
     }
 
-    /** A rule mutes it, or it is a Short and :user hides those; whether an exemption brings it back is not asked. */
+    /** A rule mutes it, or it has a trait :user hides; whether an exemption brings it back is not asked. */
     public static function buildUnwanted(string $entryAlias): string
     {
         return \sprintf(
             '(EXISTS (%s) OR %s)',
             self::buildMutedRowQuery($entryAlias),
-            self::buildUnwantedShortCondition($entryAlias),
+            self::buildHiddenTraitCondition($entryAlias),
         );
     }
 
@@ -84,13 +84,13 @@ final class MutedEntryDql
         );
     }
 
-    private static function buildUnwantedShortCondition(string $entryAlias): string
+    private static function buildHiddenTraitCondition(string $entryAlias): string
     {
-        $settings = 'shortsSettings' . ucfirst($entryAlias);
+        $settings = 'hidingSettings' . ucfirst($entryAlias);
 
         return \sprintf(
-            '(%3$s.location.isShort = true AND EXISTS (SELECT 1 FROM %1$s %2$s'
-            . ' WHERE %2$s.user = :user AND %2$s.hidingShorts = true))',
+            '(%3$s.location.traits.bits <> 0 AND EXISTS (SELECT 1 FROM %1$s %2$s'
+            . ' WHERE %2$s.user = :user AND BIT_AND(%2$s.hiddenTraits.bits, %3$s.location.traits.bits) <> 0))',
             ReadingSettings::class,
             $settings,
             $entryAlias,
