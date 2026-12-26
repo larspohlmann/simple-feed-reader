@@ -10,11 +10,24 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.0] - 2026-12-26
+
 ### Highlights
 
 This release adds EPUB export, to read your saved articles on an e-reader with full text and images.
 
 **EPUB export.** Export Favorites, Kept or a label as an EPUB for your e-reader, with full text and images. You choose how old the articles may be and how many go in. The book is made in the background; download it from Settings → EPUB exports.
+
+## What's Changed
+* Removing a label rule asks whether its labels stay; only favorites and kept are safe from the clean-up by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3251
+* Export a label, Favorites or Kept as an EPUB with full text and images by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3252
+* EPUB export: open at the contents, no empty page per source by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3254
+* EPUB export: any age is the default by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3256
+* feat(#3257): saved searches and followed stories in organise mode, folders start collapsed by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3258
+* docs(#3259): highlights for v1.18.0, and an EPUB export card on the homepage by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3260
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.17.0...v1.18.0
 
 ## [v1.17.0] - 2026-12-25
 
