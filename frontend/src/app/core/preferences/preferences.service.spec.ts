@@ -321,7 +321,7 @@ describe('PreferencesService', () => {
     it('applies the value at once and writes only that preference through', () => {
       const preferencesService = service();
 
-      preferencesService.saveHideShorts(true);
+      preferencesService.saveHideShorts(true).subscribe();
 
       expect(preferencesService.hideShorts()).toBe(true);
       expect(writer.written).toEqual([{ hideShorts: true }]);

@@ -31,7 +31,7 @@ final class Version20261231090000 extends AbstractMigration
     {
         $this->requireSupportedPlatform();
         $entries = $this->describeEntries();
-        $this->skipIf($this->indexCarriesTheMark($entries), 'Already applied.');
+        $this->skipIf($this->hasMarkInIndex($entries), 'Already applied.');
 
         if (!$entries->hasColumn('is_short')) {
             $type = $this->isMySql() ? 'TINYINT(1)' : 'BOOLEAN';
@@ -83,7 +83,7 @@ final class Version20261231090000 extends AbstractMigration
         $this->addSql(\sprintf('CREATE INDEX %s ON entry (%s)', self::INDEX, $columns));
     }
 
-    private function indexCarriesTheMark(Table $entries): bool
+    private function hasMarkInIndex(Table $entries): bool
     {
         return $entries->hasIndex(self::INDEX) && array_any(
             $entries->getIndex(self::INDEX)->getIndexedColumns(),
