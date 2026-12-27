@@ -114,7 +114,7 @@ final readonly class EpubPlacementPass
 
     private function rename(Element $element, string $name): void
     {
-        foreach (KeptAttributes::listOwn($element->localName) as $attribute) {
+        foreach (KeptAttributes::listOwnAttributes($element->localName) as $attribute) {
             $element->removeAttribute($attribute);
         }
         $element->rename(null, $name);

@@ -137,7 +137,7 @@ final class EpubBodyPass
 
     private function copyAttributes(Element $source, Element $copy): void
     {
-        foreach (KeptAttributes::read($source, $copy->localName) as $attribute => $value) {
+        foreach (KeptAttributes::readAttributes($source, $copy->localName) as $attribute => $value) {
             $copy->setAttribute($attribute, $value);
         }
     }

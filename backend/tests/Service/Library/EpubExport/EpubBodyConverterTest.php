@@ -109,11 +109,20 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testAHeaderCellKeepsAKnownScope(): void
     {
         self::assertSame(
-            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th>c</th><td>d</td></tr></tbody></table>',
+            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th>c</th><td>d</td>'
+            . '<th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></tbody></table>',
             $this->convert(
                 '<table><tr><th scope="COL">a</th><th scope=" row ">b</th><th scope="banana">c</th>'
-                . '<td scope="row">d</td></tr></table>',
+                . '<td scope="row">d</td><th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></table>',
             ),
+        );
+    }
+
+    public function testAHeaderCellThatIsRenamedLosesItsScope(): void
+    {
+        self::assertSame(
+            '<h3>' . str_repeat('<span class="line">', 4) . 'a' . str_repeat('</span>', 4) . '</h3>',
+            $this->convert('<h3><table><tr><th scope="col">a</th></tr></table></h3>'),
         );
     }
 

@@ -28,10 +28,10 @@ final class KeptAttributes
     }
 
     /** @return array<string, string> */
-    public static function read(Element $source, string $name): array
+    public static function readAttributes(Element $source, string $elementName): array
     {
         $kept = [];
-        foreach ([...self::listOwn($name), ...self::GLOBAL_ATTRIBUTES] as $attribute) {
+        foreach ([...self::listOwnAttributes($elementName), ...self::GLOBAL_ATTRIBUTES] as $attribute) {
             $value = $source->getAttribute(self::SOURCE_ATTRIBUTES[$attribute] ?? $attribute);
             if ($value === null) {
                 continue;
@@ -52,8 +52,8 @@ final class KeptAttributes
     }
 
     /** @return list<string> */
-    public static function listOwn(string $name): array
+    public static function listOwnAttributes(string $elementName): array
     {
-        return self::OWN_ATTRIBUTES[$name] ?? [];
+        return self::OWN_ATTRIBUTES[$elementName] ?? [];
     }
 }
