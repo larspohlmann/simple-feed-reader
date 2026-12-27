@@ -108,7 +108,7 @@ On a label rule, with mail and the account's digest on, the envelope becomes a s
 "Include in digest": a `button[appFlagToggle]` with the outlined `mail` glyph in both states, `--accent` while the
 rule is included and muted grey while it is not. It is the switch a followed story's header has (#3275), with the
 same labels (`reader.digest.include`, `reader.digest.included`), at the size the envelope has today. A click calls
-`RulesStore.setIncludeInDigest()`, which flips the row at once and saves through `PATCH /api/rules/{id}`; both exist.
+`RulesStore.setIncludeInDigest()`, which flips the row at once and saves through `PATCH /api/me/rules/{id}`; both exist.
 
 A mute rule shows no envelope, and with mail or the account's digest off none shows at all, as today.
 
@@ -122,7 +122,7 @@ longer uses it.
 - `RuleBackfillTest`: a rule on all feeds over sparse ids takes the steps the entries need; a range with fewer than
   `ENTRY_SPAN` entries left ends at the ceiling; `matchNow()` walks a rule on all feeds.
 - `RuleCandidateRepositoryTest`: the range end and the progress count, on both engines.
-- A functional test of `POST /api/rules`: a rule on all feeds comes back with `matching` false and `progress` null.
+- A functional test of `POST /api/me/rules`: a rule on all feeds comes back with `matching` false and `progress` null.
 - Jest: the ring's arc and ARIA values; the rule row shows the ring with the rule's progress; the label pill links;
   the envelope shows for a label rule in both states and a click flips it.
 - `composer perf` runs, as queries change.
