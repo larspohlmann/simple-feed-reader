@@ -62,7 +62,8 @@ Not in the mockups, so shown at sign-off as proposals:
 - **Only a list that shows rows.** An empty list already reloads itself when its count rises (`EmptyListReload`).
 - **What counts as new:** a row of the fresh first page that holds a post with a higher id than every post the list
   shows. Ids rise with arrival, so a post that merely moved onto the first page (because the reader read others) is
-  not counted, and an old post favourited on another device is not one either.
+  as a rule not counted, nor is an old post favourited on another device; the third limit under Detection is the
+  exception.
 - **The count** is rows. A fresh page full of new rows with more behind it reads "100+ new posts".
 - **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows,
   the tab is hidden or the reader is offline.
@@ -71,7 +72,7 @@ Not in the mockups, so shown at sign-off as proposals:
   change of order or of the unread switch, and an article opened over the list; the reader reads no page meanwhile.
   Going to another list and coming back offers again. Nothing is stored beyond the session.
 - **Accessibility:** the box is a polite status region, as the toast is. The show button's name is its text; the
-  close button is named "Dismiss".
+  close button is named "Dismiss". After either button, focus moves to the list title.
 
 ## Detection
 
@@ -82,20 +83,25 @@ itself makes, and compares it with the rows on screen. The first counts to arriv
 
 The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
 minute; measured, the new posts showed up about a minute after the import. So the reader reads the page at once, and
-once more 90 seconds later. A further change starts both reads over; a load of the list or anything that hides the pill
-cancels them. A change seen in a hidden tab is read when the tab returns.
+once more 90 seconds later. A further change starts both reads over; a load of the list, a refresh, a hidden tab, going
+offline or closing the pill cancels them. A change seen in a hidden tab is read when the tab returns.
 
 - An import that adds nothing to the open list costs no request; one that does costs at most two while the tab stays
   in view. Until the list is loaded again, each return to the tab reads anew.
+- The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, as do counts that land after the
+  list on a manual refresh. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).
 - The page read is used for counting only. A tap reloads the list through the one path every reload takes.
-- A failed read shows nothing; the next change reads again.
+- A failed read changes nothing on screen; the second read or the next change tries again. Only when both
+  reads of a change fail does the pill go.
 
-Two limits:
+Three limits:
 
 - A clean-up that removes exactly as many posts as arrived in the same poll leaves the total as it was, and hides that
   change until the next one.
 - A list opened within the minute the cache lags behind an import learns of those posts at the next change.
+- A post imported late with an old date can sit beyond the loaded rows with the highest id. If it moves onto the first
+  page, the next change counts it as new.
 
 ## Approaches
 

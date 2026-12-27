@@ -2657,10 +2657,10 @@ describe('EntryListComponent', () => {
       springJump.mockRestore();
     });
 
-    it('moves focus to the list title, as the to-top button does (#98)', () => {
+    it.each(['show', 'dismiss'])('moves focus to the list title on %s (#98)', (button) => {
       const fixture = mount({ newPosts });
 
-      pill(fixture).triggerEventHandler('show');
+      pill(fixture).triggerEventHandler(button);
 
       expect(document.activeElement).toBe(
         (fixture.nativeElement as HTMLElement).querySelector('.list-header .heading h2'),

@@ -1,6 +1,6 @@
 import { Injectable, NgZone, Signal, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, concat, defer, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, concat, defer, switchMap } from 'rxjs';
 import { injectTabHidden } from '../../core/tab-visibility';
 import { injectOffline } from '../../offline/connectivity.service';
 import { ListPreferences } from '../list/list-preferences.service';
@@ -107,7 +107,7 @@ export class NewPostsWatch {
 
   private readNowAndOnceCacheCaughtUp(): Observable<ListPage> {
     const query = queryFromSelection(this.list.selection())!;
-    const page = defer(() => this.api.entries(query));
+    const page = defer(() => this.api.entries(query)).pipe(catchError(() => EMPTY));
     return concat(page, this.waitForListCache().pipe(switchMap(() => page)));
   }
 

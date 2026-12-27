@@ -455,27 +455,61 @@ describe('NewPostsWatch (#3295)', () => {
     expect(watch.pending()).toBeNull();
   });
 
-  it('shows nothing for a failed read, and reads again on the next change', async () => {
-    readPage.mockReturnValue(throwError(() => new Error('gateway')));
-    await settle();
-    await changeTotal();
-    expect(readPage).toHaveBeenCalledTimes(1);
-    expect(watch.pending()).toBeNull();
+  describe('a failed page read', () => {
+    const failedRead = throwError(() => new Error('gateway'));
 
-    readPage.mockReturnValue(of(pageOf(7, 6, 5)));
-    await changeTotal();
-    expect(readPage).toHaveBeenCalledTimes(2);
-    expect(watch.pending()).toEqual({ count: 2, more: false });
-  });
+    it('keeps the count when the second read fails', async () => {
+      await settle();
+      await changeTotal();
+      expect(watch.pending()).toEqual({ count: 2, more: false });
 
-  it('drops the count when a newer read fails', async () => {
-    await settle();
-    await changeTotal();
-    expect(watch.pending()).not.toBeNull();
+      readPage.mockReturnValue(failedRead);
+      await elapse(LIST_CACHE_CATCH_UP_MS);
 
-    readPage.mockReturnValue(throwError(() => new Error('gateway')));
-    await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
 
-    expect(watch.pending()).toBeNull();
+    it('reads again after 90 s when the first read failed', async () => {
+      readPage.mockReturnValueOnce(failedRead);
+      await settle();
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toBeNull();
+
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('keeps the count when the read after a further change fails', async () => {
+      await settle();
+      await changeTotal();
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+
+      readPage.mockReturnValueOnce(failedRead);
+      await changeTotal();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('shows nothing when both reads fail, and reads again on the next change', async () => {
+      await settle();
+      await changeTotal();
+      expect(watch.pending()).not.toBeNull();
+
+      readPage.mockReturnValue(failedRead);
+      await changeTotal();
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+      expect(readPage).toHaveBeenCalledTimes(3);
+      expect(watch.pending()).toBeNull();
+
+      readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(4);
+      expect(watch.pending()).toEqual({ count: 3, more: false });
+    });
   });
 });

@@ -409,6 +409,11 @@ export class EntryListComponent {
     this.showNewPosts.emit();
   }
 
+  onDismissNewPosts(): void {
+    this.header()?.focusTitle();
+    this.dismissNewPosts.emit();
+  }
+
   tagsFor(subscriptionId: number): SubscriptionTagDto[] {
     return this.feedTags().get(subscriptionId) ?? NO_TAGS;
   }
