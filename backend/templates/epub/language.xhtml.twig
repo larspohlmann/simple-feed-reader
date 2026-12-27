@@ -1,1 +1,2 @@
 {% macro mark(language, surrounding) %}{% if language != surrounding %} xml:lang="{{ language }}" lang="{{ language }}"{% endif %}{% endmacro %}
+{% macro wrap(words, language, surrounding) %}{% if language != surrounding %}<span{{ _self.mark(language, surrounding) }}>{{ words }}</span>{% else %}{{ words }}{% endif %}{% endmacro %}

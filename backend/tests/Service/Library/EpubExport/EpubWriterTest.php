@@ -252,9 +252,7 @@ final class EpubWriterTest extends KernelTestCase
         $article = $entries['OEBPS/article-001.xhtml'];
         self::assertStringContainsString('xml:lang="en" lang="en">', $article);
         foreach (['//h:p[@class="original"]', '//h:p[@class="note"]', '//h:p[@class="meta"]/h:span'] as $own) {
-            $element = $this->query($article, $own)[0];
-            self::assertSame('de', $element->getAttribute('lang'), $own);
-            self::assertSame('de', $element->getAttribute('xml:lang'), $own);
+            $this->assertTagged('de', $article, $own);
         }
         self::assertStringContainsString('24. Dezember 2026', $this->text($article, '//h:p[@class="meta"]/h:span'));
 
@@ -270,6 +268,73 @@ final class EpubWriterTest extends KernelTestCase
         ));
         self::assertSame('en', $links[0]->getAttribute('xml:lang'));
         self::assertSame(['de', 'en'], $this->texts($entries['OEBPS/content.opf'], '//dc:language'));
+    }
+
+    public function testAMadeUpTitleIsInTheAccountLanguage(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [new EpubSectionModel('Alpha', [
+            $this->buildArticle('', author: 'Ada', language: FeedLanguage::English),
+        ])]));
+
+        $this->assertFirstArticleNamed($entries, 'Ada – 24. Dezember 2026');
+        $link = $this->query($entries['OEBPS/nav.xhtml'], '//h:a[@href="article-001.xhtml"][not(../h:ol)]')[0];
+        self::assertFalse($link->hasAttribute('lang'));
+        self::assertFalse($link->hasAttribute('xml:lang'));
+        foreach (['//h:title', '//h:h1'] as $title) {
+            $this->assertTagged('de', $entries['OEBPS/article-001.xhtml'], $title);
+        }
+    }
+
+    public function testAPublishersTitleIsInTheArticlesLanguage(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [new EpubSectionModel('Alpha', [
+            $this->buildArticle('First', language: FeedLanguage::English),
+        ])]));
+
+        self::assertSame([], $this->query($entries['OEBPS/article-001.xhtml'], '//h:title[@lang] | //h:h1[@lang]'));
+    }
+
+    public function testAMadeUpFeedNameIsInTheAccountLanguage(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [new EpubSectionModel('', [
+            $this->buildArticle('First', author: 'Ada', language: FeedLanguage::English),
+            $this->buildArticle('Second', author: 'Ada'),
+        ])]));
+
+        $foreign = $entries['OEBPS/article-001.xhtml'];
+        $meta = '//h:p[@class="meta"]';
+        self::assertSame('Feed ohne Titel · Ada · 24. Dezember 2026', $this->text($foreign, $meta));
+        self::assertSame(['Feed ohne Titel', '24. Dezember 2026'], $this->texts($foreign, $meta . '/h:span'));
+        $this->assertTagged('de', $foreign, $meta . '/h:span[1]');
+        $this->assertTagged('de', $foreign, $meta . '/h:span[2]');
+
+        $own = $entries['OEBPS/article-002.xhtml'];
+        self::assertSame('Feed ohne Titel · Ada · 24. Dezember 2026', $this->text($own, $meta));
+        self::assertSame([], $this->query($own, '//h:span'));
+    }
+
+    public function testAFeedsOwnNameCarriesNoLanguage(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [new EpubSectionModel('Alpha & Co', [
+            $this->buildArticle('First', language: FeedLanguage::English),
+        ])]));
+
+        $article = $entries['OEBPS/article-001.xhtml'];
+        self::assertSame('Alpha & Co · 24. Dezember 2026', $this->text($article, '//h:p[@class="meta"]'));
+        self::assertSame(['24. Dezember 2026'], $this->texts($article, '//h:p[@class="meta"]/h:span'));
+    }
+
+    public function testThePackageListsTheAccountLanguageAndThenEachOtherOnce(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [
+            new EpubSectionModel('Alpha', [
+                $this->buildArticle('First', language: FeedLanguage::French),
+                $this->buildArticle('Second', language: FeedLanguage::English),
+            ]),
+            new EpubSectionModel('Beta', [$this->buildArticle('Third', language: FeedLanguage::French)]),
+        ]));
+
+        self::assertSame(['de', 'fr', 'en'], $this->texts($entries['OEBPS/content.opf'], '//dc:language'));
     }
 
     public function testAnArticleShowsFeedAuthorDateAndOriginal(): void
@@ -437,6 +502,14 @@ final class EpubWriterTest extends KernelTestCase
         $this->expectException(IOException::class);
 
         $this->buildWriter()->write($this->buildBook(), $this->directory . '/gone/book.epub');
+    }
+
+    private function assertTagged(string $language, string $xml, string $expression): void
+    {
+        $elements = $this->query($xml, $expression);
+        self::assertCount(1, $elements, $expression);
+        self::assertSame($language, $elements[0]->getAttribute('lang'), $expression);
+        self::assertSame($language, $elements[0]->getAttribute('xml:lang'), $expression);
     }
 
     /** @param array<string, string> $entries */
