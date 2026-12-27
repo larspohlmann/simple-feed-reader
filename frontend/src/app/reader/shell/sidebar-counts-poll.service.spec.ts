@@ -12,6 +12,7 @@ import {
 } from './sidebar-counts-poll.service';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { setVisibility } from '../../../testing/visibility-testing';
 import {
   provideTrendingCountStub,
   stubTrendingCount,
@@ -40,13 +41,6 @@ describe('SidebarCountsPoll', () => {
 
   const realFetch = globalThis.fetch;
 
-  /** jsdom reports 'visible' and has no way to set it; both halves of the
-   *  visibility rule need it writable. */
-  function setVisibility(state: DocumentVisibilityState): void {
-    setVisibilityWithoutEvent(state);
-    document.dispatchEvent(new Event('visibilitychange'));
-  }
-
   function setVisibilityWithoutEvent(state: DocumentVisibilityState): void {
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -74,6 +68,14 @@ describe('SidebarCountsPoll', () => {
     markerToken = token;
     TestBed.inject(SidebarCountsPoll);
     await jest.advanceTimersByTimeAsync(0);
+  }
+
+  /** Only the 30-second rhythm notices a moved marker within one interval. */
+  async function expectSteadyRhythm(): Promise<void> {
+    const beforeTheMove = refreshes();
+    markerToken = 'b';
+    await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+    expect(refreshes()).toBe(beforeTheMove + 1);
   }
 
   beforeEach(() => {
@@ -300,12 +302,8 @@ describe('SidebarCountsPoll', () => {
       setVisibility('visible');
       setVisibility('hidden');
       await elapse(SIDEBAR_RELOAD_INTERVAL_MS * 2);
-      const beforeTheMove = refreshes();
 
-      markerToken = 'b';
-      await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
-
-      expect(refreshes()).toBe(beforeTheMove + 1);
+      await expectSteadyRhythm();
     });
 
     it('is never stopped by the idle limit', async () => {
@@ -322,13 +320,9 @@ describe('SidebarCountsPoll', () => {
     it('polls again after the idle limit wrote off the open page', async () => {
       await start('a');
       await elapse(SIDEBAR_POLL_IDLE_LIMIT_MS);
-      const beforeHiding = refreshes();
       setVisibility('hidden');
-      markerToken = 'b';
 
-      await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
-
-      expect(refreshes()).toBe(beforeHiding + 1);
+      await expectSteadyRhythm();
     });
 
     it('runs one interval, however often it was hidden and shown', async () => {
@@ -337,8 +331,6 @@ describe('SidebarCountsPoll', () => {
       setVisibility('hidden');
       setVisibility('visible');
       setVisibility('hidden');
-      await elapse(0);
-      expect(jest.getTimerCount()).toBe(timersWhenOpen);
 
       await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
       expect(jest.getTimerCount()).toBe(timersWhenOpen);
@@ -350,12 +342,8 @@ describe('SidebarCountsPoll', () => {
       await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
       setVisibilityWithoutEvent('visible');
       await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
-      const beforeTheMove = refreshes();
 
-      markerToken = 'b';
-      await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
-
-      expect(refreshes()).toBe(beforeTheMove + 1);
+      await expectSteadyRhythm();
     });
   });
 

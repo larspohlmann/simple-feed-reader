@@ -17,8 +17,7 @@ we see for new network notifications, but in a different color".
 - **Delay:** for its first 30 minutes a hidden tab keeps the rhythm of an open one (#3302): it reads the change marker
   every 30 seconds and fetches the counts when it moved, or after five minutes at the latest. From then on it fetches
   the counts every five minutes, so the dot can come that much later than the posts. A browser may slow the timers of a
-  hidden tab further; Chrome runs them once a minute, after five hidden
-  minutes at the latest.
+  hidden tab further; Chrome runs them once a minute, after five hidden minutes at the latest.
 - A home-screen app has no tab and shows nothing.
 
 ## Look

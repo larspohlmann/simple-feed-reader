@@ -52,13 +52,10 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
  * Reloads every store that holds a count (badges, list heading and tab title
  * all read them, #709), so one tick moves every surface at once.
  *
- * Three rules stop it from being a background tax: a tab hidden for longer than
- * `SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS` ticks only every `SIDEBAR_HIDDEN_POLL_INTERVAL_MS`
- * and fetches counts without reading the marker (it tracks shared feed content, not
- * one user's notifications); an untouched visible page is dropped after
- * `SIDEBAR_POLL_IDLE_LIMIT_MS` until the next touch, a hidden one never, so the
- * favicon dot stays current (#2515); each store refuses a tick inside its freshness
- * window or on top of one already out.
+ * Three rules stop it from being a background tax: a tab hidden for long slows down
+ * and skips the marker (it tracks shared feed content, not one user's notifications);
+ * an untouched visible page is dropped until the next touch; each store refuses a
+ * tick inside its freshness window or on top of one already out.
  *
  * Reader-provided, so it can't outlive the reader; a logout ends it too.
  */
@@ -77,8 +74,9 @@ export class SidebarCountsPoll {
 
   private timerId: ReturnType<typeof setInterval> | null = null;
   private timerIntervalMs: number | null = null;
-  private lastActivityAt = Date.now();
-  private hiddenSince: number | null = null;
+
+  /** The last touch, or the last time the tab was hidden or shown. */
+  private lastSignOfLifeAt = Date.now();
 
   /** The marker value the last tick saw. A tick fetches only when the live
    *  marker differs from this — or when the floor forces it. */
@@ -90,14 +88,14 @@ export class SidebarCountsPoll {
 
   private readonly onActivity = (): void => {
     const hadGivenUp = this.isIdle();
-    this.lastActivityAt = Date.now();
+    this.lastSignOfLifeAt = Date.now();
     // Coming back to an abandoned page: the counts are hours old, so catch up
     // now rather than at the end of the next interval.
     if (hadGivenUp) this.resume();
   };
 
   constructor() {
-    onTabVisibilityChange((hidden) => (hidden ? this.startTicking() : this.regainTab()));
+    onTabVisibilityChange((hidden) => this.onVisibilityChange(hidden));
     // Everything this service schedules stays OUT of the Angular zone: a
     // `wheel` listener inside it would run change detection on every scroll
     // notch, and an interval would never let the zone go stable. Store
@@ -118,11 +116,12 @@ export class SidebarCountsPoll {
     inject(DestroyRef).onDestroy(() => this.stop());
   }
 
-  /** Turning back to the tab is itself a sign of life, and it must reset the idle clock: a tab
-   *  hidden for longer than the limit would otherwise be written off the instant it came back. */
-  private regainTab(): void {
-    this.lastActivityAt = Date.now();
-    this.resume();
+  /** Both limits start over here: a tab hidden for longer than the idle limit would otherwise be
+   *  written off the instant it came back. */
+  private onVisibilityChange(hidden: boolean): void {
+    this.lastSignOfLifeAt = Date.now();
+    if (hidden) this.startTicking();
+    else this.resume();
   }
 
   private stop(): void {
@@ -154,11 +153,6 @@ export class SidebarCountsPoll {
       return;
     }
     const token = await this.readMarker();
-    // The marker read is a round trip; the page may have gone idle while it was out.
-    if (this.isIdle()) {
-      this.stopTicking();
-      return;
-    }
     const floorReached = ++this.ticksSinceFetch >= SIDEBAR_POLL_MARKER_FLOOR_TICKS;
     // A missing or unreadable marker reads as "moved", which falls back to
     // fetching every tick — exactly the behaviour before the marker existed.
@@ -221,19 +215,19 @@ export class SidebarCountsPoll {
     }
   }
 
-  /** Only a visible page counts as idle: nobody can touch a hidden one. */
   private isIdle(): boolean {
-    return !isTabHidden() && Date.now() - this.lastActivityAt >= SIDEBAR_POLL_IDLE_LIMIT_MS;
+    return !isTabHidden() && this.isQuietFor(SIDEBAR_POLL_IDLE_LIMIT_MS);
   }
 
   private isHiddenForLong(): boolean {
-    return (
-      this.hiddenSince !== null && Date.now() - this.hiddenSince >= SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS
-    );
+    return isTabHidden() && this.isQuietFor(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
+  }
+
+  private isQuietFor(limitMs: number): boolean {
+    return Date.now() - this.lastSignOfLifeAt >= limitMs;
   }
 
   private startTicking(): void {
-    this.hiddenSince = isTabHidden() ? (this.hiddenSince ?? Date.now()) : null;
     const interval = this.isHiddenForLong()
       ? SIDEBAR_HIDDEN_POLL_INTERVAL_MS
       : SIDEBAR_RELOAD_INTERVAL_MS;
