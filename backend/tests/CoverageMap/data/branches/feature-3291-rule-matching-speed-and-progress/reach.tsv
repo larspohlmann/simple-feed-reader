@@ -1,0 +1,209 @@
+src/DependencyInjection/DisableHttpServerPushPass.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/DependencyInjection/ImportClosure.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/DependencyInjection/ListCacheReleasePass.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/DependencyInjection/ReaderOutputSources.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/DependencyInjection/ReaderOutputVersionPass.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/DependencyInjection/SourceFiles.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+src/Doctrine/ContentWrite/ContentWriteConnection.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/ContentWrite/ContentWriteDriver.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/ContentWrite/ContentWriteMiddleware.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/ContentWrite/ContentWriteStatement.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/ContentWrite/WrittenTables.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/EntryPlanHint.php
+	tests/Repository/RuleCandidateRepositoryTest.php
+	tests/Service/Library/Label/EntryLabelingTest.php
+	tests/Service/Library/Mute/RuleActionHandler/MuteActionHandlerTest.php
+	tests/Service/Library/Rule/RuleBackfillTest.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/RulesTickSweepTest.php
+src/Doctrine/EntryPlanHintWalker.php
+	tests/Repository/RuleCandidateRepositoryTest.php
+	tests/Service/Library/Label/EntryLabelingTest.php
+	tests/Service/Library/Mute/RuleActionHandler/MuteActionHandlerTest.php
+	tests/Service/Library/Rule/RuleBackfillTest.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/RulesTickSweepTest.php
+src/Doctrine/SqliteConnectionSetupDriver.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/SqliteConnectionSetupMiddleware.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/UserDefaultLabelListener.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/UserSettingsRowsListener.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Doctrine/ViewedImpliesHiddenListener.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/AccountLimits.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/Entry.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryAuthor.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryDates.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryGuid.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryHeadline.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryLocation.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryMedia.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntrySharedContent.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryText.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/EntryTraits.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/Feed.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/FeedTraits.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/Headline.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/InstanceSetting.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/KeyedByUser.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/Label.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/PersistedId.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/ReadingSettings.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/Rule.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Entity/User.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Enum/SourceFormat.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/ArticleSummaryRetentionTest.php
+	tests/Repository/LinkCardRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardSweepTest.php
+src/Kernel.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Repository/InstanceSettingRepository.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Repository/NaiveUtc.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Repository/RuleCandidateRepository.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Repository/RuleMatchInsert.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Service/Foundation/Text/Support/Whitespace.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Foundation/Url/Support/AbsoluteHttpUrl.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Foundation/Url/Support/UrlOrigin.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/ArticleSummaryRetentionTest.php
+	tests/Repository/LinkCardRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardSweepTest.php
+src/Service/Ingestion/Language/LanguageGuess.php
+	tests/Service/Content/LinkCard/LinkCardSweepTest.php
+src/Service/Library/ListCache/DeclaredWrites.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/ListCacheKeys.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/ListCacheMarks.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/ListCachePool.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/ListCacheStores.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/ListContentWrites.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/ListCache/Model/ListCacheWriteEffect.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/Rule/Model/EntryTextModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Service/Library/Rule/Model/MatchableEntryModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Service/Library/Rule/Model/RuleMatchModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Service/Library/Rule/Model/RuleModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+src/Service/Library/Rule/Model/RuleSliceModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Library/Rule/Model/RuleSliceResultModel.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Library/Rule/RuleProgress.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+	tests/Controller/Api/RuleControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/Rule/Support/RuleText.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Library/Search/Support/LikePattern.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/ImportCatalogCommandTest.php
+	tests/Doctrine/NormalizeWordBoundariesOnSqliteTest.php
+	tests/Entity/TrendingStoryCascadeTest.php
+	tests/Repository/EntryCopyRepositoryTest.php
+	tests/Repository/PlannedTaskRunRepositoryTest.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Repository/SharingSettingsRepositoryTest.php
+	tests/Repository/SocialAccountSyncRepositoryTest.php
+	tests/Service/Curation/Recommendation/Engine/RecommendationEngineWiringTest.php
+	tests/Service/Curation/Summary/SummaryRunsTest.php
+	tests/Service/Identity/Auth/RegistrationPolicyTest.php
+	tests/Service/Ingestion/Ingest/LemmyPostWriterTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterBlueskyTest.php
+	tests/Service/Library/ListCache/Contract/FilesystemListCacheContractTest.php
+	tests/Service/Library/Reading/EntryStateResolverTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/SavedSearchLineTest.php
+	tests/Service/Operations/Backup/RestoredEntryFinisherTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/RecommendationsTickSweepTest.php
+	tests/Service/Operations/Worker/SweepSavedSearchMembershipsTest.php
+	tests/Service/Outbound/Mail/Transport/DynamicMailTransportTest.php
+	tests/Service/Social/Social/ImportCandidatesTest.php
+	tests/Service/Social/Social/SocialRepliesSourceTest.php
+	tests/Service/Social/Social/SocialRepostsTest.php
+src/Service/Operations/Logging/RequestIdProvider.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Operations/Logging/RequestLogProcessor.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Operations/Settings/InstanceSettings.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Bluesky/BlueskyProfileFeedRule.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Bluesky/Support/BlueskyProfileFeed.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Lemmy/LemmyProfileFeedRule.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Lemmy/Support/LemmyProfileFeed.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Mastodon/MastodonProfileFeedRule.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Mastodon/Support/MastodonProfileFeed.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Social/FeedNetworkListener.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Social/ProfileFeeds.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+src/Service/Social/Social/Support/SocialFeedClassifier.php
+	tests/Service/Library/Rule/RuleProgressTest.php
