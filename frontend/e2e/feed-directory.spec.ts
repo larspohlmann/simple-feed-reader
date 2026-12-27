@@ -32,6 +32,7 @@ const SUBSCRIBED_GAMMA: SubscriptionDto = {
   tags: [],
   unreadCount: 0,
   entryCount: 0,
+  newestEntryId: null,
   includeInAllItems: true,
   includeInForYou: true,
   includeInYourStream: true,
