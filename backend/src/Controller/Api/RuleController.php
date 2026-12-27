@@ -40,7 +40,6 @@ final readonly class RuleController
     public function list(#[CurrentUser] User $user): JsonResponse
     {
         $userId = $user->requireId();
-
         $rules = $this->rules->findForUser($userId);
 
         return new JsonResponse(RuleJson::list(

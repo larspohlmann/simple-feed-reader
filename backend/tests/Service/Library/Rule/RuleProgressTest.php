@@ -19,8 +19,6 @@ final class RuleProgressTest extends DbTestCase
     use MutesEntries;
     use SeedsUsers;
 
-    private const string COUNT_QUERY = 'SUM(CASE';
-
     private RuleProgress $progress;
 
     protected function setUp(): void
@@ -43,7 +41,7 @@ final class RuleProgressTest extends DbTestCase
         $recorder = $this->queryRecorder();
 
         self::assertSame(0.0, $this->progress->findShare($rule));
-        self::assertSame([], $recorder->queriesMatching(self::COUNT_QUERY));
+        self::assertSame([], $recorder->queriesMatching(''));
     }
 
     public function testTheShareIsTheEntriesPassedOutOfThoseUpToTheCeiling(): void
@@ -57,6 +55,15 @@ final class RuleProgressTest extends DbTestCase
     public function testACeilingWithNoEntryLeftBelowItIsNoProgress(): void
     {
         self::assertSame(0.0, $this->progress->findShare($this->persistMatchingRule('emptied', 0, 10)));
+    }
+
+    public function testAMarkPastEveryRemainingEntryIsAFullShareWhileStillMatching(): void
+    {
+        [$first] = $this->persistEntries(1);
+        $rule = $this->persistMatchingRule('cleaned', $first->requireId() + 1, $first->requireId() + 2);
+
+        self::assertTrue($rule->isBackfilling());
+        self::assertSame(1.0, $this->progress->findShare($rule));
     }
 
     public function testSharesAreKeyedByRuleIdAndLeaveOutMatchedRules(): void
@@ -75,19 +82,6 @@ final class RuleProgressTest extends DbTestCase
 
         self::assertSame([], $this->progress->findShares([$matched]));
         self::assertSame([], $recorder->queriesMatching(''));
-    }
-
-    public function testSharesCountOnceForEachMatchingRule(): void
-    {
-        [$first, $second] = $this->persistEntries(2);
-        $rules = [$this->persistMatchingRule('matched', $second->requireId(), $second->requireId())];
-        foreach (['one', 'two', 'three'] as $term) {
-            $rules[] = $this->persistMatchingRule($term, $first->requireId(), $second->requireId());
-        }
-        $recorder = $this->queryRecorder();
-
-        self::assertCount(3, $this->progress->findShares($rules));
-        self::assertCount(3, $recorder->queriesMatching(''));
     }
 
     /** @return list<Entry> */

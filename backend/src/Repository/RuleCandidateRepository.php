@@ -55,9 +55,10 @@ final readonly class RuleCandidateRepository
      */
     public function countEntriesPassed(int $positionEntryId, int $ceilingEntryId): array
     {
+        // `+ 0` keeps SQLite off the rowid range, which reads every wide row; it ignores the hint below.
         $query = $this->entityManager->createQuery(sprintf(
             'SELECT COUNT(e.id) AS total, SUM(CASE WHEN e.id <= :position THEN 1 ELSE 0 END) AS passed'
-            . ' FROM %s e WHERE e.id <= :ceiling',
+            . ' FROM %s e WHERE e.id + 0 <= :ceiling',
             Entry::class,
         ))
             ->setParameter('position', $positionEntryId)

@@ -9,6 +9,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
+use App\Repository\DatabasePlatform;
 use App\Repository\RuleCandidateRepository;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleSliceModel;
@@ -83,7 +84,7 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         self::assertSame(['passed' => 0, 'total' => 0], $this->candidates->countEntriesPassed(0, 0));
     }
 
-    public function testEntriesPassedAreCountedOffTheFeedRootIndex(): void
+    public function testTheEntriesPassedCountCarriesTheFeedRootHint(): void
     {
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
@@ -92,6 +93,25 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         $this->candidates->countEntriesPassed(0, 1);
 
         self::assertCount(1, $recorder->queriesMatching('idx_entry_feed_root) */'));
+    }
+
+    public function testSqliteCountsEntriesPassedOffACoveringIndex(): void
+    {
+        if (DatabasePlatform::isMySql($this->entityManager->getConnection())) {
+            self::markTestSkipped('EXPLAIN QUERY PLAN is SQLite only.');
+        }
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->candidates->countEntriesPassed(0, 1);
+
+        $statements = $recorder->queriesMatching('FROM entry ');
+        self::assertCount(1, $statements);
+        $plan = $this->entityManager->getConnection()->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
+        self::assertIsArray($plan);
+        self::assertIsString($plan['detail']);
+        self::assertStringStartsWith('SCAN e0_ USING COVERING INDEX', $plan['detail']);
     }
 
     public function testTheSpanEndIsReadOffThePrimaryKey(): void
