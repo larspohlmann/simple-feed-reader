@@ -1,0 +1,132 @@
+# A pill offers the posts that arrived while a list is open — design (#3295)
+
+## Intent
+
+While a list is open, posts keep arriving: the worker sweeps the feeds, another device refreshes. Today only the
+sidebar counts move, and the list shows what it loaded. Lars wants "a small overlay at the top which lets me update
+the list", which he "can also close without updating the list".
+
+## What the reader sees
+
+```
+┌ All items  125442                 Refresh  Newest first  All posts  Mark all read ┐
+└───────────────────────────────────────────────────────────────────────────────────┘
+                            ╭───────────────────┬─────╮
+                            │  ↑  12 new posts  │  ✕  │
+                            ╰───────────────────┴─────╯
+   ZDFheute Nachrichten · 1 hr. ago
+   Good News 2026: Das hat euch glücklich gemacht
+```
+
+- The pill hangs under the list header, centred in the list column, over the rows.
+- A tap on "12 new posts" reloads the list and lands at the top.
+- A tap on ✕ hides the pill and leaves the list alone. The pill comes back when more posts arrive, and then counts
+  all the posts the list lacks.
+- It never closes on a timer.
+
+## Look
+
+Lars picked variant A of the visual round, the quiet pill, with the plain rim (not the accent hairline). The mockups
+were injected into the real reader; the sign-off is on the real component.
+
+| Property | Value |
+|---|---|
+| Box | one round-ended box (`--radius-pill`) holding two buttons |
+| Fill | `--surface-2` |
+| Rim | the neutral pill's: `glass-rim.filled(var(--surface-2), var(--border), control)` |
+| Shadow | `0 4px 16px rgb(0 0 0 / 16%)` |
+| Text | `--fs-sm`, `--lh-normal`, `--text-primary`, weight 400 |
+| Show button | `arrow_upward` at `--icon-sm` in `--accent`, `--space-2` before the text; padding `--space-2` block, `--space-4` start, `--space-3` end |
+| Close button | `close` at `--icon-sm` in `--text-muted` at 75 % opacity; padding `--space-2` block, `--space-3` start, `--space-4` end |
+| Divider | 1px `--border` between the two buttons, flat |
+| Place | centred in the list column, `--space-3` below the list header's lower edge |
+| Layer | over the rows, under the list header |
+
+The mockup drew a bare 1px border; the app gives every full border the glass rim, so the pill takes the neutral
+pill's rim. The pill is not an `[appPill]`: that is one word or one action, and this box holds two.
+
+It follows the header's lower edge as the refresh pill does: when the bars retract on a scrolled phone, it rides up
+with them. A coarse pointer keeps the drawn size and gets the `--tap-target` hit area on both buttons.
+
+Not in the mockups, so shown at sign-off as proposals:
+
+- Each button tints on hover (`--text-primary` at 7 %), on links-and-buttons terms as the `filled` pill does.
+- The pill drops in from under the header on `--spring` and leaves on a plain 0.15 s fade; no motion under
+  `prefers-reduced-motion`.
+
+## Behaviour
+
+- **Which lists:** every time-ordered list on the route: All items, one feed, a tag, a group, a network, Favorites,
+  Kept, labels, Shared, Liked, Viewed, Your stream, the saved searches and one saved search; in the list layout and
+  both magazine layouts. Not For you, Trending, a Trending story's page, notifications or search results.
+- **Only newest first.** In oldest-first order new posts join the far end, where paging reaches them.
+- **Only a list that shows rows.** An empty list already reloads itself when its count rises (`EmptyListReload`).
+- **What counts as new:** a row of the fresh first page that holds a post with a higher id than every post the list
+  shows. Ids rise with arrival, so a post that merely moved onto the first page (because the reader read others) is
+  not counted, and an old post favourited on another device is not one either.
+- **The count** is rows. A fresh page full of new rows with more behind it reads "100+ new posts".
+- **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows,
+  the tab is hidden or the reader is offline.
+- **Gone after** any reload of the list or a switch to another list.
+- **Accessibility:** the box is a polite status region, as the toast is. The show button's name is its text; the
+  close button is named "Dismiss".
+
+## Detection
+
+The reader already reads the static change marker every 30 seconds for the sidebar counts (#720); the refresh moves
+it on a real import. When the marker has moved since the list loaded, the reader fetches the list's first page again,
+with the request the list itself makes, and compares it with the rows on screen.
+
+- No request while nothing was imported. On the dev stack the marker moved once in several minutes.
+- A first page is about 38 KB on the wire (188 KB of JSON). The main lists come from the list cache, which the worker
+  rebuilds within a minute of an import.
+- The page read is used for counting only. A tap reloads the list through the one path every reload takes.
+- A failed read shows nothing; the next move of the marker reads again.
+
+## Approaches
+
+1. **Read the first page again (chosen).** Frontend only, the same for every list, the count capped at the page size.
+   Costs a page download per import while the list is on screen.
+2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
+   saved searches, Your stream) on both database engines.
+3. **The sidebar's unread counts.** No request at all, but reading lowers those counts while arrivals raise them, so
+   the pill could not carry a number.
+
+Lars chose 1 for the small amount of code and because one rule covers every list.
+
+## Wording
+
+| | several | one | a full page |
+|---|---|---|---|
+| en | `{{count}} new posts` | `1 new post` | `{{count}}+ new posts` |
+| de | `{{count}} neue Beiträge` | `1 neuer Beitrag` | `{{count}}+ neue Beiträge` |
+| fr | `{{count}} nouveaux articles` | `1 nouvel article` | `{{count}}+ nouveaux articles` |
+| es | `{{count}} entradas nuevas` | `1 entrada nueva` | `{{count}}+ entradas nuevas` |
+
+The nouns are the ones the "All posts" switch uses in each language. The close button reuses `reader.dismiss`.
+
+## Decided by Lars
+
+Variant A; the plain rim; reading the first page again; a tap reloads and jumps to the top; all time-ordered lists.
+
+## My calls, to confirm at sign-off
+
+Newest-first only; rows as the unit and "100+"; the pill returns after ✕ when more arrive; what hides it; the hover
+tint and the motion; the wording.
+
+## Non-goals
+
+- No backend change, no new endpoint, no new dependency.
+- The list never reloads on its own while it shows rows.
+- No setting to turn the pill off.
+- The fresh page is not swapped in; it is thrown away once counted.
+
+## Framework check
+
+**Installed:** using `rxResource` (`@angular/core/rxjs-interop`, public API since 22.0) for the read: it runs a
+request per change of its params and cancels the one still out, which is the whole job. Using the existing marker
+poll, `injectTabHidden`, `injectOffline`, `animate.enter`/`animate.leave`, Transloco and the `tap-target` and
+`glass-rim` mixins. The CDK overlay and the `ToastService` do not fit: the toast is one slot at the foot of the
+viewport, and this pill belongs to the list column and moves with its header.
+**Not installed:** nothing applies; no package tells a list that its server copy moved, and the app has no push
+channel to hang one on.
