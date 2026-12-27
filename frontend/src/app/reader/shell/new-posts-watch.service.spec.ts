@@ -36,6 +36,8 @@ describe('NewPostsWatch (#3295)', () => {
   const offline = signal(false);
   const preferencesReady = signal(true);
   let readPage: jest.Mock<Observable<ListPage>, [EntryQuery]>;
+  const prepend = jest.fn();
+  const reload = jest.fn();
   let watch: NewPostsWatch;
 
   /** Runs the effects, then lets a read that answered at once land: a resource takes its answer in a microtask. */
@@ -86,10 +88,12 @@ describe('NewPostsWatch (#3295)', () => {
     offline.set(false);
     preferencesReady.set(true);
     readPage = jest.fn<Observable<ListPage>, [EntryQuery]>(() => of(pageOf(7, 6, 5)));
+    prepend.mockClear();
+    reload.mockClear();
     TestBed.configureTestingModule({
       providers: [
         NewPostsWatch,
-        ...provideRouteListForTest({ items, loading, loadedAt }, selection),
+        ...provideRouteListForTest({ items, loading, loadedAt, prepend, reload }, selection),
         ...provideConnectivityForTest(offline),
         { provide: ListArrivals, useValue: { mark: arrivalMark } },
         { provide: ReaderApi, useValue: { entries: readPage } },
@@ -401,6 +405,41 @@ describe('NewPostsWatch (#3295)', () => {
     expect(readPage).toHaveBeenCalledTimes(1);
     expect(pending).toEqual({ count: 2, more: false });
     expect(watch.pending()).toBe(pending);
+  });
+
+  describe('showing the posts (#3300)', () => {
+    it('puts them above the list, as of when their page was read', async () => {
+      jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
+      await settle();
+      await moveMark();
+      await elapse(20_000);
+
+      watch.show();
+
+      expect(prepend.mock.calls).toEqual([[rows(7, 6), '2026-12-27T14:00:00Z']]);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('loads the list anew when they fill the page, which would leave a gap below them', async () => {
+      readPage.mockReturnValue(of(pageOf(9, 8, 7)));
+      await settle();
+      await moveMark();
+      expect(watch.pending()).toEqual({ count: 3, more: true });
+
+      watch.show();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(prepend).not.toHaveBeenCalled();
+    });
+
+    it('does nothing with none on offer', async () => {
+      await settle();
+
+      watch.show();
+
+      expect(prepend).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the count while a newer read is out', async () => {

@@ -15,13 +15,22 @@ export type VisitBlock = { kind: 'since-last-visit' } | { kind: 'before-last-vis
 export const SINCE_VISIT_BLOCK: VisitBlock = { kind: 'since-last-visit' };
 export const BEFORE_VISIT_BLOCK: VisitBlock = { kind: 'before-last-visit' };
 
+/** Under the posts last put above the list, where the rows that stood there before begin (#3300). */
+export interface EarlierPostsBlock {
+  kind: 'earlier-posts';
+}
+
+export const EARLIER_POSTS_BLOCK: EarlierPostsBlock = { kind: 'earlier-posts' };
+
+export type DividerBlock = RunHeaderBlock | VisitBlock | EarlierPostsBlock;
+
 /** What the magazine branch actually renders: planner blocks plus dividers. */
-export type ListBlock = MagazineBlock | RunHeaderBlock | VisitBlock;
+export type ListBlock = MagazineBlock | DividerBlock;
 
 /** A block's identity across re-plans: a divider by what it marks, a block by its first entry. */
 export function listBlockKey(block: ListBlock): string {
   if (block.kind === 'run-header') return `run-header:${block.generatedAt}`;
-  if (isVisitBlock(block)) return block.kind;
+  if (isDivider(block)) return block.kind;
   return block.kind === 'group'
     ? `g${block.subscriptionId}:${block.entries[0].id}`
     : `${block.kind}:${block.entry.id}`;
@@ -37,8 +46,8 @@ export function marksVisit(markers: ({ kind: string } | null)[]): boolean {
   return kinds.includes('since-last-visit') && kinds.includes('before-last-visit');
 }
 
-function isDivider(block: ListBlock): block is RunHeaderBlock | VisitBlock {
-  return block.kind === 'run-header' || isVisitBlock(block);
+function isDivider(block: ListBlock): block is DividerBlock {
+  return block.kind === 'run-header' || block.kind === 'earlier-posts' || isVisitBlock(block);
 }
 
 /** `blocks` minus the hidden ids, applied to the planner's OUTPUT so nothing
@@ -69,10 +78,12 @@ function blockWithout(block: ListBlock, hidden: ReadonlySet<number>): ListBlock[
   return entries.length === block.entries.length ? [block] : [{ ...block, entries }];
 }
 
-/** A divider goes once nothing is left below it, and the visit's pair once either one goes. */
+/** A divider goes once nothing is left below it, the earlier posts' once nothing is above it, and the visit's pair once
+ *  either one goes. */
 function withoutEmptyRuns(blocks: ListBlock[]): ListBlock[] {
   const kept = blocks.filter((block, index) => {
     if (!isDivider(block)) return true;
+    if (block.kind === 'earlier-posts' && index === 0) return false;
     const next = blocks[index + 1];
     return next !== undefined && !isDivider(next);
   });

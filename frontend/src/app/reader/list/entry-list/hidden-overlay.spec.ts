@@ -1,6 +1,7 @@
 import {
   BEFORE_VISIT_BLOCK,
   blocksWithout,
+  EARLIER_POSTS_BLOCK,
   groupMembersWithout,
   ListBlock,
   SINCE_VISIT_BLOCK,
@@ -32,6 +33,16 @@ describe('blocksWithout', () => {
     };
     expect(blocksWithout([group], new Set([1]))).toEqual([{ ...group, entries: [entry(2)] }]);
     expect(blocksWithout([group], new Set([1, 2]))).toEqual([]);
+  });
+
+  it('drops the earlier posts divider once every block above it is hidden', () => {
+    const blocks = [compact(3), EARLIER_POSTS_BLOCK, compact(2), compact(1)];
+    expect(blocksWithout(blocks, new Set([3]))).toEqual([compact(2), compact(1)]);
+    expect(blocksWithout(blocks, new Set([2]))).toEqual([
+      compact(3),
+      EARLIER_POSTS_BLOCK,
+      compact(1),
+    ]);
   });
 
   it('drops a run divider once every block of its run is hidden', () => {

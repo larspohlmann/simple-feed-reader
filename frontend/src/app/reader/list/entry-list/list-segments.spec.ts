@@ -1,4 +1,4 @@
-import { BEFORE_VISIT_BLOCK, SINCE_VISIT_BLOCK } from './hidden-overlay';
+import { BEFORE_VISIT_BLOCK, EARLIER_POSTS_BLOCK, SINCE_VISIT_BLOCK } from './hidden-overlay';
 import { ListSegment, SegmentMarks, segmentList, segmentsWithout } from './list-segments';
 import { EntryDto } from '../../models';
 import { leadOf } from '../../state/list-item';
@@ -16,7 +16,38 @@ const marks = (over: Partial<SegmentMarks> = {}): SegmentMarks => ({
   showsRunHeader: () => false,
   newSinceVisitIds: new Set(),
   newestFirst: true,
+  arrivedBatches: [],
   ...over,
+});
+
+describe('segmentList with posts put above the list (#3300)', () => {
+  const items = [entry(6), entry(5), entry(4), entry(2), entry(1)];
+  const batches = [new Set([6, 5]), new Set([4])];
+
+  it('gives each batch a segment and parts the latest from the rest', () => {
+    const segments = segmentList(items, marks({ arrivedBatches: batches }));
+
+    expect(ids(segments)).toEqual([[6, 5], [4], [2, 1]]);
+    expect(dividers(segments)).toEqual([null, EARLIER_POSTS_BLOCK, null]);
+    expect(segments.map((segment) => segment.arrived)).toEqual([true, true, false]);
+  });
+
+  it('keeps the key of what stood there before, so its rows stay mounted', () => {
+    const [loaded] = segmentList(items.slice(3), marks());
+    const segments = segmentList(items, marks({ arrivedBatches: batches }));
+
+    expect(segments[2].key).toBe(loaded.key);
+    expect(new Set(segments.map((segment) => segment.key)).size).toBe(3);
+  });
+
+  it('draws no divider with nothing on one side of it', () => {
+    const segments = segmentList(items, marks({ arrivedBatches: batches }));
+
+    expect(dividers(segmentsWithout(segments, new Set([6, 5])))).toEqual([null, null]);
+    expect(
+      dividers(segmentList(items.slice(0, 2), marks({ arrivedBatches: [batches[0]] }))),
+    ).toEqual([null]);
+  });
 });
 
 describe('segmentList', () => {
@@ -81,7 +112,7 @@ describe('segmentList', () => {
     const entries = [entry(1), entry(2)];
 
     expect(segmentList(entries, marks())).toEqual([
-      { key: 'head:0', divider: null, items: entries },
+      { key: 'head:0', divider: null, items: entries, arrived: false },
     ]);
   });
 });

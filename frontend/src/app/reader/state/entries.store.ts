@@ -17,7 +17,7 @@ import { accountSignal, onIdentityChange } from '../../core/auth/session-identit
 import { ReaderApi } from '../reader-api';
 import { EntryDetailDto, EntryDto, EntryQuery, EntryStatePatch } from '../models';
 import { ExclusionSurface, SURFACE_DESCRIPTOR } from '../feed-exclusions';
-import { ListItem, entriesOf } from './list-item';
+import { ListItem, entriesOf, leadOf } from './list-item';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
@@ -65,6 +65,9 @@ export class EntriesStore {
   readonly loadingMore = accountSignal(false);
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
+  private readonly batches = accountSignal<readonly ReadonlySet<number>[]>([]);
+  /** The lead ids of each batch put above the loaded list since, the latest first (#3300). */
+  readonly arrivedBatches = this.batches.asReadonly();
   /** Where the first page came from and how long it took; a later page never replaces it. */
   readonly listDebug = accountSignal<ListDebug | null>(null);
   private readonly searchMatches = new MatchedWords();
@@ -104,6 +107,7 @@ export class EntriesStore {
     this.listRequest = this.firstPage(query).subscribe({
       next: ({ page, stored }) => {
         const held = this.rows.cached(page.items);
+        this.batches.set([]);
         this.keep(held, this.unlisted());
         const ids = held.flatMap((item) => item.ids);
         if (stored) this.adoptStoredStates(page, ids);
@@ -187,6 +191,16 @@ export class EntriesStore {
   withMutatingCue<T>(mutation$: Observable<T>): Observable<T> {
     this.mutating.set(true);
     return mutation$.pipe(finalize(() => this.mutating.set(false)));
+  }
+
+  /** Puts `items`, read at `readAt`, above the list as it stands. A row below that shows one of their entries goes. */
+  prepend(items: readonly ListItem[], readAt: string): void {
+    const arrived = this.cachedWithState(items);
+    const arrivedIds = new Set(arrived.flatMap((item) => item.ids));
+    const others = this.heldItems().filter((item) => !item.ids.some((id) => arrivedIds.has(id)));
+    this.batches.update((batches) => [new Set(items.map((item) => leadOf(item).id)), ...batches]);
+    this.keep([...arrived, ...others], this.unlisted());
+    this.loadedAt.set(readAt);
   }
 
   loadMore(): void {

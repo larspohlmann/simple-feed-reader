@@ -149,9 +149,18 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   await expect(row(page, 32)).toHaveCount(0);
   expect(await pageScrollY(page)).toBe(600);
 
+  let listLoads = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/entries') listLoads++;
+  });
   await showButton(page, '2 new posts').click();
 
   await expect(row(page, 32)).toBeInViewport();
+  const divider = page.locator('app-list-divider');
+  await expect(divider).toHaveText('Earlier posts');
+  expect((await boxOf(divider)).y).toBeGreaterThan((await boxOf(row(page, 31))).y);
+  expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
+  expect(listLoads).toBe(0);
   await expect(pill(page)).toHaveCount(0);
   await expect.poll(() => pageScrollY(page)).toBe(0);
 });

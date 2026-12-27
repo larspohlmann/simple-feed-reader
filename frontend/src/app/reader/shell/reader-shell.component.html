@@ -226,6 +226,7 @@
           [titleLead]="routeState.searchedFromArticle() ? searchBack : null"
           [cornerTrailing]="sidebarCorner"
           [newPosts]="newPosts.pending()"
+          [arrivedBatches]="routeList.entries.arrivedBatches()"
           (loadMore)="routeList.entries.loadMore()"
           (retry)="routeList.entries.retry()"
           (dismiss)="routeList.entries.dismissError()"
@@ -234,7 +235,7 @@
           (orderChange)="listOrder.set(current, $event)"
           (markAboveRead)="onMarkAboveRead($event)"
           (refresh)="refresh.refreshScoped()"
-          (showNewPosts)="routeList.entries.reload()"
+          (showNewPosts)="newPosts.show()"
           (dismissNewPosts)="newPosts.dismiss()"
         />
       }

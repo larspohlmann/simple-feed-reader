@@ -133,6 +133,8 @@ export class EntryListComponent {
   readonly undoOffers = input<ReadonlyMap<number, UndoOffer>>(new Map());
   /** On a followed story, the rows that joined since the last visit, drawn between "Since your last visit" and "Before your last visit". */
   readonly newSinceVisitIds = input<ReadonlySet<number>>(new Set());
+  /** The lead ids of each batch put above the loaded list, the latest first. */
+  readonly arrivedBatches = input<readonly ReadonlySet<number>[]>([]);
 
   readonly loading = input.required<boolean>();
   readonly mutating = input(false);
@@ -256,6 +258,7 @@ export class EntryListComponent {
     leavingIds: this.leavingIds,
     undoOffers: this.undoOffers,
     newSinceVisitIds: this.newSinceVisitIds,
+    arrivedBatches: this.arrivedBatches,
   });
 
   /** A new search's rows would answer another list, so placeholders stand in for them. */
@@ -402,7 +405,7 @@ export class EntryListComponent {
     this.scrolling.landAtTop();
   }
 
-  /** A reload lands at the remembered offset, so the list forgets its own first. */
+  /** The posts join above the rows, or a reload lands at the remembered offset: the list goes to its top first. */
   onShowNewPosts(): void {
     this.scrolling.landAtTop();
     this.header()?.focusTitle();

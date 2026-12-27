@@ -152,6 +152,8 @@
             class="before-last-visit"
             [label]="'reader.beforeLastVisit' | transloco"
           />
+        } @else if (b.kind === 'earlier-posts') {
+          <app-list-divider class="earlier-posts" [label]="'reader.earlierPosts' | transloco" />
         } @else {
           @let entry = singleEntry(b);
           <ng-container *ngTemplateOutlet="undoSlot; context: { $implicit: entry }" />
@@ -198,6 +200,8 @@
               class="since-last-visit"
               [label]="'reader.sinceLastVisit' | transloco"
             />
+          } @else if (divider.kind === 'earlier-posts') {
+            <app-list-divider class="earlier-posts" [label]="'reader.earlierPosts' | transloco" />
           } @else {
             <app-list-divider
               class="before-last-visit"
