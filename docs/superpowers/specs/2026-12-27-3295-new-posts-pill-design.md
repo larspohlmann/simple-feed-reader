@@ -65,8 +65,8 @@ Not in the mockups, so shown at sign-off as proposals:
   as a rule not counted, nor is an old post favourited on another device; the third limit under Detection is the
   exception.
 - **The count** is rows. A fresh page full of new rows with more behind it reads "100+ new posts".
-- **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows,
-  the tab is hidden or the reader is offline.
+- **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows
+  or the reader is offline.
 - **Gone after** any reload of the list or a switch to another list.
 - **Closed means closed for the stay.** However many posts arrive, the pill stays away through a reload, a refresh, a
   change of order or of the unread switch, and an article opened over the list; the reader reads no page meanwhile.
@@ -88,11 +88,11 @@ list itself makes, and compares it with the rows on screen. The first counts to 
 
 The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
 minute; measured, the new posts showed up about a minute after the import. So the reader reads the page at once, and
-once more 90 seconds later. A further change starts both reads over; a load of the list, a refresh, a hidden tab, going
-offline or closing the pill cancels them. A change seen in a hidden tab is read when the tab returns.
+once more 90 seconds later. A further change starts both reads over; a load of the list, a refresh, going offline or
+closing the pill cancels them. A hidden tab reads until it has found posts, for its icon's dot (#3299); what arrives
+after that is read when the reader is back.
 
-- An import that adds nothing to the open list costs no request; one that does costs at most two while the tab stays
-  in view. Until the list is loaded again, each return to the tab reads anew.
+- An import that adds nothing to the open list costs no request; one that does costs at most two.
 - The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, and counts that land after the list
   on a manual refresh move either trigger. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).

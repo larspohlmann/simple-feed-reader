@@ -1,13 +1,27 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FaviconUnseenDot } from './favicon-unseen-dot.service';
+import { NewPosts } from '../state/new-posts';
+import { FaviconDot } from './favicon-dot.service';
+import { NewPostsWatch } from './new-posts-watch.service';
 import {
   provideFeatureCountStubs,
   stubNotificationCount,
 } from '../../../testing/feature-count-testing';
 
 const PLAIN_HREFS = ['favicon.ico?v=7', 'favicon-32.png?v=7', 'favicon.svg?v=7'];
+const NOTIFICATION_HREFS = [
+  'favicon-unseen-32.png?v=1',
+  'favicon-unseen-32.png?v=1',
+  'favicon-unseen.svg?v=1',
+];
+const NEW_POSTS_HREFS = [
+  'favicon-new-posts-32.png?v=1',
+  'favicon-new-posts-32.png?v=1',
+  'favicon-new-posts.svg?v=1',
+];
 
-describe('FaviconUnseenDot', () => {
+describe('FaviconDot', () => {
+  const pending = signal<NewPosts | null>(null);
   let notifications: ReturnType<typeof stubNotificationCount>;
 
   function setUnseen(unseenCount: number): void {
@@ -28,10 +42,15 @@ describe('FaviconUnseenDot', () => {
         '<link rel="icon" type="image/svg+xml" href="favicon.svg?v=7" />',
     );
     notifications = stubNotificationCount();
+    pending.set(null);
     TestBed.configureTestingModule({
-      providers: [FaviconUnseenDot, provideFeatureCountStubs({ notifications })],
+      providers: [
+        FaviconDot,
+        provideFeatureCountStubs({ notifications }),
+        { provide: NewPostsWatch, useValue: { pending } },
+      ],
     });
-    TestBed.inject(FaviconUnseenDot);
+    TestBed.inject(FaviconDot);
   });
 
   afterEach(() => {
@@ -48,11 +67,28 @@ describe('FaviconUnseenDot', () => {
     setUnseen(2);
     TestBed.tick();
 
-    expect(iconHrefs()).toEqual([
-      'favicon-unseen-32.png?v=1',
-      'favicon-unseen-32.png?v=1',
-      'favicon-unseen.svg?v=1',
-    ]);
+    expect(iconHrefs()).toEqual(NOTIFICATION_HREFS);
+  });
+
+  it('shows the new posts icons while new posts wait in the list (#3299)', () => {
+    pending.set({ count: 2, more: false });
+    TestBed.tick();
+    expect(iconHrefs()).toEqual(NEW_POSTS_HREFS);
+
+    pending.set(null);
+    TestBed.tick();
+    expect(iconHrefs()).toEqual(PLAIN_HREFS);
+  });
+
+  it('shows an unseen notification ahead of waiting posts', () => {
+    pending.set({ count: 2, more: false });
+    setUnseen(1);
+    TestBed.tick();
+    expect(iconHrefs()).toEqual(NOTIFICATION_HREFS);
+
+    setUnseen(0);
+    TestBed.tick();
+    expect(iconHrefs()).toEqual(NEW_POSTS_HREFS);
   });
 
   it('restores the plain icons once everything is seen', () => {

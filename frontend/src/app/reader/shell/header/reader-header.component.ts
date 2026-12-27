@@ -32,7 +32,7 @@ import { pluralKey } from '../../../core/i18n/plural-key';
 import { LayoutService } from '../../layout.service';
 import { TagDto } from '../../models';
 import { selectionQueryParams } from '../../query/selection-params';
-import { FaviconUnseenDot } from '../favicon-unseen-dot.service';
+import { FaviconDot } from '../favicon-dot.service';
 import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { OfflinePillComponent } from '../../../offline/offline-pill/offline-pill.component';
 import { injectOffline } from '../../../offline/connectivity.service';
@@ -62,7 +62,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
   ],
   templateUrl: './reader-header.component.html',
   styleUrl: './reader-header.component.scss',
-  providers: [FaviconUnseenDot],
+  providers: [FaviconDot],
 })
 export class ReaderHeaderComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
@@ -110,7 +110,7 @@ export class ReaderHeaderComponent {
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly notificationCount = inject(NotificationCountStore);
-  private readonly faviconDot = inject(FaviconUnseenDot);
+  private readonly faviconDot = inject(FaviconDot);
   protected readonly unseenNotifications = this.notificationCount.unseenNetworks;
   protected readonly unseenTotal = this.notificationCount.unseenTotal;
   protected readonly badgeText = computed(() => badgeCount(this.unseenTotal()));

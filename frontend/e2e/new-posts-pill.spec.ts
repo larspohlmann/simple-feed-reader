@@ -18,6 +18,7 @@ const SHOWN_ENTRIES = 30;
 const PAGE_SIZE = 100;
 const POLL_TICK_MS = 31_000;
 const CACHE_CATCH_UP_MS = 90_000;
+const HIDDEN_POLL_MS = 5 * 60_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
@@ -109,6 +110,14 @@ const strip = (page: Page) => page.locator('.new-posts');
 const pill = (page: Page) => strip(page).locator('app-new-posts-pill [role="status"]');
 const showButton = (page: Page, name: string) =>
   pill(page).getByRole('button', { name, exact: true });
+const setVisibility = (page: Page, state: DocumentVisibilityState) =>
+  page.evaluate((visibilityState) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibilityState,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
 const tick = (page: Page) => page.clock.runFor(POLL_TICK_MS);
 
 /** How many times the browser has asked for the list since the call. */
@@ -236,4 +245,22 @@ test('fits a narrow phone', async ({ page }) => {
   await expect(showButton(page, '100+ new posts')).toBeVisible();
   expect((await boxOf(pill(page))).x).toBeGreaterThanOrEqual(16);
   expect(await rightEdge(pill(page))).toBeLessThanOrEqual(304);
+});
+
+test('dots the icon of a hidden tab until the posts are loaded (#3299)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  await openList(page);
+  const icon = page.locator('link[rel="icon"][type="image/svg+xml"]');
+  await expect(icon).toHaveAttribute('href', /^favicon\.svg/);
+
+  await setVisibility(page, 'hidden');
+  list.arrive(2);
+  await page.clock.runFor(HIDDEN_POLL_MS + 1_000);
+  await expect(icon).toHaveAttribute('href', /^favicon-new-posts\.svg/);
+  expect((await page.request.get('/favicon-new-posts.svg')).ok()).toBe(true);
+  expect((await page.request.get('/favicon-new-posts-32.png')).ok()).toBe(true);
+
+  await setVisibility(page, 'visible');
+  await showButton(page, '2 new posts').click();
+  await expect(icon).toHaveAttribute('href', /^favicon\.svg/);
 });

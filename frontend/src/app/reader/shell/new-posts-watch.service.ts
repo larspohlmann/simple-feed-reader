@@ -1,6 +1,6 @@
-import { Injectable, NgZone, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Injectable, NgZone, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, concat, defer } from 'rxjs';
+import { EMPTY, Observable, catchError, concat, defer, tap } from 'rxjs';
 import { injectTabHidden } from '../../core/tab-visibility';
 import { injectOffline } from '../../offline/connectivity.service';
 import { ListPreferences } from '../list/list-preferences.service';
@@ -20,6 +20,11 @@ interface ListState {
   readonly selection: Selection;
   readonly loading: boolean;
   readonly arrivalMark: number;
+}
+
+interface ReadRequest {
+  readonly arrivals: number | undefined;
+  readonly hasEnough: boolean;
 }
 
 interface PageRead {
@@ -66,17 +71,28 @@ export class NewPostsWatch {
       watchesNewPosts(this.list.selection()) &&
       this.list.entries.items().length > 0 &&
       !this.refresh.running() &&
-      !this.tabHidden() &&
       !this.offline(),
   );
 
-  private readonly firstPage = rxResource({
-    params: () => {
+  private readonly lastReadFoundPosts = signal(false);
+
+  /** The arrivals the page is read for. A hidden tab that has found posts keeps to those until the reader is back. */
+  private readonly arrivalsRead = linkedSignal<ReadRequest, number | undefined>({
+    source: () => {
       // Both are read ahead of the rest: unread, they miss a change taken back, or a list left and returned to.
       const arrivals = this.arrivalsSeen();
       const closed = this.closed();
-      return arrivals > 0 && !closed && this.mayRead() ? arrivals : undefined;
+      return {
+        arrivals: arrivals > 0 && !closed && this.mayRead() ? arrivals : undefined,
+        hasEnough: this.tabHidden() && this.lastReadFoundPosts(),
+      };
     },
+    computation: ({ arrivals, hasEnough }, previous) =>
+      hasEnough && arrivals !== undefined ? (previous?.value ?? arrivals) : arrivals,
+  });
+
+  private readonly firstPage = rxResource({
+    params: () => this.arrivalsRead(),
     stream: () => this.readNowAndOnceCacheCaughtUp(),
   });
 
@@ -106,7 +122,10 @@ export class NewPostsWatch {
 
   private readNowAndOnceCacheCaughtUp(): Observable<ListPage> {
     const query = queryFromSelection(this.list.selection())!;
-    const page = defer(() => this.api.entries(query)).pipe(catchError(() => EMPTY));
+    const page = defer(() => this.api.entries(query)).pipe(
+      tap((read) => this.lastReadFoundPosts.set(findNewPosts(read, this.newestShownId()) !== null)),
+      catchError(() => EMPTY),
+    );
     return concat(page, this.waitForListCache(), page);
   }
 

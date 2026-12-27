@@ -197,11 +197,6 @@ describe('NewPostsWatch (#3295)', () => {
       await expectNoReadUntil(() => refreshing.set(false));
     });
 
-    it('in a hidden tab', async () => {
-      setVisibility('hidden');
-      await expectNoReadUntil(() => setVisibility('visible'));
-    });
-
     it('offline', async () => {
       offline.set(true);
       await expectNoReadUntil(() => offline.set(false));
@@ -213,16 +208,88 @@ describe('NewPostsWatch (#3295)', () => {
     });
   });
 
-  it('keeps a change made in a hidden tab', async () => {
+  it('keeps a change made offline', async () => {
     await settle();
-    setVisibility('hidden');
+    offline.set(true);
     await moveMark(58);
     await moveMark(57);
     expect(readPage).not.toHaveBeenCalled();
 
-    setVisibility('visible');
+    offline.set(false);
     await settle();
 
+    expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  describe('in a hidden tab (#3299)', () => {
+    beforeEach(async () => {
+      await settle();
+      setVisibility('hidden');
+    });
+
+    it('finds the posts that arrive', async () => {
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+      expect(readPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks no further once it has found some, until the reader is back', async () => {
+      await moveMark();
+      await moveMark();
+      await moveMark();
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+
+      readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
+      setVisibility('visible');
+      await settle();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 3, more: false });
+    });
+
+    it('goes on looking while it has found none', async () => {
+      readPage.mockReturnValueOnce(of(pageOf(5, 4, 3)));
+      await moveMark();
+      expect(watch.pending()).toBeNull();
+
+      await moveMark();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('reads nothing on the return when nothing more arrived', async () => {
+      await moveMark();
+
+      setVisibility('visible');
+      await settle();
+
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('looks again after a load, whatever it found before', async () => {
+      await moveMark();
+      await reloadList('load-2');
+      expect(watch.pending()).toBeNull();
+
+      await moveMark();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+  });
+
+  it('holds the count when the tab hides', async () => {
+    await settle();
+    await moveMark();
+
+    setVisibility('hidden');
+    await settle();
+
+    expect(watch.pending()).toEqual({ count: 2, more: false });
     expect(readPage).toHaveBeenCalledTimes(1);
   });
 
@@ -257,14 +324,14 @@ describe('NewPostsWatch (#3295)', () => {
       expect(readPage).toHaveBeenCalledTimes(1);
     });
 
-    it('is dropped when the tab hides', async () => {
+    it('goes out in a tab that has hidden meanwhile', async () => {
       await settle();
       await moveMark();
 
       setVisibility('hidden');
       await elapse(LIST_CACHE_CATCH_UP_MS);
 
-      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(readPage).toHaveBeenCalledTimes(2);
     });
 
     it('starts over on a further change', async () => {
