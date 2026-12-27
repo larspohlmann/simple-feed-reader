@@ -52,6 +52,7 @@ final readonly class TrendingStoryPage
         $page['entries'] = array_map(
             static fn (array $entry, EntryListRow $row): array => $entry + [
                 'joinedAt' => $result->joinedAtByEntry[$row->entry->requireId()]->format(\DateTimeInterface::ATOM),
+                'effectiveAt' => $row->entry->getEffectiveDate()->format(\DateTimeInterface::ATOM),
             ],
             $page['entries'],
             $result->rows,

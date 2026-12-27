@@ -4,7 +4,6 @@ import { accountSignal } from '../../core/auth/session-identity';
 import { ListContext } from './list-context';
 import { LandedList } from './landed-list';
 import { StoryUnreadStore } from './story-unread.store';
-import { publishedOrCreated } from '../format';
 import { EntryDto } from '../models';
 import { StoryCard } from '../trending/trending.models';
 
@@ -41,10 +40,10 @@ export class OpenStory {
   }
 
   /** Whether the entry is from the 2 hours whose new sources make the story rise (#3306). */
-  isOfTheRise(entry: Pick<EntryDto, 'publishedAt' | 'createdAt'>): boolean {
+  isOfTheRise({ effectiveAt }: Pick<EntryDto, 'effectiveAt'>): boolean {
     const card = this.landedStory()?.card;
-    if (!card?.rising) return false;
-    return Date.parse(publishedOrCreated(entry)) >= Date.parse(card.newSourcesSince);
+    if (!card?.rising || effectiveAt === undefined) return false;
+    return Date.parse(effectiveAt) >= Date.parse(card.newSourcesSince);
   }
 
   private storyOf(id: number): LandedStory | null {

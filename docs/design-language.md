@@ -559,12 +559,13 @@ above the hero) and dates, a synopsis centred like the story page's when
 expanded (#3106), and the counts and actions on one centred line. A title that
 would take more than three lines steps down to `--fs-xl`, to `--fs-title` and at
 last to `--fs-title-sm`, where it wraps on, uncut ([`[appFitTitle]`](#appfittitle-sharedfit-title-3287)). A rising
-story wears a filled `--warning` flame in place of its glyph, in the list
-layout and on its own page too (#3306), with "Rising" as its tooltip (#3279),
+story wears a filled `--warning` flame in place of its glyph, in every
+layout and on the story's own page (#3306), with "Rising" as its tooltip (#3279),
 and says why right after its sources: "+4 in 2 h" in the flame's `--warning`,
 the sources first seen in the last 2 hours, its tooltip the full sentence (#3287). On the story's own page every
-post published in those 2 hours shows its time in `--warning` too, in the list row and on every magazine card
-(`injectIsRisingPost`, #3306); source, separator and unread dot keep their colours. In every layout the counts and the
+post from those 2 hours shows its time in `--warning` too, in the list row and on every magazine card
+(`injectIsRisingPost`, #3306), judged by the effective date the count uses, not the published one; source,
+separator and unread dot keep their colours. In every layout the counts and the
 actions share one line, also once a follow adds the envelope: where they do not fit,
 "Last 24 h:" shortens to "24h" (#3279), and where that is not enough, sources and
 shares keep only glyph and number, and at last "24h" goes too (#3287). "+4 in 2 h"

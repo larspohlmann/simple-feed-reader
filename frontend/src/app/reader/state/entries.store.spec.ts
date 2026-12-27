@@ -231,7 +231,11 @@ describe('EntriesStore', () => {
 
     it("keeps what only a list sends with a row, its copies' grouping included, when the other list reloads it", () => {
       landStory(other, [
-        entry(7, { joinedAt: '2026-11-18T10:00:00+00:00', duplicates: [entry(8)] }),
+        entry(7, {
+          joinedAt: '2026-11-18T10:00:00+00:00',
+          effectiveAt: '2026-11-18T09:00:00+00:00',
+          duplicates: [entry(8)],
+        }),
       ]);
 
       land(store, [entry(7, { title: 'Newer' })]);
@@ -240,9 +244,11 @@ describe('EntriesStore', () => {
       expect(other.entry(7)).toMatchObject({
         title: 'Newer',
         joinedAt: '2026-11-18T10:00:00+00:00',
+        effectiveAt: '2026-11-18T09:00:00+00:00',
         duplicates: [expect.objectContaining({ id: 8, isHidden: true })],
       });
       expect(store.entry(7)?.joinedAt).toBeUndefined();
+      expect(store.entry(7)?.effectiveAt).toBeUndefined();
       expect(store.entry(7)?.duplicates).toBeUndefined();
     });
 

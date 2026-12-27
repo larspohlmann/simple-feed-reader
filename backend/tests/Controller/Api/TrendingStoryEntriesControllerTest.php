@@ -559,6 +559,29 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         );
     }
 
+    public function testARowCarriesTheDateTheNewSourcesAreCountedBy(): void
+    {
+        $reader = $this->signInAsOwner('story-list-effective-at@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $fetchedLate = $this->fixtures->entry($alpha, 'Published before the rise', '2031-05-14 08:10:00');
+        $fetchedLate->setPublishedAt(new \DateTimeImmutable('2031-05-14 07:50:00'));
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
+            [$fetchedLate, 'alpha.example'],
+            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
+            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
+        ]);
+
+        $page = $this->page($story);
+        $entries = $this->entries($page);
+
+        self::assertSame(3, self::riseOf($page['story'])['newSourceCount']);
+        self::assertSame(
+            ['2031-05-14T09:00:00+00:00', '2031-05-14T08:30:00+00:00', '2031-05-14T08:10:00+00:00'],
+            array_column($entries, 'effectiveAt'),
+        );
+        self::assertSame('2031-05-14T07:50:00+00:00', $entries[2]['publishedAt']);
+    }
+
     public function testAStoryWithoutThreeNewSourcesIsNotRising(): void
     {
         $reader = $this->signInAsOwner('story-list-not-rising@example.com');

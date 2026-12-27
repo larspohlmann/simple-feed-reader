@@ -24,6 +24,7 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
     duplicates,
     foldedShares,
     joinedAt,
+    effectiveAt,
     recommendationReason,
     recommendationScore,
     runId,
@@ -32,6 +33,7 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
   } = row;
   const listFields = definedOnly({
     joinedAt,
+    effectiveAt,
     recommendationReason,
     recommendationScore,
     runId,

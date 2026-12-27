@@ -310,6 +310,8 @@ export interface EntryDto {
   foldedShares?: EntryDto[];
   /** Only on a followed story's row (#2272): when it, or the latest copy of it the reader sees, joined the story. */
   joinedAt?: string;
+  /** Only on a story's row (#3306): the date its new sources are counted by, the published one or the fetch. */
+  effectiveAt?: string;
   /** Client-only: the row's per-user state has answered, or given up asking; until then it shows neutral (#2779). */
   stateLoaded: boolean;
 }

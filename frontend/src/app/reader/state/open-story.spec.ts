@@ -95,45 +95,43 @@ describe('OpenStory (#2329)', () => {
     });
     const land = (story: StoryCard) =>
       listLanded.next({ query: storyList(7), page: { ...storyPage(null), story } });
-    const publishedAt = (time: string) => anEntry({ publishedAt: time });
+    const effectiveAt = (time: string) => anEntry({ effectiveAt: time });
 
     it.each([
       ['2026-11-21T07:59:00+00:00', false],
       ['2026-11-21T08:00:00+00:00', true],
       ['2026-11-21T09:00:00+00:00', true],
       ['2026-11-21T09:30:00+02:00', false],
-    ])('judges a post published at %s as %s', (time, expected) => {
+    ])('judges a post whose effective date is %s as %s', (time, expected) => {
       land(risingCard);
 
-      expect(open.isOfTheRise(publishedAt(time))).toBe(expected);
+      expect(open.isOfTheRise(effectiveAt(time))).toBe(expected);
     });
 
-    it('judges a post without a published time by when it was fetched', () => {
+    it('counts a post published before the rise and fetched during it', () => {
       land(risingCard);
 
-      const fetchedAt = (createdAt: string) => anEntry({ publishedAt: null, createdAt });
-      expect(open.isOfTheRise(fetchedAt('2026-11-21T08:30:00+00:00'))).toBe(true);
-      expect(open.isOfTheRise(fetchedAt('2026-11-21T07:30:00+00:00'))).toBe(false);
-    });
-
-    it('goes by the published time of a post fetched later', () => {
-      land(risingCard);
-
-      const late = anEntry({
-        publishedAt: '2026-11-21T07:00:00+00:00',
-        createdAt: '2026-11-21T09:00:00+00:00',
+      const fetchedLate = anEntry({
+        publishedAt: '2026-11-21T07:50:00+00:00',
+        effectiveAt: '2026-11-21T08:10:00+00:00',
       });
-      expect(open.isOfTheRise(late)).toBe(false);
+      expect(open.isOfTheRise(fetchedLate)).toBe(true);
+    });
+
+    it('leaves out a row that carries no effective date', () => {
+      land(risingCard);
+
+      expect(open.isOfTheRise(anEntry({ publishedAt: '2026-11-21T09:00:00+00:00' }))).toBe(false);
     });
 
     it('has none in a story that is not rising', () => {
       land({ ...risingCard, rising: false });
 
-      expect(open.isOfTheRise(publishedAt('2026-11-21T09:00:00+00:00'))).toBe(false);
+      expect(open.isOfTheRise(effectiveAt('2026-11-21T09:00:00+00:00'))).toBe(false);
     });
 
     it('has none before a story landed and once another list did', () => {
-      const post = publishedAt('2026-11-21T09:00:00+00:00');
+      const post = effectiveAt('2026-11-21T09:00:00+00:00');
       expect(open.isOfTheRise(post)).toBe(false);
 
       land(risingCard);

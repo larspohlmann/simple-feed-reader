@@ -100,6 +100,24 @@ async function stubStoryPage(page: Page, over: Partial<StoryPageDto>): Promise<v
   );
 }
 
+/** Two rows of a story that rises, the first from its 2 hours by its effective date alone. */
+function risingStoryPage(): Partial<StoryPageDto> {
+  const newSourcesSince = '2026-11-18T05:00:00Z';
+  const publishedAt = '2026-11-18T04:50:00Z';
+  return {
+    entries: [
+      entryWire({ id: 6011, publishedAt, effectiveAt: '2026-11-18T05:10:00Z' }),
+      entryWire({ id: 6012, publishedAt, effectiveAt: '2026-11-18T04:50:00Z' }),
+    ],
+    story: {
+      ...storyPage(STORY_ID, false).story!,
+      rising: true,
+      newSourceCount: 3,
+      newSourcesSince,
+    },
+  };
+}
+
 /** Kept, owned by the spec: `entries`, so nothing beneath the story is the seeded account's. */
 async function stubKept(page: Page, entries: EntryDto[] = []): Promise<void> {
   await stubEntryStates(page, entries);
@@ -346,6 +364,18 @@ test.describe("a story's list reads like any list (desktop)", () => {
 
     await expect.poll(() => marked.length).toBe(1);
     expect(marked[0]).toEqual({ until: expect.any(String) });
+  });
+
+  test("a rising story's page counts its new sources and colours the times they came by", async ({
+    page,
+  }) => {
+    await openStoryFromTrending(page, 'list', risingStoryPage());
+
+    await expect(layer(page).locator('.new-sources')).toHaveText('+3 in 2 h');
+    const times = layer(page).locator('app-entry-row .when');
+    await expect(times).toHaveCount(2);
+    await expect(times.nth(0)).toContainClass('rising');
+    await expect(times.nth(1)).not.toContainClass('rising');
   });
 
   test("shows the list's own corner buttons, and none of the article's", async ({ page }) => {
