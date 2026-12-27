@@ -20,6 +20,7 @@ import { ListHeading } from './list-heading.service';
 
 describe('ListArrivals (#3297)', () => {
   const tech = makeTag(6, 'Tech');
+  const unlisted = { ...makeTag(8, 'Unlisted'), includeInAllItems: false };
   const nested = { ...makeTag(7, 'Nested'), parentId: tech.id };
   const feeds = signal<SubscriptionDto[]>([]);
   const entryTotal = signal(0);
@@ -34,7 +35,9 @@ describe('ListArrivals (#3297)', () => {
           provide: SubscriptionsStore,
           useValue: {
             subscriptions: feeds,
-            tagNodeById: signal(tagNodesById(buildTagTree(feeds(), [tech, nested], new Map()))),
+            tagNodeById: signal(
+              tagNodesById(buildTagTree(feeds(), [tech, nested, unlisted], new Map())),
+            ),
             untagged: signal(untaggedSubscriptions(feeds().filter((feed) => !isSocialFeed(feed)))),
             socialSections: signal(buildSocialSections(feeds(), [], NO_UNREAD_TOTALS)),
           },
@@ -43,7 +46,7 @@ describe('ListArrivals (#3297)', () => {
           provide: VisibilitySwitchesStore,
           useValue: {
             switches: signal({
-              tagsById: new Map([tech, nested].map((tag) => [tag.id, tag])),
+              tagsById: new Map([tech, nested, unlisted].map((tag) => [tag.id, tag])),
               excludedNetworks: bySurface(() => new Set()),
             }),
           },
@@ -71,11 +74,21 @@ describe('ListArrivals (#3297)', () => {
       }),
       makeSubscription({ id: 6, newestEntryId: 60, includeInAllItems: false }),
       makeSubscription({ id: 7, newestEntryId: null }),
+      makeSubscription({
+        id: 8,
+        newestEntryId: 45,
+        social: { network: 'bluesky', accountId: 1, kind: 'search', query: 'rss' },
+      }),
+      makeSubscription({ id: 9, newestEntryId: 90, tags: [{ ...unlisted, position: 0 }] }),
     ]);
   });
 
   it.each<[string, number, Selection]>([
-    ['All items, without a feed it leaves out', 50, { kind: 'all', unread: false }],
+    [
+      'All items, without the feeds left out by their own flag or a tag',
+      50,
+      { kind: 'all', unread: false },
+    ],
     ['a feed', 10, { kind: 'subscription', id: 1, unread: true }],
     ['a tag, with the tags below it', 30, { kind: 'tag', id: 6, unread: false }],
     ['a network', 50, { kind: 'network', network: 'bluesky', unread: false }],
@@ -84,7 +97,12 @@ describe('ListArrivals (#3297)', () => {
       40,
       { kind: 'network', network: 'bluesky', feedKind: 'profile', unread: false },
     ],
-    ['the tagged feeds', 30, { kind: 'group', group: 'tags', unread: false }],
+    [
+      "a network's searches",
+      45,
+      { kind: 'network', network: 'bluesky', feedKind: 'search', unread: false },
+    ],
+    ['the tagged feeds', 90, { kind: 'group', group: 'tags', unread: false }],
     ['the untagged feeds', 60, { kind: 'group', group: 'feeds', unread: false }],
   ])('is the newest post of %s', (_list, newestEntryId, selection) => {
     expect(markOf(selection)).toBe(newestEntryId);

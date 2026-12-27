@@ -110,14 +110,14 @@ Three limits:
 
 ## Approaches
 
-1. **Read the first page again when the counts say that posts arrived (chosen).** Frontend only, the same for every list, the
-   count capped at the page size. The trigger comes with the counts poll and costs no request; a change costs
-   up to two page downloads while the list is on screen.
+1. **Read the first page again when the counts say that posts arrived (chosen).** The same for every list, the count
+   capped at the page size. The trigger comes with the counts poll and costs no request; an arrival costs up to two
+   page downloads while the list is on screen.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
 3. **The sidebar's unread counts alone.** No page read at all, but reading lowers those counts while arrivals raise
-   them, so the pill could not carry a number. The triggers of 1 do not fall by reading, but they say only
-   that something arrived, so the number comes from the page.
+   them, so the pill could not carry a number. The triggers of 1 do not fall by reading, but they say only that
+   something arrived, so the number comes from the page.
 
 Lars chose 1 for the small amount of code and because one rule covers every list.
 
@@ -135,7 +135,8 @@ The nouns are the ones the "All posts" switch uses in each language. The close b
 ## Decided by Lars
 
 Variant A; the plain rim; reading the first page again; a trigger from the counts the reader polls anyway, not every
-import; the newest post id in the counts response, for full feeds (#3297); a tap reloads and jumps to the top; closing lasts for the stay in the list; all time-ordered lists.
+import; the newest post id in the counts response, for full feeds (#3297); a tap reloads and jumps to the top; closing
+lasts for the stay in the list; all time-ordered lists.
 
 ## My calls, to confirm at sign-off
 

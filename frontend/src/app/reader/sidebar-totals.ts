@@ -17,7 +17,7 @@ export interface SubscriptionCountsDto {
   newestEntryId: number;
 }
 
-/** The sidebar poll's cheap payload (#720): unread and entry counts per feed
+/** The sidebar poll's cheap payload (#720): the numbers of each feed
  *  plus the totals, without the feeds, tags or descriptions the
  *  full list carries. A feed absent from `subscriptions` has no entries. */
 export interface SubscriptionCountsResponse extends SidebarTotalsDto {

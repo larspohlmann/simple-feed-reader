@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\Subscription;
@@ -164,10 +165,10 @@ final class SubscriptionControllerTest extends ApiTestCase
 
         $counts = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($counts);
-        self::assertIsArray($counts['subscriptions']);
-        self::assertIsArray($counts['subscriptions'][0]);
-        $newestEntryId = $counts['subscriptions'][0]['newestEntryId'];
-        self::assertIsInt($newestEntryId);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $newestEntryId = $entityManager->getRepository(Entry::class)
+            ->findOneBy([], ['id' => 'DESC'])?->requireId();
         self::assertSame(
             [['id' => $subscriptionId, 'unreadCount' => 2, 'entryCount' => 2, 'newestEntryId' => $newestEntryId]],
             $counts['subscriptions'],

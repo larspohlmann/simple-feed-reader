@@ -163,7 +163,7 @@ export class SubscriptionsStore {
 
   /** The counts-only tick (#720): same quiet semantics as
    *  `reloadQuietlyIfStale`, but against the ~5 KB counts endpoint instead of
-   *  the 137 KB bootstrap. Patches `unreadCount` into the held list; the full
+   *  the 137 KB bootstrap. Patches the counts into the held list; the full
    *  list with feeds and tags is left to `load()` and the regain reload. */
   reloadCountsIfStale(): void {
     this.quietReload(
@@ -245,7 +245,7 @@ export class SubscriptionsStore {
     this.lemmyHosts.set(response.lemmyHosts);
   }
 
-  /** Patch unread and entry counts into the list already held, replacing the
+  /** Patch the counts into the list already held, replacing the
    *  array only when a number actually moved, so an unchanged tick keeps
    *  array identity and `tagTree`/`untagged` don't recompute (#720). */
   private applyCountsOnly(response: SubscriptionCountsResponse): void {

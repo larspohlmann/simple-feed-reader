@@ -85,7 +85,7 @@ final class SubscriptionEntryCountRepositoryTest extends DbTestCase
         );
     }
 
-    /** A full feed: each arrival pushes the oldest entry out, so the count stands and only the newest id moves (#3297). */
+    /** A feed at its cap (#3297). */
     public function testNamesTheNewestArrivalThoughACleanUpLeavesTheCountAsItWas(): void
     {
         $user = $this->user('reader@example.com');
