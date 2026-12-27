@@ -22,14 +22,14 @@ import { EntryRowComponent } from '../entry-row/entry-row.component';
 import { RecommendationStripComponent } from '../recommendation-strip/recommendation-strip.component';
 import { RunHeaderComponent } from '../run-header/run-header.component';
 import { ListDividerComponent } from '../list-divider/list-divider.component';
-import { MagazineBlock } from '../magazine/magazine-block';
+import { singleEntry } from '../magazine/magazine-block';
 import { MagazineBlockComponent, NO_TAGS } from '../magazine/magazine-block.component';
 import { ListHeaderComponent, TitleCount } from '../list-header/list-header.component';
 import { HiddenStoryPlaceholderComponent } from '../../trending/hidden-story-placeholder/hidden-story-placeholder.component';
 import { UndoOffer } from '../../state/undo-offers';
 import { ListEmptyStateComponent } from '../list-empty-state/list-empty-state.component';
 import { ReadingLayout } from '../../reading-layout.service';
-import { EntryDto, ListOrder, SubscriptionTagDto, TagDto } from '../../models';
+import { ListOrder, SubscriptionTagDto, TagDto } from '../../models';
 import { Selection, isFeedList, offersMarkAboveRead, searchTermOf } from '../../query/query';
 import { searchWords } from '../../query/search-term';
 import { Problem } from '../../../core/problem';
@@ -45,7 +45,7 @@ import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coor
 import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-elements';
 import { NearViewportMedia } from '../../media/near-viewport-media';
 import { pauseMediaWhileAnEntryIsOpen } from '../magazine/blocks/entry-media/pause-media';
-import { listBlockKey } from './hidden-overlay';
+import { isDivider, listBlockKey } from './hidden-overlay';
 import { ListContent } from './list-content';
 import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
@@ -133,6 +133,8 @@ export class EntryListComponent {
   readonly undoOffers = input<ReadonlyMap<number, UndoOffer>>(new Map());
   /** On a followed story, the rows that joined since the last visit, drawn between "Since your last visit" and "Before your last visit". */
   readonly newSinceVisitIds = input<ReadonlySet<number>>(new Set());
+  /** The lead ids of each batch put above the loaded list, the latest first. */
+  readonly arrivedBatches = input<readonly ReadonlySet<number>[]>([]);
 
   readonly loading = input.required<boolean>();
   readonly mutating = input(false);
@@ -208,9 +210,6 @@ export class EntryListComponent {
   readonly showNewPosts = output<void>();
   readonly dismissNewPosts = output<void>();
 
-  /** The refresh pull gesture is off in the cross-feed saved views. */
-  private readonly canRefresh = computed(() => isFeedList(this.selection()));
-
   /** The current search's words, passed to every row for marking. Prefers what
    *  the engine actually matched, since it tolerates typos ("recieve" finds
    *  "receive"); falls back to the typed term's words when the page carries
@@ -256,6 +255,7 @@ export class EntryListComponent {
     leavingIds: this.leavingIds,
     undoOffers: this.undoOffers,
     newSinceVisitIds: this.newSinceVisitIds,
+    arrivedBatches: this.arrivedBatches,
   });
 
   /** A new search's rows would answer another list, so placeholders stand in for them. */
@@ -290,7 +290,7 @@ export class EntryListComponent {
   readonly pull = new PullToRefresh({
     scroller: this.scrollHost,
     enabled: () =>
-      this.canRefresh() &&
+      isFeedList(this.selection()) &&
       !this.offline() &&
       !this.screen.isWide() &&
       !this.reduceMotion &&
@@ -402,7 +402,7 @@ export class EntryListComponent {
     this.scrolling.landAtTop();
   }
 
-  /** A reload lands at the remembered offset, so the list forgets its own first. */
+  /** The posts join above the rows, or a reload lands at the remembered offset: the list goes to its top first. */
   onShowNewPosts(): void {
     this.scrolling.landAtTop();
     this.header()?.focusTitle();
@@ -419,12 +419,8 @@ export class EntryListComponent {
   }
 
   protected readonly blockKey = listBlockKey;
+  protected readonly isDivider = isDivider;
   protected readonly leadOf = leadOf;
   protected readonly storyOf = storyOf;
-
-  /** The block's one entry, or null for a group block, which carries several: no
-   *  recommendation strip, no undo offer, and it never leaves as a unit. */
-  protected singleEntry(block: MagazineBlock): EntryDto | null {
-    return block.kind === 'group' ? null : block.entry;
-  }
+  protected readonly singleEntry = singleEntry;
 }

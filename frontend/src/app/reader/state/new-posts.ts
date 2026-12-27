@@ -12,9 +12,13 @@ export function newestPostId(items: readonly ListItem[]): number {
   return items.flatMap(entriesOf).reduce((newest, entry) => Math.max(newest, entry.id), 0);
 }
 
-/** The rows of `fresh` holding a post above `newestShownId`; null when there is none. */
+export function findNewRows(fresh: ListPage, newestShownId: number): ListItem[] {
+  return fresh.items.filter((item) => newestPostId([item]) > newestShownId);
+}
+
+/** How many rows of `fresh` hold a post above `newestShownId`; null when none does. */
 export function findNewPosts(fresh: ListPage, newestShownId: number): NewPosts | null {
-  const count = fresh.items.filter((item) => newestPostId([item]) > newestShownId).length;
+  const count = findNewRows(fresh, newestShownId).length;
   if (count === 0) return null;
   return { count, more: count === fresh.items.length && fresh.nextCursor !== null };
 }

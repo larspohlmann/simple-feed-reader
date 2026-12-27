@@ -27,6 +27,7 @@ export interface ListContentOptions {
   readonly leavingIds: Signal<ReadonlySet<number>>;
   readonly undoOffers: Signal<ReadonlyMap<number, UndoOffer>>;
   readonly newSinceVisitIds: Signal<ReadonlySet<number>>;
+  readonly arrivedBatches: Signal<readonly ReadonlySet<number>[]>;
 }
 
 /** What the list renders: the items revealed so far, planned into blocks and
@@ -69,12 +70,13 @@ export class ListContent {
     untracked(() => this.startReveal(previous, next));
   });
 
-  /** The rendered items cut at every run header and the visit's divider, for both layouts. */
+  /** The rendered items cut at every divider, for both layouts. */
   readonly segments = computed<ListSegment[]>(() =>
     segmentList(this.rendered(), {
       showsRunHeader: (group) => group.runId != null && group.runId !== this.options.newestRunId(),
       newSinceVisitIds: this.options.newSinceVisitIds(),
       newestFirst: listOrderOf(this.options.selection()) === 'newest',
+      arrivedBatches: this.options.arrivedBatches(),
     }),
   );
 
@@ -89,10 +91,11 @@ export class ListContent {
     };
     const complete = !this.options.hasMore() && this.fullyRevealed();
     const segments = this.segments();
-    return segments.flatMap(({ divider, items }, index) => [
+    return segments.flatMap(({ divider, items, arrived }, index) => [
       ...(divider === null ? [] : [divider]),
       ...planMagazine({
         ...viewRules,
+        grouping: viewRules.grouping && !arrived,
         items,
         complete: index === segments.length - 1 ? complete : true,
       }),

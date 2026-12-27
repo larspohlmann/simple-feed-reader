@@ -574,6 +574,76 @@ describe('EntriesStore', () => {
     expect(store.listDebug()).toBeNull();
   });
 
+  describe('posts put above the list (#3300)', () => {
+    const READ_AT = '2026-12-27T14:00:00Z';
+    const listedIds = () => store.entries().map((listedEntry) => listedEntry.id);
+    const batches = () => store.arrivedBatches().map((batch) => [...batch]);
+
+    function loadList(...ids: number[]): void {
+      store.load({ view: 'all' });
+      ctrl
+        .expectOne((request) => request.url === 'https://api.test/api/entries')
+        .flush({ entries: ids.map((id) => entry(id)), nextCursor: 'C1' });
+    }
+
+    beforeEach(() => loadList(2, 1));
+
+    it('stand above it, with no list request and the same place to page on from', () => {
+      store.prepend([entry(4), entry(3)], READ_AT);
+
+      expect(listedIds()).toEqual([4, 3, 2, 1]);
+      expect(store.nextCursor()).toBe('C1');
+      expect(store.loading()).toBe(false);
+      ctrl.expectNone((request) => request.url === 'https://api.test/api/entries');
+    });
+
+    it('come in batches, the latest first', () => {
+      store.prepend([entry(4), entry(3)], READ_AT);
+      store.prepend([entry(5)], READ_AT);
+
+      expect(listedIds()).toEqual([5, 4, 3, 2, 1]);
+      expect(batches()).toEqual([[5], [4, 3]]);
+    });
+
+    it('are what the list is as fresh as', () => {
+      store.prepend([entry(3)], READ_AT);
+
+      expect(store.loadedAt()).toBe(READ_AT);
+    });
+
+    it('take the place of a row that shows one of their entries', () => {
+      store.prepend([entry(3, { duplicates: [entry(2)] })], READ_AT);
+
+      expect(listedIds()).toEqual([3, 1]);
+    });
+
+    it('are not listed a second time by a later page that holds them', () => {
+      store.prepend([entry(9)], READ_AT);
+      store.loadMore();
+      ctrl
+        .expectOne((request) => request.params.get('cursor') === 'C1')
+        .flush({ entries: [entry(9), entry(0)], nextCursor: null });
+
+      expect(listedIds()).toEqual([9, 2, 1, 0]);
+    });
+
+    it('ask for their own state', () => {
+      ctrl.match((request) => request.url === 'https://api.test/api/entries/state');
+
+      store.prepend([entry(3, { stateLoaded: false })], READ_AT);
+
+      const asked = ctrl.match((request) => request.url === 'https://api.test/api/entries/state');
+      expect(asked.map(({ request }) => request.body)).toEqual([{ ids: [3] }]);
+    });
+
+    it('are part of the list like any other once it loads anew', () => {
+      store.prepend([entry(3)], READ_AT);
+      loadList(3, 2, 1);
+
+      expect(batches()).toEqual([]);
+    });
+  });
+
   it('appends on loadMore and terminates on a null cursor', () => {
     store.load({ view: 'unread' });
     ctrl

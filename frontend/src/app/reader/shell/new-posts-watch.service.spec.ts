@@ -36,6 +36,8 @@ describe('NewPostsWatch (#3295)', () => {
   const offline = signal(false);
   const preferencesReady = signal(true);
   let readPage: jest.Mock<Observable<ListPage>, [EntryQuery]>;
+  const prepend = jest.fn();
+  const reload = jest.fn();
   let watch: NewPostsWatch;
 
   /** Runs the effects, then lets a read that answered at once land: a resource takes its answer in a microtask. */
@@ -86,10 +88,12 @@ describe('NewPostsWatch (#3295)', () => {
     offline.set(false);
     preferencesReady.set(true);
     readPage = jest.fn<Observable<ListPage>, [EntryQuery]>(() => of(pageOf(7, 6, 5)));
+    prepend.mockClear();
+    reload.mockClear();
     TestBed.configureTestingModule({
       providers: [
         NewPostsWatch,
-        ...provideRouteListForTest({ items, loading, loadedAt }, selection),
+        ...provideRouteListForTest({ items, loading, loadedAt, prepend, reload }, selection),
         ...provideConnectivityForTest(offline),
         { provide: ListArrivals, useValue: { mark: arrivalMark } },
         { provide: ReaderApi, useValue: { entries: readPage } },
@@ -197,11 +201,6 @@ describe('NewPostsWatch (#3295)', () => {
       await expectNoReadUntil(() => refreshing.set(false));
     });
 
-    it('in a hidden tab', async () => {
-      setVisibility('hidden');
-      await expectNoReadUntil(() => setVisibility('visible'));
-    });
-
     it('offline', async () => {
       offline.set(true);
       await expectNoReadUntil(() => offline.set(false));
@@ -213,16 +212,119 @@ describe('NewPostsWatch (#3295)', () => {
     });
   });
 
-  it('keeps a change made in a hidden tab', async () => {
+  it('keeps a change made offline', async () => {
     await settle();
-    setVisibility('hidden');
+    offline.set(true);
     await moveMark(58);
     await moveMark(57);
     expect(readPage).not.toHaveBeenCalled();
 
-    setVisibility('visible');
+    offline.set(false);
     await settle();
 
+    expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  describe('in a hidden tab (#3299)', () => {
+    beforeEach(async () => {
+      await settle();
+      setVisibility('hidden');
+    });
+
+    it('finds the posts that arrive', async () => {
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+      expect(readPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks no further once it has found some, until the reader is back', async () => {
+      await moveMark();
+      await moveMark();
+      await moveMark();
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+
+      readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
+      setVisibility('visible');
+      await settle();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 3, more: false });
+    });
+
+    it('goes on looking while it has found none', async () => {
+      readPage.mockReturnValueOnce(of(pageOf(5, 4, 3)));
+      await moveMark();
+      expect(watch.pending()).toBeNull();
+
+      await moveMark();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('goes on looking after reads that failed, whatever it found before', async () => {
+      await moveMark();
+      await reloadList('load-2');
+      readPage.mockReturnValue(throwError(() => new Error('gateway')));
+      await moveMark();
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+      expect(readPage).toHaveBeenCalledTimes(3);
+
+      readPage.mockReturnValue(of(pageOf(7, 6, 5)));
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('looks again after its posts were put above the list', async () => {
+      setVisibility('visible');
+      await moveMark();
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+      watch.show();
+      items.set(rows(7, 6, 5, 4));
+      loadedAt.set('prepended');
+      await settle();
+      expect(watch.pending()).toBeNull();
+
+      setVisibility('hidden');
+      readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 1, more: false });
+    });
+
+    it('reads nothing on the return when nothing more arrived', async () => {
+      await moveMark();
+
+      setVisibility('visible');
+      await settle();
+
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
+    it('looks again after a load, whatever it found before', async () => {
+      await moveMark();
+      await reloadList('load-2');
+      expect(watch.pending()).toBeNull();
+
+      await moveMark();
+
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+  });
+
+  it('holds the count when the tab hides', async () => {
+    await settle();
+    await moveMark();
+
+    setVisibility('hidden');
+    await moveMark();
+
+    expect(watch.pending()).toEqual({ count: 2, more: false });
     expect(readPage).toHaveBeenCalledTimes(1);
   });
 
@@ -257,14 +359,14 @@ describe('NewPostsWatch (#3295)', () => {
       expect(readPage).toHaveBeenCalledTimes(1);
     });
 
-    it('is dropped when the tab hides', async () => {
+    it('goes out in a tab that has hidden meanwhile', async () => {
       await settle();
       await moveMark();
 
       setVisibility('hidden');
       await elapse(LIST_CACHE_CATCH_UP_MS);
 
-      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(readPage).toHaveBeenCalledTimes(2);
     });
 
     it('starts over on a further change', async () => {
@@ -320,6 +422,45 @@ describe('NewPostsWatch (#3295)', () => {
     expect(readPage).toHaveBeenCalledTimes(1);
     expect(pending).toEqual({ count: 2, more: false });
     expect(watch.pending()).toBe(pending);
+  });
+
+  describe('showing the posts (#3300)', () => {
+    it('puts them above the list, as of when their page was read', async () => {
+      jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
+      const answer = new Subject<ListPage>();
+      readPage.mockReturnValue(answer);
+      await settle();
+      await moveMark();
+      await elapse(20_000);
+      answer.next(pageOf(7, 6, 5));
+      await settle();
+
+      watch.show();
+
+      expect(prepend.mock.calls).toEqual([[rows(7, 6), '2026-12-27T14:00:00Z']]);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('loads the list anew when they fill the page, which would leave a gap below them', async () => {
+      readPage.mockReturnValue(of(pageOf(9, 8, 7)));
+      await settle();
+      await moveMark();
+      expect(watch.pending()).toEqual({ count: 3, more: true });
+
+      watch.show();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(prepend).not.toHaveBeenCalled();
+    });
+
+    it('does nothing with none on offer', async () => {
+      await settle();
+
+      watch.show();
+
+      expect(prepend).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the count while a newer read is out', async () => {

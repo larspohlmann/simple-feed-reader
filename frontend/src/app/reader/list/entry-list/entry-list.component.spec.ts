@@ -2597,6 +2597,79 @@ describe('EntryListComponent', () => {
     });
   });
 
+  describe('posts put above the list (#3300)', () => {
+    const burst = (firstId: number, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        entry(firstId - index, {
+          subscriptionId: 1,
+          source: 'a',
+          publishedAt: MIXED_SOURCE_RUN_AT,
+        }),
+      );
+    const others = [2, 3, 4].map((subscriptionId) =>
+      entry(100 + subscriptionId, {
+        subscriptionId,
+        source: `source ${subscriptionId}`,
+        publishedAt: MIXED_SOURCE_RUN_AT,
+      }),
+    );
+    const loaded = [...others, ...burst(60, 12)];
+    const arrived = [...burst(220, 12), ...others.map((item) => ({ ...item, id: item.id + 100 }))];
+    const arrivedBatches = [new Set(arrived.map(({ id }) => id))];
+    const blocksOf = (fixture: ReturnType<typeof mount>) =>
+      fixture.componentInstance.content.visibleBlocks();
+
+    it.each(['list', 'magazine'])('parts them from the earlier posts in a %s', (layout) => {
+      const element = mount({ items: [...arrived, ...loaded], arrivedBatches, layout })
+        .nativeElement as HTMLElement;
+
+      const dividers = element.querySelectorAll('app-list-divider');
+      expect(Array.from(dividers, (divider) => divider.textContent?.trim())).toEqual([
+        'Earlier posts',
+      ]);
+    });
+
+    it('shows every one of them above the divider, a burst of one source included', () => {
+      const asLoaded = blocksOf(mount({ items: arrived, layout: 'magazine' }));
+      expect(asLoaded.some((block) => block.kind === 'group')).toBe(true);
+
+      const blocks = blocksOf(
+        mount({ items: [...arrived, ...loaded], arrivedBatches, layout: 'magazine' }),
+      );
+      const above = blocks.slice(
+        0,
+        blocks.findIndex((block) => block.kind === 'earlier-posts'),
+      );
+      expect(above.map((block) => ('entry' in block ? block.entry.id : null)).sort()).toEqual(
+        arrived.map(({ id }) => id).sort(),
+      );
+    });
+
+    it('leaves the plan of the posts below as it was', () => {
+      const fixture = mount({ items: loaded, layout: 'magazine' });
+      const before = blocksOf(fixture);
+      expect(before.some((block) => block.kind === 'group')).toBe(true);
+
+      fixture.componentRef.setInput('arrivedBatches', arrivedBatches);
+      fixture.componentRef.setInput('items', [...arrived, ...loaded]);
+      fixture.detectChanges();
+
+      expect(blocksOf(fixture).slice(-before.length)).toEqual(before);
+    });
+
+    it('keeps the rows below in the page', () => {
+      const fixture = mount({ items: loaded, layout: 'list' });
+      const element = fixture.nativeElement as HTMLElement;
+      const firstRow = element.querySelector('.row-slot');
+
+      fixture.componentRef.setInput('arrivedBatches', arrivedBatches);
+      fixture.componentRef.setInput('items', [...arrived, ...loaded]);
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-list-divider')!.nextElementSibling).toBe(firstRow);
+    });
+  });
+
   describe('the new posts pill (#3295)', () => {
     const newPosts = { count: 2, more: false };
 

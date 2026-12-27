@@ -1261,6 +1261,8 @@ and leaves on a 0.15 s fade.
 The list hides it while it loads, while a refresh runs, while the pull-to-refresh tray is out and under an error
 banner. Only the route's list has one; a story's list passes no `newPosts`.
 
+**After a tap** the new posts stand above the list's rows, parted by an `<app-list-divider>` "Earlier posts" (#3300).
+
 **Accessibility.** The box is a polite status region. The show button is named by its text, the close button "Dismiss".
 After either, the list moves focus to its title, since the pill and the focused button are gone.
 

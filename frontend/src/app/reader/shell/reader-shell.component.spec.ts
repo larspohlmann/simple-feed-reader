@@ -6128,7 +6128,7 @@ describe('ReaderShellComponent', () => {
       freshPage.flush({ entries: [...newer, entry], nextCursor: null });
       await settle(fixture);
       const list = fixture.debugElement.query(By.directive(EntryListComponent));
-      return { fixture, list, component: list.componentInstance as EntryListComponent, freshPage };
+      return { fixture, list, component: list.componentInstance as EntryListComponent };
     }
 
     it("hands the route's list the posts it lacks", async () => {
@@ -6137,15 +6137,18 @@ describe('ReaderShellComponent', () => {
       expect(component.newPosts()).toEqual({ count: 2, more: false });
     });
 
-    it('loads the same list once when they are asked for', async () => {
-      const { fixture, list, component, freshPage } = await bootWithNewPosts();
+    it('puts them above the list when they are asked for, with no request (#3300)', async () => {
+      const { fixture, list, component } = await bootWithNewPosts();
+      const listed = component.items().length;
 
       list.triggerEventHandler('showNewPosts');
       await settle(fixture);
 
-      const reloads = entriesRequests();
-      expect(reloads).toHaveLength(1);
-      expect(reloads[0].request.urlWithParams).toBe(freshPage.request.urlWithParams);
+      const ids = component.items().map((item) => item.id);
+      expect(ids.slice(0, 2)).toEqual([entry.id + 2, entry.id + 1]);
+      expect(ids).toHaveLength(listed + 2);
+      expect(component.arrivedBatches()).toEqual([new Set([entry.id + 2, entry.id + 1])]);
+      expect(entriesRequests()).toHaveLength(0);
       expect(component.newPosts()).toBeNull();
     });
 

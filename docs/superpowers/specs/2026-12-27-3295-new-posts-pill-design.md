@@ -19,7 +19,8 @@ the list", which he "can also close without updating the list".
 ```
 
 - The pill hangs under the list header, centred in the list column, over the rows.
-- A tap on "12 new posts" reloads the list and lands at the top.
+- A tap on "12 new posts" puts those posts above the list and lands at the top; the rows below stay as they are. A
+  divider labelled "Earlier posts" parts the two (#3300, see "New posts above the list").
 - A tap on ✕ closes the pill for as long as the reader stays in that list, and leaves the list alone.
 - It never closes on a timer.
 
@@ -65,14 +66,33 @@ Not in the mockups, so shown at sign-off as proposals:
   as a rule not counted, nor is an old post favourited on another device; the third limit under Detection is the
   exception.
 - **The count** is rows. A fresh page full of new rows with more behind it reads "100+ new posts".
-- **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows,
-  the tab is hidden or the reader is offline.
-- **Gone after** any reload of the list or a switch to another list.
+- **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows
+  or the reader is offline.
+- **Gone after** its own tap, any reload of the list or a switch to another list.
 - **Closed means closed for the stay.** However many posts arrive, the pill stays away through a reload, a refresh, a
   change of order or of the unread switch, and an article opened over the list; the reader reads no page meanwhile.
   Going to another list and coming back offers again. Nothing is stored beyond the session.
 - **Accessibility:** the box is a polite status region, as the toast is. The show button's name is its text; the
   close button is named "Dismiss". After either button, focus moves to the list title.
+
+## New posts above the list
+
+A reload plans the whole magazine anew, and the planner may fold a new post into a source group, where the reader who
+asked for it does not see it. So a tap reloads nothing (#3300):
+
+- **The rows of the page already read** go above the list, without a request, and carry the account's read and saved
+  marks as every row does. A row below that shows the same post or article goes, so nothing is listed twice.
+- **The new posts are laid out on their own** and never folded into a source group, however many come from one feed.
+  The rows below keep their layout and stay in the page.
+- **One divider**, "Earlier posts", in the look of `<app-list-divider>`, in the list and both magazine layouts. After a
+  second tap it stands under the latest posts, and the ones before belong to what is earlier. It goes when "Mark
+  above read" leaves nothing above or below it. When the only new row leaves by itself, un-favourited for instance, it
+  stays until the next reload, as the other dividers of the list do.
+- **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
+- **"100+ new posts" reloads the list.** More posts than one page holds would leave a gap between the new ones and the
+  old, and nothing in the list would say so.
+- **Any reload of the list** (a refresh, another order, coming back later) lays everything out as one list again,
+  without the divider.
 
 ## Detection
 
@@ -88,31 +108,33 @@ list itself makes, and compares it with the rows on screen. The first counts to 
 
 The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
 minute; measured, the new posts showed up about a minute after the import. So the reader reads the page at once, and
-once more 90 seconds later. A further change starts both reads over; a load of the list, a refresh, a hidden tab, going
-offline or closing the pill cancels them. A change seen in a hidden tab is read when the tab returns.
+once more 90 seconds later. A further change starts both reads over; a load of the list, a refresh, going offline or
+closing the pill cancels them. A hidden tab reads until it has found posts, for its icon's dot (#3299); what arrives
+after that is read when the reader is back.
 
-- An import that adds nothing to the open list costs no request; one that does costs at most two while the tab stays
-  in view. Until the list is loaded again, each return to the tab reads anew.
+- An import that adds nothing to the open list costs no request; one that does costs at most two.
 - The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, and counts that land after the list
   on a manual refresh move either trigger. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).
-- The page read is used for counting only. A tap reloads the list through the one path every reload takes.
+- The page read serves the count and the tap, which costs no request of its own unless it reloads ("100+").
 - A failed read changes nothing on screen; the second read or the next change tries again. Only when both
   reads of a change fail does the pill go.
 
-Three limits:
+Four limits:
 
 - In a list not drawn from feeds, a clean-up that removes exactly as many posts as arrived in the same poll leaves the
   total as it was, and hides that change until the next one.
 - A list opened within the minute the cache lags behind an import learns of those posts at the next change.
 - A post imported late with an old date can sit beyond the loaded rows with the highest id. If it moves onto the first
   page, the next change counts it as new.
+- Favorites, Kept, Liked, Viewed, Shared and labels are ordered by the mark. An old post marked on another device since
+  the list loaded is not counted, and a tap leaves it out; the next reload shows it.
 
 ## Approaches
 
 1. **Read the first page again when the counts say that posts arrived (chosen).** The same for every list, the count
    capped at the page size. The trigger comes with the counts poll and costs no request; an arrival costs up to two
-   page downloads while the list is on screen.
+   page downloads.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
 3. **The sidebar's unread counts alone.** No page read at all, but reading lowers those counts while arrivals raise
@@ -130,24 +152,27 @@ Lars chose 1 for the small amount of code and because one rule covers every list
 | fr | `{{count}} nouveaux articles` | `1 nouvel article` | `{{count}}+ nouveaux articles` |
 | es | `{{count}} entradas nuevas` | `1 entrada nueva` | `{{count}}+ entradas nuevas` |
 
-The nouns are the ones the "All posts" switch uses in each language. The close button reuses `reader.dismiss`.
+The nouns are the ones the "All posts" switch uses in each language. The close button reuses `reader.dismiss`. The
+divider reads "Earlier posts", "Frühere Beiträge", "Articles précédents", "Entradas anteriores".
 
 ## Decided by Lars
 
 Variant A; the plain rim; reading the first page again; a trigger from the counts the reader polls anyway, not every
-import; the newest post id in the counts response, for full feeds (#3297); a tap reloads and jumps to the top; closing
-lasts for the stay in the list; all time-ordered lists.
+import; the newest post id in the counts response, for full feeds (#3297); a tap jumps to the top and puts the new
+posts above the current list, with a divider, so that the planner cannot hide them (#3300); closing lasts for the stay
+in the list; all time-ordered lists.
 
 ## My calls, to confirm at sign-off
 
-Newest-first only; rows as the unit and "100+"; what hides it; the hover tint and the motion; the wording.
+Newest-first only; rows as the unit and "100+"; what hides it; the hover tint and the motion; the wording. For #3300:
+the divider's label and look, one divider only, no folding among the new posts, the reload at "100+".
 
 ## Non-goals
 
 - No new endpoint, no new dependency, no request beside the counts poll and the page reads.
 - The list never reloads on its own while it shows rows.
 - No setting to turn the pill off.
-- The fresh page is not swapped in; it is thrown away once counted.
+- The rest of the fresh page is not merged into the rows below; only its new rows are used.
 
 ## Framework check
 
