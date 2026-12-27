@@ -1,0 +1,44 @@
+src/Doctrine/EntryPlanHint.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Service/Content/LinkCard/EntryCardWriterTest.php
+	tests/Service/Social/Social/SelfThreadEnricherTest.php
+src/Repository/SubscriptionEntryTally.php
+	tests/Controller/Api/EntryControllerTest.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/EventListener/ListCacheInvalidationListenerTest.php
+	tests/Http/SubscriptionCountsJsonTest.php
+	tests/Http/SubscriptionJsonListTest.php
+	tests/Http/SubscriptionJsonTest.php
+	tests/Repository/ContinuationCountsTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryCountsTest.php
+	tests/Repository/SubscriptionEntryCountRepositoryTest.php
+	tests/Service/Library/Subscription/SubscriptionTallyReaderTest.php
+	tests/Service/Social/Social/SelfThreadEnricherTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Service/Content/LinkCard/EntryCardWriterTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/ListCacheWarmCommandTest.php
+	tests/Command/PurgeUnverifiedUsersCommandTest.php
+	tests/Command/SavedSearchRematchCommandTest.php
+	tests/Migrations/Version20261005140100Test.php
+	tests/Repository/ContinuationCountsTest.php
+	tests/Repository/EntryIdsByGuidHashTest.php
+	tests/Repository/EntryReadMarkRepositoryTest.php
+	tests/Repository/FeedRepositoryNetworkScopeTest.php
+	tests/Repository/ReadingHistoryRepositoryTest.php
+	tests/Repository/RecommendationFeedTest.php
+	tests/Repository/SavedEntryOriginRepositoryTest.php
+	tests/Service/Content/Transcript/TranscriptSweepTest.php
+	tests/Service/Curation/Ai/AiConfigurationEditorTest.php
+	tests/Service/Curation/Ai/Factory/AiConfigurationFactoryTest.php
+	tests/Service/Curation/Recommendation/FeatureUse/ActiveRunsInUseTest.php
+	tests/Service/Curation/Recommendation/FeatureUse/ProfileRunsInUseTest.php
+	tests/Service/Curation/Recommendation/Run/RejectedRequestFallback/RejectedRequestFallbackWiringTest.php
+	tests/Service/Curation/Recommendation/Run/WorkerPresenceTest.php
+	tests/Service/Ingestion/Feed/OrphanedFeedReclaimerTest.php
+	tests/Service/Ingestion/Scraper/CardTitleTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Library/Search/SearchEngineDisabledInTestEnvironmentTest.php
