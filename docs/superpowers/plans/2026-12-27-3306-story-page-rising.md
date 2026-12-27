@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A rising story's own page shows the flame, "+3 in 2 h", and a divider around the posts of the last 2 hours.
+**Goal:** A rising story's own page shows the flame, "+3 in 2 h", and the time of its posts from the last 2 hours in the flame's colour.
 
-**Architecture:** `NewSourcesModel` (count + since) carries the rise on both the ranked story and the story page, and `StoryCardJson` sends it for both. The frontend's `StoryCard` gains the fields, so the shared header lights up by itself. The entry list's visit split becomes a split at up to two leading stretches.
+**Architecture:** `NewSourcesModel` (count + since) carries the rise on both the ranked story and the story page, and `StoryCardJson` sends it for both. The frontend's `StoryCard` gains the fields, so the shared header lights up by itself. `OpenStory`, which only a story's list provides with a story, says whether a post is of the rise; the two templates that print a post's time ask it.
 
 **Tech Stack:** Symfony 8.1, DBAL native SQL (MySQL + SQLite), Angular 22 signals, Transloco, Jest, PHPUnit.
 
@@ -15,7 +15,7 @@
 - CLAUDE.md applies in full: naming verbs, no abbreviations, no comment unless a reader would go wrong without it, one line at most.
 - Queries live in `src/Repository`; SQL must run on MySQL and SQLite.
 - The page counts new sources over the 24 h window's placed members.
-- Labels: en `Last 2 hours`, de `Letzte 2 Stunden`, fr `2 dernières heures`, es `Últimas 2 horas`; tail `reader.earlierPosts`.
+- The colour is `--warning`; no new label, no divider.
 - Jest only in the container: `docker compose exec -T frontend npm test -- <path>`. Per task: the covering tests, plus cs/stan (backend). No full legs, no infection, no `npm run check`.
 - Commits `type(#3306): lower-case summary`, no attribution lines.
 
@@ -23,9 +23,9 @@
 
 - A source that covered the story days ago and writes again now: the page agrees with the 24 h list (Task 1).
 - A muted post or a reply among the new ones: it counts on neither page (Task 1).
-- A post without `publishedAt`: `createdAt` decides its side of the divider (Task 3).
-- The last visit falls within the 2 hours: no post under two dividers, none lost (Task 3).
-- "Mark above as read" empties a group: no divider without rows below it, no single divider left (Task 3).
+- A post without `publishedAt`: `createdAt` decides, as for the time it shows (Task 3).
+- A story that is not rising but has posts of the last 2 hours: no time is coloured (Task 3).
+- A big picture card in the light theme: the coloured time stays readable on the photo (Task 3).
 
 ---
 
@@ -33,7 +33,7 @@
 
 **Files:**
 - Create: `backend/src/Service/Curation/Trending/Model/NewSourcesModel.php`
-- Modify, all in `backend/src`: `Service/Curation/Trending/Model/{RankedStoryModel,StorySourcesModel,TrendingStoryCardModel}.php`, `Repository/{TrendingStoryRepository,TrendingStoryEntryListRepository,TrendingSourcesSql}.php`, `Service/Curation/Trending/TrendingStoryEntries.php`, `Http/{StoryCardJson,TrendingJson,TrendingStoryPage}.php`, `Enum/TrendingWindow.php` (its comment on `RISING_SECONDS` also names `reader.lastTwoHours`)
+- Modify, all in `backend/src`: `Service/Curation/Trending/Model/{RankedStoryModel,StorySourcesModel,TrendingStoryCardModel}.php`, `Repository/{TrendingStoryRepository,TrendingStoryEntryListRepository,TrendingSourcesSql}.php`, `Service/Curation/Trending/TrendingStoryEntries.php`, `Http/{StoryCardJson,TrendingJson,TrendingStoryPage}.php`
 - Test: `backend/tests/Service/Curation/Trending/Model/NewSourcesModelTest.php` (takes over `RankedStoryModelTest`'s threshold cases), `tests/Http/{StoryCardJsonTest,TrendingJsonTest}.php`, `tests/Repository/{TrendingStoryEntryListRepositoryTest,MutedEntryTrendingReadsTest,ContinuationTrendingReadsTest}.php`, `tests/Controller/Api/TrendingStoryEntriesControllerTest.php`, and every other caller of the changed constructors
 
 **Interfaces:**
@@ -79,49 +79,28 @@
 - [ ] **Step 4: Run the three specs, expect PASS.**
 - [ ] **Step 5: Commit** — `feat(#3306): a rising story wears its flame and new sources on its own page`
 
-### Task 3: the last 2 hours get a divider
+### Task 3: the posts of the 2 hours show their time in the flame's colour
 
 **Files:**
-- Modify: `frontend/src/app/reader/state/open-story.ts`, `frontend/src/app/reader/list/entry-list/{hidden-overlay,list-segments,list-content}.ts`, `entry-list.component.{ts,html}`, `frontend/src/app/reader/list/list-divider/list-divider.component.{ts,html,scss}`, `frontend/src/app/reader/shell/story-layer/story-layer.component.{ts,html}`, `frontend/src/app/reader/list/magazine/magazine-planner.ts` (shares the entry-time helper), `frontend/public/i18n/{en,de,fr,es}.json` (`reader.lastTwoHours`, beside `earlierPosts`), `docs/design-language.md`
-- Test: the sibling specs of each
+- Modify: `frontend/src/app/reader/state/open-story.ts`, `frontend/src/app/reader/list/entry-row/entry-row.component.{ts,html,scss}`, `frontend/src/app/reader/list/magazine/entry-kicker-line.component.{ts,html,scss}`, `frontend/src/app/reader/list/magazine/blocks/entry-backdrop/entry-backdrop.component.scss`, the theme file(s) that define `--on-photo-accent`, `docs/design-language.md` (the rising paragraph near line 561, and the photo tokens if it lists them)
+- Create: `frontend/src/app/reader/trending/rising-post.ts`
+- Test: `open-story.spec.ts`, `rising-post.spec.ts`, `entry-row.component.spec.ts`, `entry-kicker-line.component.spec.ts`, `frontend/e2e/magazine-backdrop.spec.ts`
 
 **Interfaces:**
-- Consumes: Task 2's `StoryCard` fields and `RISING_ICON`.
+- Consumes: Task 2's `StoryCard.rising` and `newSourcesSince`.
 - Produces:
-  - `publicationTime(entry: Pick<EntryDto, 'publishedAt' | 'createdAt'>): number` (ms, `publishedAt ?? createdAt`), in one place, used by the planner and `OpenStory`
-  - `OpenStory.risingEntryIds: Signal<ReadonlySet<number>>` (`equal: sameMembers`): the loaded rows at or after the card's `newSourcesSince`; empty unless the card is rising
-  - `EntryListComponent.risingEntryIds = input<ReadonlySet<number>>(new Set())`; `ListContentOptions` and `SegmentMarks` gain `risingEntryIds`
-  - `RISE_BLOCK` (kind `since-rise`, label `reader.lastTwoHours`, icon `RISING_ICON`), `BEFORE_RISE_BLOCK` (kind `before-rise`, label `reader.earlierPosts`); `type StoryMarkerBlock = VisitBlock | RiseBlock`; `isStoryMarker()` replaces `isVisitBlock()`; `partsStory(markers)` replaces `marksVisit()`: at least two story markers are left
-  - `ListDividerComponent.icon = input<string | null>(null)`
-
-The split (replaces `splitAtVisitEnd`), newest first only:
-
-```
-stretches = [{ids: risingEntryIds, above: RISE_BLOCK, below: BEFORE_RISE_BLOCK},
-             {ids: newSinceVisitIds, above: SINCE_VISIT_BLOCK, below: BEFORE_VISIT_BLOCK}]
-each stretch's end = where its leading rows end; drop one whose end is 0 or the segment's length
-order by end; of two with the same end keep the rise
-segment k runs from the previous end to end k under its `above`; the tail stands under the last stretch's `below`
-```
+  - `OpenStory.isOfTheRise(entry: Pick<EntryDto, 'publishedAt' | 'createdAt'>): boolean`: the landed card is rising and the entry's `publishedAt ?? createdAt` is at or after its `newSourcesSince`
+  - `injectIsRisingPost(entry: Signal<EntryDto>): Signal<boolean>` in `rising-post.ts`, asking the optionally injected `OpenStory`; false without one
+  - class `rising` on the time element of both templates (`.when` in the kicker line; the list row wraps its bare time in `<span class="when">`), coloured `var(--warning)`
+  - `--on-photo-warning`, defined beside `--on-photo-accent` for every theme and mode that defines that one; the backdrop's `.body` sets `--warning: var(--on-photo-warning)`
 
 - [ ] **Step 1: Write the failing tests**
 
-`list-segments.spec.ts`, rows 1–5:
-- rising {1,2} → `[[1,2],[3,4,5]]`, `[RISE_BLOCK, BEFORE_RISE_BLOCK]`
-- rising {1}, visit {1,2,3} → `[[1],[2,3],[4,5]]`, `[RISE_BLOCK, SINCE_VISIT_BLOCK, BEFORE_VISIT_BLOCK]`
-- visit {1}, rising {1,2,3} → `[[1],[2,3],[4,5]]`, `[SINCE_VISIT_BLOCK, RISE_BLOCK, BEFORE_RISE_BLOCK]`
-- both {1,2} → `[RISE_BLOCK, BEFORE_RISE_BLOCK]`
-- rising all five, visit {1} → only the visit pair; rising all, no visit → one segment, no divider
-- rising {1,2}, oldest first → one segment
-- `segmentsWithout` on the three-segment case: hiding {1} keeps the other two dividers; hiding {1,2,3} leaves `[null]`
-
-`hidden-overlay.spec.ts`: the same two hiding cases over blocks.
-`open-story.spec.ts` with `newSourcesSince` 08:00: rows published 08:00 and 09:00 in, 07:59 out; a row with `publishedAt: null, createdAt: 08:30` in; empty when `rising` is false.
-`list-divider.component.spec.ts`: with an icon it draws an `aria-hidden` filled `app-icon` and the separator's `aria-label` stays the label; without one, none.
-`entry-list.component.spec.ts`: both layouts draw "Last 2 hours" above the first row and "Earlier posts" where they end.
-`story-layer.component.spec.ts`: the list gets `OpenStory.risingEntryIds`.
+`open-story.spec.ts`, card rising with `newSourcesSince` 08:00: 08:00 and 09:00 true, 07:59 false, `publishedAt: null` with `createdAt` 08:30 true; `rising: false` → false for 09:00; no landed story → false.
+`rising-post.spec.ts`: false without an `OpenStory`; follows the one provided.
+`entry-row` and `entry-kicker-line` specs: with an `OpenStory` that says yes, `.when` has the class `rising` and the source and dot do not; with one that says no, and with none, it has not.
 
 - [ ] **Step 2: Run these specs, expect FAIL.**
-- [ ] **Step 3: Implement.** The icon is `size="text"`, filled, `color: var(--warning)`, inside the label with `--space-1` between them.
-- [ ] **Step 4: Run these specs, expect PASS**; ESLint, Prettier and Stylelint on the changed files.
-- [ ] **Step 5: Commit** — `feat(#3306): a divider marks a rising story's last 2 hours`
+- [ ] **Step 3: Implement.** No other component changes: every card prints its time through one of the two templates.
+- [ ] **Step 4: Run these specs, expect PASS**; ESLint, Prettier and Stylelint on the changed files. Extend the contrast test in `magazine-backdrop.spec.ts` by the tone itself: `--on-photo-warning` over the brightest scrim is at least as readable as the time must be. Do not run it; the e2e run is the controller's.
+- [ ] **Step 5: Commit** — `feat(#3306): a rising story's page colours the time of its newest posts`

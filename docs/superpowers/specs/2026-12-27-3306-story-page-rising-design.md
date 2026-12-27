@@ -4,7 +4,8 @@
 
 On Trending a rising story wears the flame and "+3 in 2 h"; its own page shows neither. Lars: "the story header should
 work the same way. it should be the same component. also the '+3 in 2 h' should be marked somehow in the story page."
-Of three variants he chose the header plus a divider in the list.
+He first chose a divider in the list, then dropped it because "Since your last visit" already parts it. Settled: the
+header, and the time of the posts from those 2 hours in the flame's colour.
 
 Both pages already use `app-story-title`. The story page's API leaves the data out, which #2906 and #3287 had decided;
 this replaces that non-goal.
@@ -21,45 +22,26 @@ this replaces that non-goal.
 - "15 sources · 9 shares" still count the whole story there, without "Last 24 h:" (#3104), and the synopsis stays open.
 - Fields are additive: an iOS client is not affected. No migration.
 
-## Divider
+## Time of the new posts
 
-```
-──── 🔥 Last 2 hours ────      posts published at or after newSourcesSince
-──── Earlier posts ────        the rest
-```
+On a rising story's page every listed post published at or after `newSourcesSince` shows its time ("1 hr. ago") in
+`--warning`, the flame's and "+3 in 2 h"'s colour.
 
-- Only for a rising story, only newest first, and only with posts on both sides, as "Since your last visit" does.
-- The group holds every post of the 2 hours, also those of sources the story already had, so it can hold more than 3.
-- The flame is the header's: filled, `--warning`, decorative for assistive tech; the label names the separator.
-- The house divider stays as it is: label at the start, line after it.
-
-| | rise | tail |
-|---|---|---|
-| en | `Last 2 hours` | `reader.earlierPosts` (exists) |
-| de | `Letzte 2 Stunden` | |
-| fr | `2 dernières heures` | |
-| es | `Últimas 2 horas` | |
-
-### With "Since your last visit"
-
-A followed story can have both. Each divider names the shorter stretch it closes; the last one names what lies before
-the longer stretch. No post stands under two dividers.
-
-| | dividers, top to bottom |
-|---|---|
-| last visit before the 2 hours | Last 2 hours · Since your last visit · Before your last visit |
-| last visit within the 2 hours | Since your last visit · Last 2 hours · Earlier posts |
-| both end at the same post | Last 2 hours · Earlier posts |
-
-When "mark above as read" empties a group, its divider goes; once a single group is left, the last one goes too.
+- In every layout: the list row and every magazine card, whatever the sort order or the unread filter.
+- It marks every post of the 2 hours, also those of sources the story already had, so there can be more than 3.
+- Only the time takes the colour, not the source, the separator or the unread dot.
+- A post without a publication date is judged by the date its time shows, when it was fetched.
+- Colour alone is enough: the time's own text says how recent the post is, for assistive tech too.
+- On a picture card the time stays readable: the photo's text colours get a warning tone of their own.
+- "Since your last visit" and "Before your last visit" stay as they are.
 
 ## Non-goals
 
 - What makes a story rising, the ranking, and the Trending list's look do not change.
-- No mark on single posts, no divider in the article view's "Related articles".
+- No divider, no new label, no mark in the Trending list, the article view or its "Related articles".
 
 ## Framework check
 
-**Installed:** using the existing native source-counting SQL (`TrendingSourcesSql`), `NaiveUtcClock`, the list's own
-segments and `<app-list-divider>`, Angular signals and Transloco. Symfony and Angular have nothing for either part.
-**Not installed:** nothing applies; no package counts our sources or parts our list.
+**Installed:** using the existing native source-counting SQL (`TrendingSourcesSql`), `NaiveUtcClock`,
+Angular's dependency injection and signals, and the theme's tokens. Symfony and Angular have nothing for either part.
+**Not installed:** nothing applies; no package counts our sources or colours our times.
