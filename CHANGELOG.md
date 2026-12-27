@@ -10,11 +10,23 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.3] - 2026-12-27
+
 ### Highlights
 
 This release adds a notice for new posts that arrive in the list you have open.
 
 **New posts in an open list.** A pill under the list's header says how many posts arrived since you opened it, and the browser tab's icon shows an amber dot. Tap the pill to put them on top, or close it and read on.
+
+## What's Changed
+* List: a pill offers the new posts that arrived while the list is open by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3296
+* New posts pill: posts of feeds at their 2,000-post cap count too by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3298
+* New posts go above the open list, and the tab icon says when some are waiting by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3301
+* A tab in the background keeps checking every 30 seconds for its first 30 minutes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3303
+* docs(#3304): highlights for v1.18.3 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3305
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.2...v1.18.3
 
 ## [v1.18.2] - 2026-12-27
 
