@@ -20,6 +20,7 @@ Three causes add up:
 - The walk takes as many steps as the entries need, not as the ids span.
 - While a rule is matching, the rules page shows how far it is.
 - The label pill of a rule opens the label's posts.
+- The envelope of a label rule switches "Include in digest", and shows grey while the rule is not included.
 
 ## Non-goals
 
@@ -99,13 +100,26 @@ focus styles. The pill of a mute rule stays plain text. The Edit button keeps de
 
 **My call, yours to correct:** the target. The other candidate is the label's own settings.
 
+## The envelope switches the digest
+
+On a label rule, with mail and the account's digest on, the envelope before the pill becomes a switch for
+"Include in digest": a `button[appFlagToggle]` with the outlined `mail` glyph in both states, `--accent` while the
+rule is included and muted grey while it is not. It is the switch a followed story's header has (#3275), with the
+same labels (`reader.digest.include`, `reader.digest.included`), at the size the envelope has today. A click calls
+`RulesStore.setIncludeInDigest()`, which flips the row at once and saves through `PATCH /api/rules/{id}`; both exist.
+
+A mute rule shows no envelope, and with mail or the account's digest off none shows at all, as today. The rule
+dialog keeps its "Include in digest" line. `<app-digest-marker>` stays for the sidebar rows; the rules page no
+longer uses it.
+
 ## Tests
 
 - `RuleBackfillTest`: a rule on all feeds over sparse ids takes the steps the entries need; a range with fewer than
   `ENTRY_SPAN` entries left ends at the ceiling; `matchNow()` walks a rule on all feeds.
 - `RuleCandidateRepositoryTest`: the range end and the progress count, on both engines.
 - A functional test of `POST /api/rules`: a rule on all feeds comes back with `matching` false and `progress` null.
-- Jest: the ring's arc and ARIA values; the rule row shows the ring with the rule's progress; the label pill links.
+- Jest: the ring's arc and ARIA values; the rule row shows the ring with the rule's progress; the label pill links;
+  the envelope shows for a label rule in both states and a click flips it.
 - `composer perf` runs, as queries change.
 
 ## Framework check
