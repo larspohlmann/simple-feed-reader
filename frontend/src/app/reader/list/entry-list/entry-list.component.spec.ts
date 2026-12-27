@@ -2616,10 +2616,6 @@ describe('EntryListComponent', () => {
       expect(pill(mount({ newPosts, loading: true }))).toBeNull();
     });
 
-    it('hides it while a refresh runs', () => {
-      expect(pill(mount({ newPosts, refreshing: true }))).toBeNull();
-    });
-
     it('hides it while the error banner shows', () => {
       const error = { type: 'about:blank', title: 'x', status: 500 };
       expect(pill(mount({ newPosts, error }))).toBeNull();

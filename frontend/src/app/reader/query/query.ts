@@ -101,6 +101,11 @@ export function identityKey(selection: Selection): string {
   return bySelectionKind(IDENTITY_KEY, selection);
 }
 
+/** Names a list whatever its order and unread switch. */
+export function listKey(selection: Selection): string {
+  return `${selection.kind}:${identityKey(selection)}`;
+}
+
 const IDENTITY_KEY: BySelectionKind<string> = {
   all: () => '',
   tag: (selection) => String(selection.id),

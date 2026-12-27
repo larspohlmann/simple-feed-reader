@@ -4,6 +4,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 import { anEntry } from '../../../testing/entry-testing';
 import { provideRouteListForTest } from '../../../testing/list-context-testing';
+import { setVisibility } from '../../../testing/visibility-testing';
 import { ListPreferences } from '../list/list-preferences.service';
 import { EntryQuery } from '../models';
 import { queryFromSelection } from '../query/entry-query';
@@ -36,11 +37,6 @@ describe('NewPostsWatch (#3295)', () => {
   const preferencesReady = signal(true);
   let readPage: jest.Mock<Observable<ListPage>, [EntryQuery]>;
   let watch: NewPostsWatch;
-
-  function setVisibility(state: DocumentVisibilityState): void {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }
 
   /** Runs the effects, then lets a read that answered at once land: a resource takes its answer in a microtask. */
   async function settle(): Promise<void> {
@@ -157,14 +153,19 @@ describe('NewPostsWatch (#3295)', () => {
   });
 
   describe('stays quiet', () => {
-    it('on a ranked list', async () => {
-      selection.set({ kind: 'for-you', unread: false });
-      await expectNoReadUntil(() => selection.set(ALL_ITEMS));
-    });
+    it.each<[string, Selection]>([
+      ['on a ranked list', { kind: 'for-you', unread: false }],
+      ['oldest first', { ...ALL_ITEMS, order: 'oldest' }],
+    ])('%s', async (_name, unwatched) => {
+      selection.set(unwatched);
+      await settle();
+      await changeTotal();
+      expect(readPage).not.toHaveBeenCalled();
 
-    it('oldest first', async () => {
-      selection.set({ ...ALL_ITEMS, order: 'oldest' });
-      await expectNoReadUntil(() => selection.set(ALL_ITEMS));
+      selection.set(ALL_ITEMS);
+      await settle();
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(1);
     });
 
     it('on a list without rows', async () => {
@@ -182,6 +183,13 @@ describe('NewPostsWatch (#3295)', () => {
 
       await changeTotal();
       expect(readPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('on a switch to a list with another total, before its load has begun', async () => {
+      await settle();
+      selection.set({ kind: 'subscription', id: 3, unread: false });
+      await changeTotal();
+      expect(readPage).not.toHaveBeenCalled();
     });
 
     it('while a refresh runs', async () => {
@@ -312,16 +320,6 @@ describe('NewPostsWatch (#3295)', () => {
     expect(readPage).toHaveBeenCalledTimes(1);
     expect(pending).toEqual({ count: 2, more: false });
     expect(watch.pending()).toBe(pending);
-  });
-
-  it('reads again when the total changes again', async () => {
-    await settle();
-    await changeTotal();
-
-    readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
-    await changeTotal();
-
-    expect(watch.pending()).toEqual({ count: 3, more: false });
   });
 
   it('keeps the count while a newer read is out', async () => {

@@ -1,11 +1,11 @@
 import { Injectable, NgZone, Signal, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, concat, defer, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, concat, defer } from 'rxjs';
 import { injectTabHidden } from '../../core/tab-visibility';
 import { injectOffline } from '../../offline/connectivity.service';
 import { ListPreferences } from '../list/list-preferences.service';
 import { queryFromSelection } from '../query/entry-query';
-import { identityKey, watchesNewPosts } from '../query/query';
+import { Selection, listKey, watchesNewPosts } from '../query/query';
 import { ReaderApi } from '../reader-api';
 import { ListContext } from '../state/list-context';
 import { ListPage } from '../state/list-page';
@@ -17,6 +17,7 @@ import { ListHeading } from './list-heading.service';
 export const LIST_CACHE_CATCH_UP_MS = 90_000;
 
 interface ListTotal {
+  readonly selection: Selection;
   readonly loading: boolean;
   readonly entries: number;
 }
@@ -42,11 +43,12 @@ export class NewPostsWatch {
   /** How often the list's total has changed since the list loaded; the first counts to arrive are no change. */
   private readonly totalChanges = linkedSignal<ListTotal, number>({
     source: () => ({
+      selection: this.list.selection(),
       loading: this.list.entries.loading(),
       entries: this.heading.entryTotal(),
     }),
-    computation: ({ loading, entries }, previous) => {
-      if (loading || !previous) return 0;
+    computation: ({ selection, loading, entries }, previous) => {
+      if (loading || previous?.source.selection !== selection) return 0;
       const lastSeen = previous.source.entries;
       const changed = lastSeen !== 0 && lastSeen !== entries;
       return changed ? previous.value + 1 : previous.value;
@@ -54,12 +56,9 @@ export class NewPostsWatch {
   });
 
   /** The list whatever its order and unread switch, so that neither offers a closed notice again. */
-  private readonly listIdentity = computed(() => {
-    const selection = this.list.selection();
-    return `${selection.kind}:${identityKey(selection)}`;
-  });
+  private readonly openList = computed(() => listKey(this.list.selection()));
 
-  private readonly closed = linkedSignal({ source: this.listIdentity, computation: () => false });
+  private readonly closed = linkedSignal({ source: this.openList, computation: () => false });
 
   private readonly mayRead = computed(
     () =>
@@ -108,17 +107,13 @@ export class NewPostsWatch {
   private readNowAndOnceCacheCaughtUp(): Observable<ListPage> {
     const query = queryFromSelection(this.list.selection())!;
     const page = defer(() => this.api.entries(query)).pipe(catchError(() => EMPTY));
-    return concat(page, this.waitForListCache().pipe(switchMap(() => page)));
+    return concat(page, this.waitForListCache(), page);
   }
 
-  private waitForListCache(): Observable<void> {
+  private waitForListCache(): Observable<never> {
     return new Observable((subscriber) => {
-      const fire = (): void => {
-        subscriber.next();
-        subscriber.complete();
-      };
       const timer = this.zone.runOutsideAngular(() =>
-        setTimeout(() => this.zone.run(fire), LIST_CACHE_CATCH_UP_MS),
+        setTimeout(() => this.zone.run(() => subscriber.complete()), LIST_CACHE_CATCH_UP_MS),
       );
       return () => clearTimeout(timer);
     });

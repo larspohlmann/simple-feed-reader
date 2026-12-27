@@ -6,6 +6,7 @@ import {
   entryWire,
   oneFeedJson,
   stubEntryStates,
+  stubMovingChangeMarker,
   stubOneFeedReader,
 } from './support/reader';
 import { pageScrollY, scrollPageTo } from './support/scroll';
@@ -33,7 +34,6 @@ interface GrowingList {
 async function stubGrowingList(page: Page): Promise<GrowingList> {
   let entryCount = SHOWN_ENTRIES;
   let newestId = SHOWN_ENTRIES;
-  let markerReads = 0;
   const buildEntries = () =>
     Array.from({ length: newestId }, (_, index) => {
       const id = newestId - index;
@@ -65,9 +65,7 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
       });
     },
   );
-  await page.route('**/shared/change-marker.json**', (route) =>
-    route.fulfill({ contentType: 'application/json', body: `{"moved":${++markerReads}}` }),
-  );
+  await stubMovingChangeMarker(page);
 
   const catchUp = () => {
     newestId = entryCount;

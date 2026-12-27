@@ -349,7 +349,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   private readonly listReload = inject(ListReload);
-  /** After `ListReload`, so that a list switch has set `loading` before the watch looks. */
   protected readonly newPosts = inject(NewPostsWatch);
 
   private readonly _closeDrawerOnNavigation = closeDrawerOnNavigation(this.sidebarOpen, () =>

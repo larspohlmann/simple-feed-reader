@@ -128,6 +128,14 @@ export async function stubOneFeedApi(
   await page.route('**/api/soundcloud/tracks/**', json(NOTHING_KNOWN_OF_EMBED));
 }
 
+/** A change marker that has moved at every read, so each poll tick fetches the counts. */
+export async function stubMovingChangeMarker(page: Page): Promise<void> {
+  let reads = 0;
+  await page.route('**/shared/change-marker.json**', (route) =>
+    route.fulfill({ contentType: 'application/json', body: `{"moved":${++reads}}` }),
+  );
+}
+
 /** The For you, Your stream and notification counts, each on its own endpoint. Call it after any
  *  broader route that would swallow them: the last registered route answers. */
 export async function stubFeatureCounts(
