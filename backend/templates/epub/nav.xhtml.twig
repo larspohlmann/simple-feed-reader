@@ -1,4 +1,5 @@
 {% extends 'epub/page.xhtml.twig' %}
+{% import 'epub/language.xhtml.twig' as languages %}
 
 {% block heading %}{{ 'contents'|trans({}, 'epub', locale) }}{% endblock %}
 
@@ -13,7 +14,7 @@
             <a href="{{ section.file }}">{{ section.title }}</a>
             <ol>
 {% for article in section.articles %}
-                <li><a href="{{ article.file }}">{{ article.title }}</a></li>
+                <li><a href="{{ article.file }}"{{ languages.mark(article.language, locale) }}>{{ article.title }}</a></li>
 {% endfor %}
             </ol>
         </li>

@@ -1,15 +1,18 @@
 {% extends 'epub/page.xhtml.twig' %}
+{% import 'epub/language.xhtml.twig' as languages %}
 
 {% block heading %}{{ article.title }}{% endblock %}
 
+{% block language %}{{ article.language }}{% endblock %}
+
 {% block content %}
 <h1>{{ article.title }}</h1>
-<p class="meta">{{ [article.feed, article.author, article.date]|filter(part => part != '')|join(' · ') }}</p>
+<p class="meta">{% for part in [article.feed, article.author]|filter(part => part != '') %}{{ part }} · {% endfor %}<span{{ languages.mark(locale, article.language) }}>{{ article.date }}</span></p>
 {% if article.url != '' %}
-<p class="original"><a href="{{ article.url }}">{{ 'original'|trans({}, 'epub', locale) }}</a></p>
+<p class="original"{{ languages.mark(locale, article.language) }}><a href="{{ article.url }}">{{ 'original'|trans({}, 'epub', locale) }}</a></p>
 {% endif %}
 {% if article.note != '' %}
-<p class="note">{{ ('note_' ~ article.note)|trans({}, 'epub', locale) }}</p>
+<p class="note"{{ languages.mark(locale, article.language) }}>{{ ('note_' ~ article.note)|trans({}, 'epub', locale) }}</p>
 {% endif %}
 {{ article.body|raw }}
 {% endblock %}

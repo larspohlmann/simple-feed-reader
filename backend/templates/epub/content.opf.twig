@@ -3,7 +3,9 @@
     <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
         <dc:identifier id="book-id">{{ identifier }}</dc:identifier>
         <dc:title>{{ title }}</dc:title>
-        <dc:language>{{ locale }}</dc:language>
+{% for language in languages %}
+        <dc:language>{{ language }}</dc:language>
+{% endfor %}
         <dc:creator>Simple Feed Reader</dc:creator>
         <meta property="dcterms:modified">{{ modified }}</meta>
     </metadata>

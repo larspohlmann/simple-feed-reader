@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\EpubExport;
 
+use App\Enum\FeedLanguage;
 use App\Service\Library\EpubExport\EpubWriter;
 use App\Service\Library\EpubExport\Model\EpubArticleModel;
 use App\Service\Library\EpubExport\Model\EpubBookModel;
@@ -201,6 +202,42 @@ final class EpubWriterTest extends KernelTestCase
         self::assertStringContainsString('24. Dezember 2026', $this->text($article, '//h:p[@class="meta"]'));
     }
 
+    public function testAnArticleInAnotherLanguageIsTaggedWithIt(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de', sections: [new EpubSectionModel('Alpha', [
+            $this->buildArticle(
+                'First',
+                url: 'https://e.example/1',
+                note: EpubNote::Preview,
+                language: FeedLanguage::English,
+            ),
+            $this->buildArticle('Second', language: FeedLanguage::German),
+            $this->buildArticle('Third'),
+        ])]));
+
+        $article = $entries['OEBPS/article-001.xhtml'];
+        self::assertStringContainsString('xml:lang="en" lang="en">', $article);
+        foreach (['//h:p[@class="original"]', '//h:p[@class="note"]', '//h:p[@class="meta"]/h:span'] as $own) {
+            $element = $this->query($article, $own)[0];
+            self::assertSame('de', $element->getAttribute('lang'), $own);
+            self::assertSame('de', $element->getAttribute('xml:lang'), $own);
+        }
+        self::assertStringContainsString('24. Dezember 2026', $this->text($article, '//h:p[@class="meta"]/h:span'));
+
+        foreach (['article-002.xhtml', 'article-003.xhtml'] as $page) {
+            self::assertSame(1, substr_count($entries['OEBPS/' . $page], ' lang="'), $page);
+            self::assertStringContainsString('xml:lang="de" lang="de">', $entries['OEBPS/' . $page], $page);
+        }
+
+        $links = $this->query($entries['OEBPS/nav.xhtml'], '//h:nav[@id="toc"]/h:ol/h:li/h:ol/h:li/h:a');
+        self::assertSame(['en', '', ''], array_map(
+            static fn (\DOMElement $link): string => $link->getAttribute('lang'),
+            $links,
+        ));
+        self::assertSame('en', $links[0]->getAttribute('xml:lang'));
+        self::assertSame(['de', 'en'], $this->texts($entries['OEBPS/content.opf'], '//dc:language'));
+    }
+
     public function testAnArticleShowsFeedAuthorDateAndOriginal(): void
     {
         $entries = $this->write($this->buildBook());
@@ -290,7 +327,10 @@ final class EpubWriterTest extends KernelTestCase
         ));
 
         $this->assertFirstArticleNamed($entries, 'Ada – ' . $date);
-        self::assertStringContainsString('Alpha · Ada · ' . $date, $entries['OEBPS/article-001.xhtml']);
+        self::assertSame(
+            'Alpha · Ada · ' . $date,
+            $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]'),
+        );
     }
 
     /** @return iterable<string, array{\DateTimeImmutable, string, string}> */
@@ -410,6 +450,7 @@ final class EpubWriterTest extends KernelTestCase
         ?string $author = null,
         ?string $url = null,
         ?EpubNote $note = null,
+        ?FeedLanguage $language = null,
     ): EpubArticleModel {
         return new EpubArticleModel(
             $title,
@@ -418,7 +459,7 @@ final class EpubWriterTest extends KernelTestCase
             $url,
             $note,
             '<p><em>one</em><img src="' . self::PHOTO . '" alt=""/></p>',
-            null,
+            $language,
         );
     }
 
@@ -465,6 +506,15 @@ final class EpubWriterTest extends KernelTestCase
             iterator_to_array($nodes),
             static fn (mixed $node): bool => $node instanceof \DOMElement,
         ));
+    }
+
+    /** @return list<string> */
+    private function texts(string $xml, string $expression): array
+    {
+        return array_map(
+            static fn (\DOMElement $element): string => trim($element->textContent),
+            $this->query($xml, $expression),
+        );
     }
 
     private function text(string $xml, string $expression): string

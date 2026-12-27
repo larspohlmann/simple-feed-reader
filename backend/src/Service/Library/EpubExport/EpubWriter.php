@@ -65,10 +65,12 @@ final readonly class EpubWriter
     private function renderTexts(EpubBookModel $book): iterable
     {
         $sections = $this->buildContents($book);
+        $locale = XmlText::clean($book->locale);
         $context = [
             'identifier' => XmlText::clean($book->identifier),
             'title' => XmlText::clean($book->title),
-            'locale' => XmlText::clean($book->locale),
+            'locale' => $locale,
+            'languages' => $this->collectLanguages($locale, $sections),
             'modified' => $book->modifiedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'sections' => $sections,
             'images' => $book->images,
@@ -109,6 +111,7 @@ final readonly class EpubWriter
                     'id' => $id,
                     'file' => $id . '.xhtml',
                     'playOrder' => (string) $articleNumber,
+                    'language' => $article->language->value ?? $book->locale,
                     ...$this->buildArticle($article, $feedTitle, $dateFormatter),
                 ];
             }
@@ -121,6 +124,21 @@ final readonly class EpubWriter
         }
 
         return $sections;
+    }
+
+    /**
+     * @param list<array{articles: list<array<string, string>>}> $sections
+     *
+     * @return list<string>
+     */
+    private function collectLanguages(string $locale, array $sections): array
+    {
+        $languages = [$locale];
+        foreach ($sections as $section) {
+            $languages = [...$languages, ...array_column($section['articles'], 'language')];
+        }
+
+        return array_values(array_unique($languages));
     }
 
     private function buildFeedTitle(EpubSectionModel $section, string $locale): string
