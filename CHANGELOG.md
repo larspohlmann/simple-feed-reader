@@ -10,6 +10,12 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds a notice for new posts that arrive in the list you have open.
+
+**New posts in an open list.** A pill under the list's header says how many posts arrived since you opened it, and the browser tab's icon shows an amber dot. Tap the pill to put them on top, or close it and read on.
+
 ## [v1.18.2] - 2026-12-27
 
 ## What's Changed
