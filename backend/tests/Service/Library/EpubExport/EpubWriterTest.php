@@ -282,7 +282,7 @@ final class EpubWriterTest extends KernelTestCase
     #[DataProvider('unusualDates')]
     public function testAnUnusualDateIsNeverEmpty(\DateTimeImmutable $publishedAt, string $locale, string $date): void
     {
-        $article = new EpubArticleModel('', 'Ada', $publishedAt, null, null, '');
+        $article = new EpubArticleModel('', 'Ada', $publishedAt, null, null, '', null);
 
         $entries = $this->write($this->buildBook(
             locale: $locale,
@@ -418,6 +418,7 @@ final class EpubWriterTest extends KernelTestCase
             $url,
             $note,
             '<p><em>one</em><img src="' . self::PHOTO . '" alt=""/></p>',
+            null,
         );
     }
 

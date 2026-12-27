@@ -61,6 +61,7 @@ final readonly class EpubChapterReader
                 ?? AbsoluteHttpUrl::keepIfAbsolute($entry->getDiscussion()->url),
             $note,
             $html,
+            $entry->getText()->getLanguage() ?? $entry->getFeed()->getLanguage(),
         );
     }
 }

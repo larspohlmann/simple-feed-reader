@@ -9,6 +9,7 @@ use App\Entity\EpubExport;
 use App\Entity\EpubExportArticle;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Enum\FeedLanguage;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\EpubExport\EpubBodyConverter;
@@ -136,9 +137,12 @@ final class EpubBookFactoryTest extends KernelTestCase
                 'https://example.com/article',
                 EpubNote::Unreadable,
                 '<p>a<br>b</p><video src="https://example.com/clip.mp4"></video>',
+                FeedLanguage::French,
             ),
         ]);
 
+        $article = $book->sections[0]->articles[0];
+        self::assertSame(FeedLanguage::French, $article->language);
         self::assertEquals(new EpubArticleModel(
             'Title',
             'Jana Steger',
@@ -146,7 +150,8 @@ final class EpubBookFactoryTest extends KernelTestCase
             'https://example.com/article',
             EpubNote::Unreadable,
             '<p>a<br/>b</p><p><a href="https://example.com/clip.mp4">Video</a></p>',
-        ), $book->sections[0]->articles[0]);
+            FeedLanguage::French,
+        ), $article);
     }
 
     public function testAnArticleWithoutAChapterIsSkipped(): void
@@ -218,7 +223,7 @@ final class EpubBookFactoryTest extends KernelTestCase
     ): EpubChapterModel {
         $date = new \DateTimeImmutable($publishedAt);
 
-        return new EpubChapterModel($title, $feedTitle, null, $date, null, null, $html);
+        return new EpubChapterModel($title, $feedTitle, null, $date, null, null, $html, null);
     }
 
     /** @return list<string> */

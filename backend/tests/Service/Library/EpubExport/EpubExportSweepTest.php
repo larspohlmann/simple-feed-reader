@@ -443,6 +443,7 @@ final class EpubExportSweepTest extends DbTestCase
             self::PAGE_ONE,
             null,
             $this->buildPage(self::FIRST_IMAGE),
+            null,
         ));
 
         $this->sweepFor(20);
