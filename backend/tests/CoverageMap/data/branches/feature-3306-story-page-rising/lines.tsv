@@ -25,59 +25,59 @@ src/Http/TrendingStoryPage.php	49fb5a316f4eb99d09477e162431f4e581816522
 	tests/Controller/Api/EntryControllerThreadTest.php	18,51-59,61,63-74
 	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	18,51-59,61,63-74
 	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	18
-src/Repository/TrendingSourcesSql.php	c8367ef0265fd2ab68f4c6fbe4e804ae15be00bb
-	articleSites()	52-55
-	buildArticleSites()	96-102
-	buildDistinct()	119-122
-	buildNoEarlierArticleCopy()	125-133
-	buildNoEarlierCopy()	158-176
-	buildNoEarlierCrossPost()	147-155
-	buildNoEarlierItemCopy()	136-144
-	buildSharingAccounts()	105-112
-	buildSources()	89-93
-	countedInWindow()	67-73
-	narrow()	114-117
-	newSources()	47-50
-	noEarlierCopies()	80-87
+src/Repository/TrendingSourcesSql.php	6db2cb266be056644c02922f7432e0758ca0f9e6
+	articleSites()	51-54
+	buildArticleSites()	93-99
+	buildDistinct()	116-119
+	buildNoEarlierArticleCopy()	122-130
+	buildNoEarlierCopy()	155-173
+	buildNoEarlierCrossPost()	144-152
+	buildNoEarlierItemCopy()	133-141
+	buildSharingAccounts()	102-109
+	buildSources()	86-90
+	countedMembers()	66-75
+	narrow()	111-114
+	newSources()	46-49
 	settledSources()	41-44
-	sharingAccounts()	57-60
+	sharingAccounts()	56-59
 	sources()	35-38
-	tests/Controller/Api/EntryControllerThreadTest.php	37,43,49,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Controller/Api/TrendingControllerTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Controller/Api/TrendingCountControllerTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Controller/Api/TrendingHiddenControllerTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	37,43,49,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Repository/ContinuationTrendingReadsTest.php	37,43,49,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Repository/HiddenShortReadsTest.php	37,43,49,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Repository/MutedEntryTrendingReadsTest.php	37,43,49,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Repository/TrendingStoryEntryListRepositoryTest.php	37,43,49,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Repository/TrendingStoryRepositoryTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/ReaderWindowsTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/StoryTitleTaskTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/TrendingInclusionTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/TrendingStoriesTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	43,54,59,69-72,82-86,91-92,98-101,107-111,116,121,127-132,138-143,149-154,164,166-175
-src/Repository/TrendingStoryEntryListRepository.php	c59a9e0d1f09595b3ac2bb02f51afd7d531e0ef9
+	visibleMember()	78-84
+	tests/Controller/Api/EntryControllerThreadTest.php	37,43,48,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Controller/Api/TrendingControllerTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Controller/Api/TrendingCountControllerTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Controller/Api/TrendingHiddenControllerTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	37,43,48,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Repository/ContinuationTrendingReadsTest.php	37,43,48,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Repository/HiddenShortReadsTest.php	37,43,48,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Repository/MutedEntryTrendingReadsTest.php	37,43,48,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Repository/TrendingStoryEntryListRepositoryTest.php	37,43,48,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Repository/TrendingStoryRepositoryTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/ReaderWindowsTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/StoryTitleTaskTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/TrendingInclusionTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/TrendingStoriesTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	43,53,58,68-74,80-83,88-89,95-98,104-108,113,118,124-129,135-140,146-151,161,163-172
+src/Repository/TrendingStoryEntryListRepository.php	a8be3108c31e9153150a3b53c600e83c22b4eff5
 	__construct()	29-37
-	applyMembership()	375-378
-	buildCollapseKeys()	339-345
-	buildCountedMembers()	232-240
+	applyMembership()	368-371
+	buildCollapseKeys()	332-338
+	buildCountedMembers()	229-233
 	countMembersByStory()	134-149
-	countNewSources()	217-229
+	countNewSources()	217-227
 	countSourcesAndShares()	197-215
-	findCollapseKeyRows()	322-332
+	findCollapseKeyRows()	315-325
 	findHeading()	40-55
 	findPostIdsWithoutArticleByStory()	103-127
-	findSubscribedMemberJoins()	293-315
+	findSubscribedMemberJoins()	286-308
 	findUnreadMembersByStory()	158-191
-	joinedAtByEntry()	263-285
+	joinedAtByEntry()	256-278
 	listMembers()	79-96
 	requireLifespan()	57-76
-	restrictToMembersByStory()	352-366
-	restrictToRootMembers()	368-372
-	restrictToStory()	380-391
-	unreadMemberIdsUpTo()	243-253
+	restrictToMembersByStory()	345-359
+	restrictToRootMembers()	361-365
+	restrictToStory()	373-384
+	unreadMemberIdsUpTo()	236-246
 	tests/Controller/Admin/AdminCatalogControllerTest.php	36
 	tests/Controller/Admin/AdminCatalogImportControllerTest.php	36
 	tests/Controller/Admin/AdminGrafanaControllerTest.php	36
@@ -107,7 +107,7 @@ src/Repository/TrendingStoryEntryListRepository.php	c59a9e0d1f09595b3ac2bb02f51a
 	tests/Controller/Api/EntryCompletionControllerTest.php	36
 	tests/Controller/Api/EntryControllerMutedTest.php	36,136-137
 	tests/Controller/Api/EntryControllerTest.php	36,136-137
-	tests/Controller/Api/EntryControllerThreadTest.php	36,43-48,50,54,60-66,72-75,81-87,90,93,95,105,110-119,121-122,126,136-137,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-226,228,234-239,265,269-272,276-280,284,295-298,305-312,314,325-329,331,341-344,354-365,370-371,377,382-390
+	tests/Controller/Api/EntryControllerThreadTest.php	36,43-48,50,54,60-66,72-75,81-87,90,93,95,105,110-119,121-122,126,136-137,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-224,226,231-232,258,262-265,269-273,277,288-291,298-305,307,318-322,324,334-337,347-358,363-364,370,375-383
 	tests/Controller/Api/EntryDetailControllerTest.php	36,136-137
 	tests/Controller/Api/EntryFeedGroupScopeTest.php	36
 	tests/Controller/Api/EntryLabelControllerTest.php	36,136-137
@@ -127,7 +127,7 @@ src/Repository/TrendingStoryEntryListRepository.php	c59a9e0d1f09595b3ac2bb02f51a
 	tests/Controller/Api/EntrySocialCountsControllerTest.php	36
 	tests/Controller/Api/EntrySocialPostControllerTest.php	36,136-137
 	tests/Controller/Api/EntrySocialViewerControllerTest.php	36,136-137
-	tests/Controller/Api/EntryStatesControllerTest.php	36,136-137,140-143,146,148,354-365,382-390
+	tests/Controller/Api/EntryStatesControllerTest.php	36,136-137,140-143,146,148,347-358,375-383
 	tests/Controller/Api/EntrySummaryControllerTest.php	36,136-137
 	tests/Controller/Api/EntryTagScopeTest.php	36
 	tests/Controller/Api/EntryTranscriptControllerTest.php	36,136-137
@@ -208,11 +208,11 @@ src/Repository/TrendingStoryEntryListRepository.php	c59a9e0d1f09595b3ac2bb02f51a
 	tests/Controller/Api/SubscriptionSocialListTest.php	36
 	tests/Controller/Api/SummarySettingsControllerTest.php	36
 	tests/Controller/Api/TagControllerTest.php	36
-	tests/Controller/Api/TrendingControllerTest.php	36,105-106,110-119,121-123,126,136-137,140-143,146,148,160,164-172,180-187,190,354-365,382-390
+	tests/Controller/Api/TrendingControllerTest.php	36,105-106,110-119,121-123,126,136-137,140-143,146,148,160,164-172,180-187,190,347-358,375-383
 	tests/Controller/Api/TrendingCountControllerTest.php	36
-	tests/Controller/Api/TrendingHiddenControllerTest.php	36,105,110-119,121-123,126,136,140-143,146,148,354-365,382-390
-	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	36,43-48,50-51,54,60-69,72-75,81-88,90,93,95,105,110-119,121-122,126,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-226,228,234-239,245-250,252,265-266,269-272,276-280,284,295-298,305-312,314,325-329,331,341-344,354-365,370-371,377,382-390
-	tests/Controller/Api/TrendingStoryFollowControllerTest.php	36,160-161,164-172,180-187,190,354-365,382-390
+	tests/Controller/Api/TrendingHiddenControllerTest.php	36,105,110-119,121-123,126,136,140-143,146,148,347-358,375-383
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	36,43-48,50-51,54,60-69,72-75,81-88,90,93,95,105,110-119,121-122,126,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-224,226,231-232,238-243,245,258-259,262-265,269-273,277,288-291,298-305,307,318-322,324,334-337,347-358,363-364,370,375-383
+	tests/Controller/Api/TrendingStoryFollowControllerTest.php	36,160-161,164-172,180-187,190,347-358,375-383
 	tests/Controller/Api/VersionControllerTest.php	36
 	tests/Controller/Api/YourStreamCountControllerTest.php	36
 	tests/Controller/Api/YourStreamEntriesControllerTest.php	36
@@ -229,36 +229,36 @@ src/Repository/TrendingStoryEntryListRepository.php	c59a9e0d1f09595b3ac2bb02f51a
 	tests/EventListener/ReaderVersionHeaderListenerTest.php	36
 	tests/EventListener/RecommendationDrainOnTerminateListenerTest.php	36
 	tests/Http/EntryListPageJsonTest.php	36
-	tests/Repository/ContinuationTrendingReadsTest.php	36,43-48,50,54,81-87,90,93,95,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-226,228,234-239,245-250,252,265,269-272,276-280,284,295-298,305-312,314,325-329,331,341-344,354-365,370-371,377,382-390
-	tests/Repository/HiddenShortReadsTest.php	36,81-87,90,93,95,202-208,210-214,220-226,228,234-239,370-371,377,382-390
-	tests/Repository/MutedEntryTrendingReadsTest.php	36,81-87,90,93,95,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-226,228,234-239,245-250,252,354-365,370-371,377,382-390
-	tests/Repository/TrendingStoryEntryListRepositoryTest.php	36,43-48,50-51,54,60-69,72-75,81-87,90,93,95,105-106,110-119,121-123,126,136-137,140-143,146,148,160-161,164-172,180-187,190,202-208,210-214,220-226,228,234-239,265-266,269-272,276-280,284,295-298,305-312,314,325-329,331,341-344,354-365,370-371,377,382-390
+	tests/Repository/ContinuationTrendingReadsTest.php	36,43-48,50,54,81-87,90,93,95,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-224,226,231-232,238-243,245,258,262-265,269-273,277,288-291,298-305,307,318-322,324,334-337,347-358,363-364,370,375-383
+	tests/Repository/HiddenShortReadsTest.php	36,81-87,90,93,95,202-208,210-214,220-224,226,231-232,363-364,370,375-383
+	tests/Repository/MutedEntryTrendingReadsTest.php	36,81-87,90,93,95,136,140-143,146,148,160,164-172,180-187,190,202-208,210-214,220-224,226,231-232,238-243,245,347-358,363-364,370,375-383
+	tests/Repository/TrendingStoryEntryListRepositoryTest.php	36,43-48,50-51,54,60-69,72-75,81-87,90,93,95,105-106,110-119,121-123,126,136-137,140-143,146,148,160-161,164-172,180-187,190,202-208,210-214,220-224,226,231-232,258-259,262-265,269-273,277,288-291,298-305,307,318-322,324,334-337,347-358,363-364,370,375-383
 	tests/Service/Curation/Recommendation/Feed/ForYouFeedTest.php	36
 	tests/Service/Curation/Recommendation/Scoring/RerankPipelineTest.php	36
 	tests/Service/Curation/Recommendation/Scoring/ScoringPipelineTest.php	36
-	tests/Service/Curation/Trending/DigestSource/FollowedStoryDigestSourceTest.php	36,160-161,164-172,180-187,190,354-365,382-390
-	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	36,160,164-172,180-187,190,354-365,382-390
-	tests/Service/Curation/Trending/TrendingInclusionTest.php	36,105,110-119,121-122,126,136,140-143,146,148,354-365,382-390
-	tests/Service/Curation/Trending/TrendingStoriesTest.php	36,105-106,110-119,121-123,126,136-137,140-143,146,148,354-365,382-390
-	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	36,160-161,164-172,180-187,190,354-365,382-390
+	tests/Service/Curation/Trending/DigestSource/FollowedStoryDigestSourceTest.php	36,160-161,164-172,180-187,190,347-358,375-383
+	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	36,160,164-172,180-187,190,347-358,375-383
+	tests/Service/Curation/Trending/TrendingInclusionTest.php	36,105,110-119,121-122,126,136,140-143,146,148,347-358,375-383
+	tests/Service/Curation/Trending/TrendingStoriesTest.php	36,105-106,110-119,121-123,126,136-137,140-143,146,148,347-358,375-383
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	36,160-161,164-172,180-187,190,347-358,375-383
 	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTimelineTest.php	36,136-137
-	tests/Service/Library/EntryList/EntryListRowEnricherTest.php	36,136-137,140-143,146,148,354-365,382-390
-	tests/Service/Library/EntryList/EntryStoriesTest.php	36,136,140-143,146,148,354-365,382-390
+	tests/Service/Library/EntryList/EntryListRowEnricherTest.php	36,136-137,140-143,146,148,347-358,375-383
+	tests/Service/Library/EntryList/EntryStoriesTest.php	36,136,140-143,146,148,347-358,375-383
 	tests/Service/Library/ListCache/ListCacheUpkeepTest.php	36
 	tests/Service/Library/ListCache/ListContentWritesTest.php	36
 	tests/Service/Library/ListCache/ListPageRebuilderTest.php	36
-	tests/Service/Library/Reading/TrendingStoryMarkReadServiceTest.php	36,245-250,252,370-371,377,382-390
+	tests/Service/Library/Reading/TrendingStoryMarkReadServiceTest.php	36,238-243,245,363-364,370,375-383
 	tests/Service/Library/SavedPosts/SavedBlueskyPostInteractionTest.php	36,136-137
 	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php	36
 	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php	36
 	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	36
 	tests/Service/Operations/Worker/RebuildListPagesTest.php	36
 	tests/Service/Operations/Worker/SendDueDigestsTest.php	36,160-161
-	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php	36,160-161,164-172,180-187,190,354-365,382-390
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php	36,160-161,164-172,180-187,190,347-358,375-383
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php	36,160-161
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php	36,160-161
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php	36,160-161
-src/Repository/TrendingStoryRepository.php	2c05925cbac948cd16a902758266da8752ee0db5
+src/Repository/TrendingStoryRepository.php	0af1e207d85a0543307bf456c1e357d9c5eab683
 	__construct()	45-48
 	buildMemberCount()	356-364
 	findCardHeadlines()	322-353
@@ -266,65 +266,64 @@ src/Repository/TrendingStoryRepository.php	2c05925cbac948cd16a902758266da8752ee0
 	findMemberHeadlines()	133-138
 	findOutletHeadlines()	279-319
 	findStoriesDueForTitle()	147-184
-	notShownInAShorterWindow()	394-405
+	notShownInAShorterWindow()	393-404
 	rankedForUser()	56-98
 	recordHeading()	186-200
 	recordTitleAttempt()	202-209
 	requireOwnedBy()	211-220
-	shorterWindowParameters()	410-420
+	shorterWindowParameters()	409-419
 	shownEntriesByStory()	223-250
 	viewedStoryIds()	257-276
-	visibilityParameters()	448-456
-	visibleCoverage()	437-443
-	visibleMember()	425-431
-	visibleStories()	371-386
+	visibilityParameters()	436-444
+	visibleCoverage()	425-431
+	visibleStories()	371-385
 	tests/Command/TrendingExplainCommandTest.php	47
 	tests/Controller/Admin/AdminTaskControllerTest.php	47
-	tests/Controller/Api/EntryControllerThreadTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,225,230-242,244-246,249,259,264-273,275,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Controller/Api/TrendingControllerTest.php	47,58,70,72-83,85-97,107-108,112-118,120-122,125,225-226,230-242,244-246,249,259-260,264-273,275,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Controller/Api/TrendingCountControllerTest.php	47,58,70,72-83,85-97,225,230-242,244-246,249,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Controller/Api/TrendingHiddenControllerTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,213-218,225,230-242,244-246,249,259,264-273,275,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,213-218,225,230-242,244-246,249,259,264-273,275,373-385,396-397,412-413,427-430,439-442,450-455
+	tests/Controller/Api/EntryControllerThreadTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,225,230-242,244-246,249,259,264-273,275,373-384,395-396,411-412,427-430,438-443
+	tests/Controller/Api/TrendingControllerTest.php	47,58,70,72-83,85-97,107-108,112-118,120-122,125,225-226,230-242,244-246,249,259-260,264-273,275,373-384,395-396,411-412,427-430,438-443
+	tests/Controller/Api/TrendingCountControllerTest.php	47,58,70,72-83,85-97,225,230-242,244-246,249,373-384,395-396,411-412,427-430,438-443
+	tests/Controller/Api/TrendingHiddenControllerTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,213-218,225,230-242,244-246,249,259,264-273,275,373-384,395-396,411-412,427-430,438-443
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,213-218,225,230-242,244-246,249,259,264-273,275,373-384,395-396,411-412,427-430,438-443
 	tests/Controller/Api/TrendingStoryFollowControllerTest.php	47,213-218
 	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	47
 	tests/EventListener/PlannedTaskRunListenerTest.php	47
-	tests/Repository/ContinuationTrendingReadsTest.php	47,58,70,72-83,85-97,135,137,188-199,225,230-242,244-246,249,259,264-273,275,282-306,308-311,313-318,325-342,344-352,358-363,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Repository/MutedEntryTrendingReadsTest.php	47,58,70,72-83,85-97,135,137,282-306,308-311,313-318,325-342,344-352,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Repository/TrendingStoryRepositoryTest.php	47,58,70,72-83,85-97,107-108,112-118,120-122,125,135,137,153-180,183,188-199,213-218,225-226,230-242,244-246,249,259-260,264-273,275,282-306,308-318,325-342,344-352,358-363,373-385,396-397,400-404,412-413,416-419,427-430,439-442,450-455
-	tests/Service/Curation/Trending/ReaderWindowsTest.php	47,58,70,72-83,85-97,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	47,58,70,72-83,85-97,373-385,396-397,400-404,412-413,416-419,427-430,439-442,450-455
-	tests/Service/Curation/Trending/StoryTitleTaskTest.php	47,58,70,72-83,85-97,135,137,153-180,183,188-199,204-208,282-306,308-311,313-318,358-363,373-385,396-397,400-404,412-413,416-419,427-430,439-442,450-455
-	tests/Service/Curation/Trending/TrendingInclusionTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,225,230-242,244-246,249,259,264-273,275,373-385,396-397,412-413,427-430,439-442,450-455
-	tests/Service/Curation/Trending/TrendingStoriesTest.php	47,58,70,72-83,85-97,107-108,112-118,120-121,125,225-226,230-242,244-246,249,259-260,264-273,275,373-385,396-397,400-404,412-413,416-419,427-430,439-442,450-455
+	tests/Repository/ContinuationTrendingReadsTest.php	47,58,70,72-83,85-97,135,137,188-199,225,230-242,244-246,249,259,264-273,275,282-306,308-311,313-318,325-342,344-352,358-363,373-384,395-396,411-412,427-430,438-443
+	tests/Repository/MutedEntryTrendingReadsTest.php	47,58,70,72-83,85-97,135,137,282-306,308-311,313-318,325-342,344-352,373-384,395-396,411-412,427-430,438-443
+	tests/Repository/TrendingStoryRepositoryTest.php	47,58,70,72-83,85-97,107-108,112-118,120-122,125,135,137,153-180,183,188-199,213-218,225-226,230-242,244-246,249,259-260,264-273,275,282-306,308-318,325-342,344-352,358-363,373-384,395-396,399-403,411-412,415-418,427-430,438-443
+	tests/Service/Curation/Trending/ReaderWindowsTest.php	47,58,70,72-83,85-97,373-384,395-396,411-412,427-430,438-443
+	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	47,58,70,72-83,85-97,373-384,395-396,399-403,411-412,415-418,427-430,438-443
+	tests/Service/Curation/Trending/StoryTitleTaskTest.php	47,58,70,72-83,85-97,135,137,153-180,183,188-199,204-208,282-306,308-311,313-318,358-363,373-384,395-396,399-403,411-412,415-418,427-430,438-443
+	tests/Service/Curation/Trending/TrendingInclusionTest.php	47,58,70,72-83,85-97,107,112-118,120-121,125,225,230-242,244-246,249,259,264-273,275,373-384,395-396,411-412,427-430,438-443
+	tests/Service/Curation/Trending/TrendingStoriesTest.php	47,58,70,72-83,85-97,107-108,112-118,120-121,125,225-226,230-242,244-246,249,259-260,264-273,275,373-384,395-396,399-403,411-412,415-418,427-430,438-443
 	tests/Service/Curation/Trending/TrendingStoryHidingTest.php	47,213-218
-	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	47,58,70,72-83,85-97,373-385,396-397,412-413,427-430,439-442,450-455
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	47,58,70,72-83,85-97,373-384,395-396,411-412,427-430,438-443
 	tests/Service/Identity/Account/AccountResetTest.php	47
 	tests/Service/Library/Reading/TrendingStoryMarkReadServiceTest.php	47,213-215
 	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	47
-src/Service/Curation/Trending/Model/NewSourcesModel.php	3de3302506d3aa08171e967e58f1c945204816a7
-	__construct()	12-16
-	isRising()	18-21
-	tests/Controller/Api/EntryControllerThreadTest.php	16,20
-	tests/Controller/Api/TrendingControllerTest.php	16,20
-	tests/Controller/Api/TrendingCountControllerTest.php	16,20
-	tests/Controller/Api/TrendingHiddenControllerTest.php	16,20
-	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	16,20
-	tests/Http/StoryCardJsonTest.php	16,20
-	tests/Http/TrendingJsonTest.php	16,20
-	tests/Repository/ContinuationTrendingReadsTest.php	16
-	tests/Repository/HiddenShortReadsTest.php	16
-	tests/Repository/MutedEntryTrendingReadsTest.php	16
-	tests/Repository/TrendingStoryEntryListRepositoryTest.php	16
-	tests/Repository/TrendingStoryRepositoryTest.php	16,20
-	tests/Service/Curation/Trending/Model/NewSourcesModelTest.php	16,20
-	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php	16
-	tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php	16
-	tests/Service/Curation/Trending/ReaderWindowsTest.php	16,20
-	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	16,20
-	tests/Service/Curation/Trending/StoryTitleTaskTest.php	16,20
-	tests/Service/Curation/Trending/TrendingInclusionTest.php	16,20
-	tests/Service/Curation/Trending/TrendingStoriesTest.php	16,20
-	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	16,20
+src/Service/Curation/Trending/Model/NewSourcesModel.php	112c51bbb5e4d9451047eb2e2b3bb5559a871eea
+	__construct()	11-15
+	isRising()	17-20
+	tests/Controller/Api/EntryControllerThreadTest.php	15,19
+	tests/Controller/Api/TrendingControllerTest.php	15,19
+	tests/Controller/Api/TrendingCountControllerTest.php	15,19
+	tests/Controller/Api/TrendingHiddenControllerTest.php	15,19
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php	15,19
+	tests/Http/StoryCardJsonTest.php	15,19
+	tests/Http/TrendingJsonTest.php	15,19
+	tests/Repository/ContinuationTrendingReadsTest.php	15
+	tests/Repository/HiddenShortReadsTest.php	15
+	tests/Repository/MutedEntryTrendingReadsTest.php	15
+	tests/Repository/TrendingStoryEntryListRepositoryTest.php	15
+	tests/Repository/TrendingStoryRepositoryTest.php	15,19
+	tests/Service/Curation/Trending/Model/NewSourcesModelTest.php	15,19
+	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php	15
+	tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php	15
+	tests/Service/Curation/Trending/ReaderWindowsTest.php	15,19
+	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php	15,19
+	tests/Service/Curation/Trending/StoryTitleTaskTest.php	15,19
+	tests/Service/Curation/Trending/TrendingInclusionTest.php	15,19
+	tests/Service/Curation/Trending/TrendingStoriesTest.php	15,19
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	15,19
 src/Service/Curation/Trending/Model/RankedStoryModel.php	b6823d41896e52bc39f339f9e1baf2d679897c7a
 	__construct()	10-19
 	collectStoryIds()	43-46
@@ -348,7 +347,7 @@ src/Service/Curation/Trending/Model/RankedStoryModel.php	b6823d41896e52bc39f339f
 	tests/Service/Curation/Trending/TrendingInclusionTest.php	19,23,29,35,45
 	tests/Service/Curation/Trending/TrendingStoriesTest.php	19,23,29,35,45
 	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php	19,23,45
-src/Service/Curation/Trending/Model/StorySourcesModel.php	6c5cdbe4e73c51a590d621e25caafb6375d13133
+src/Service/Curation/Trending/Model/StorySourcesModel.php	d319c7044b912b9fe256535236567b841148b002
 	__construct()	10-15
 	tests/Controller/Api/EntryControllerThreadTest.php	15
 	tests/Controller/Api/TrendingControllerTest.php	15

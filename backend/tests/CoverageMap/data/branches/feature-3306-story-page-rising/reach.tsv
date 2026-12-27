@@ -1,5 +1,7 @@
 src/Controller/Api/TrendingController.php
 	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
 src/Enum/TrendingWindow.php
 	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
 src/Http/TrendingJson.php
@@ -63,15 +65,19 @@ src/Service/Curation/Trending/TrendingStoryHiding.php
 	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
 src/Service/Curation/Trending/TrendingStoryUnread.php
 	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
 src/Service/Operations/Logging/Loki/LokiPushHandler.php
 	tests/Doctrine/SqlitePragmaTest.php
 	tests/Repository/MutedEntryPredicateParityTest.php
 	tests/Repository/StateCountsTest.php
 	tests/Repository/SubscriptionEntryCountRepositoryTest.php
+	tests/Repository/TrendingStoryRepositoryTest.php
 	tests/Repository/UserRepositoryTest.php
 	tests/Service/Content/Reader/Media/PageMediaScannerWiringTest.php
 	tests/Service/Curation/Trending/FeatureUse/TrendingInUseTest.php
 	tests/Service/Curation/Trending/TrendingInclusionTest.php
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php
 	tests/Service/Identity/OAuth/OAuthCallbackTest.php
 	tests/Service/Library/Search/Membership/SavedSearchMembershipSweepTest.php
 	tests/Service/Library/SubscriptionHistory/LiveDayCounterTest.php
