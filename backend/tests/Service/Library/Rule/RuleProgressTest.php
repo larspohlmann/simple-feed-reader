@@ -11,12 +11,13 @@ use App\Repository\RuleCandidateRepository;
 use App\Service\Library\Rule\RuleProgress;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
-use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\SeedsUsers;
 
 final class RuleProgressTest extends DbTestCase
 {
     use MutesEntries;
+    use RecordsQueries;
     use SeedsUsers;
 
     private RuleProgress $progress;
@@ -38,10 +39,10 @@ final class RuleProgressTest extends DbTestCase
         $this->persistEntries(1);
         $rule = $this->persistMuteRule('open');
         $rule->startBackfill();
-        $recorder = $this->queryRecorder();
+        $this->startRecordingQueries();
 
         self::assertSame(0.0, $this->progress->findShare($rule));
-        self::assertSame([], $recorder->queriesMatching(''));
+        self::assertSame([], $this->recordedQueries());
     }
 
     public function testTheShareIsTheEntriesPassedOutOfThoseUpToTheCeiling(): void
@@ -78,10 +79,10 @@ final class RuleProgressTest extends DbTestCase
     public function testSharesAskNothingWhileNoRuleIsMatching(): void
     {
         $matched = $this->persistMatchingRule('matched', 5, 5);
-        $recorder = $this->queryRecorder();
+        $this->startRecordingQueries();
 
         self::assertSame([], $this->progress->findShares([$matched]));
-        self::assertSame([], $recorder->queriesMatching(''));
+        self::assertSame([], $this->recordedQueries());
     }
 
     /** @return list<Entry> */
@@ -109,14 +110,5 @@ final class RuleProgressTest extends DbTestCase
         $this->entityManager->flush();
 
         return $rule;
-    }
-
-    private function queryRecorder(): QueryRecorder
-    {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
-
-        return $recorder;
     }
 }

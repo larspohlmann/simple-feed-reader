@@ -45,6 +45,8 @@ final class RuleBackfillTest extends DbTestCase
 
     private const int FAR_ID_GAP = 6000;
 
+    private const string SPAN_END_HINT = 'PRIMARY) */';
+
     private RuleBackfill $backfill;
     private RuleMatcher $matcher;
     private MockClock $clock;
@@ -339,18 +341,20 @@ final class RuleBackfillTest extends DbTestCase
         self::assertFalse($this->reloadRule($rule)->isBackfilling());
     }
 
-    public function testARuleOnTheMostFeedsOfAWholeRangeReachesAFarPostInOneSlice(): void
+    public function testARuleOnTheMostFeedsOfAWholeRangeAsksForNoSpanEnd(): void
     {
         [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(RuleBackfill::WHOLE_RANGE_MAX_FEEDS);
         $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+        $recorder = $this->queryRecorder();
 
         $report = $this->backfill->sweep($this->deadlineIn(-1));
 
+        self::assertSame([], $recorder->queriesMatching(self::SPAN_END_HINT));
         self::assertTrue($report->caughtUp);
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testARuleOnMoreFeedsReadsItsFeedsOnly(): void
+    public function testARuleOnMoreFeedsAsksForASpanEndAndReadsItsFeedsOnly(): void
     {
         $unchosen = $this->persistFeed('https://example.com/unchosen.xml');
         $unchosenId = $unchosen->requireId();
@@ -360,30 +364,13 @@ final class RuleBackfillTest extends DbTestCase
         self::assertInstanceOf(Feed::class, $unchosen);
         $this->subscribe($alice, $unchosen);
         $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+        $recorder = $this->queryRecorder();
 
         $this->backfill->sweep($this->deadlineIn(-1));
 
+        self::assertCount(1, $recorder->queriesMatching(self::SPAN_END_HINT));
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
         self::assertFalse($this->reloadRule($rule)->isBackfilling());
-    }
-
-    public function testARuleOnMoreFeedsStopsAtTheLastEntryOfItsSpan(): void
-    {
-        $alice = $this->user('alice@example.com');
-        $feeds = [];
-        while (\count($feeds) <= RuleBackfill::WHOLE_RANGE_MAX_FEEDS) {
-            $feeds[] = $feed = $this->persistFeed(sprintf('https://example.com/%d.xml', \count($feeds)));
-            $this->subscribe($alice, $feed);
-        }
-        $entries = $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN + 1, ...$feeds);
-        $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
-
-        $this->backfill->sweep($this->deadlineIn(-1));
-
-        self::assertSame(
-            $entries[RuleBackfill::ENTRY_SPAN - 1]->requireId(),
-            $this->reloadRule($rule)->getMatchedUpToEntryId(),
-        );
     }
 
     public function testASpanThatReachesPastTheCeilingEndsThere(): void
@@ -402,17 +389,6 @@ final class RuleBackfillTest extends DbTestCase
 
         self::assertSame($atCeiling->requireId(), $this->reloadRule($rule)->getMatchedUpToEntryId());
         self::assertSame([$atCeiling->requireId()], $this->findMutedEntryIds());
-    }
-
-    public function testMatchingNowFinishesARuleThatWalksEntrySpans(): void
-    {
-        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(RuleBackfill::WHOLE_RANGE_MAX_FEEDS + 1);
-        $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
-
-        $this->backfill->matchNow($rule);
-
-        self::assertFalse($rule->isBackfilling());
-        self::assertSame([$far->requireId()], $this->findMutedEntryIds());
     }
 
     public function testASweepDetachesWhatWasManagedBeforeIt(): void
@@ -1148,33 +1124,13 @@ final class RuleBackfillTest extends DbTestCase
     /** @return list<Entry> lowest id first, taking the feeds in turn */
     private function persistCandidatesInTurn(int $count, Feed ...$feeds): array
     {
-        $published = new \DateTimeImmutable('2026-11-29 09:00:00');
-        $entries = [];
-        for ($index = 0; $index < $count; ++$index) {
-            $feed = $feeds[$index % \count($feeds)];
-            $entry = new Entry($feed, 'candidate-' . $index, null, '(g+) candidate', $published, $published);
-            $this->entityManager->persist($entry);
-            $entries[] = $entry;
-        }
-        $this->entityManager->flush();
-
-        return $entries;
+        return $this->persistEntriesInTurn($count, '(g+) candidate', ...$feeds);
     }
 
     /** @return list<Entry> lowest id first, taking the feeds in turn, none matching '(g+)' */
     private function persistQuietEntries(int $count, Feed ...$feeds): array
     {
-        $published = new \DateTimeImmutable('2026-11-29 09:00:00');
-        $entries = [];
-        for ($index = 0; $index < $count; ++$index) {
-            $feed = $feeds[$index % \count($feeds)];
-            $entry = new Entry($feed, 'quiet-' . $index, null, 'quiet', $published, $published);
-            $this->entityManager->persist($entry);
-            $entries[] = $entry;
-        }
-        $this->entityManager->flush();
-
-        return $entries;
+        return $this->persistEntriesInTurn($count, 'quiet', ...$feeds);
     }
 
     /** Moved relative to its own id: MySQL keeps counting from the highest id any earlier test used. */

@@ -9,19 +9,19 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
-use App\Repository\DatabasePlatform;
 use App\Repository\RuleCandidateRepository;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleSliceModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
-use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\SeedsUsers;
 
 final class RuleCandidateRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use RecordsQueries;
     use SeedsUsers;
 
     private RuleCandidateRepository $candidates;
@@ -86,27 +86,21 @@ final class RuleCandidateRepositoryTest extends DbTestCase
 
     public function testTheEntriesPassedCountCarriesTheFeedRootHint(): void
     {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $this->startRecordingQueries();
 
         $this->candidates->countEntriesPassed(0, 1);
 
-        self::assertCount(1, $recorder->queriesMatching('idx_entry_feed_root) */'));
+        self::assertCount(1, $this->recordedQueriesMatching('/idx_entry_feed_root\) \*\//'));
     }
 
     public function testSqliteCountsEntriesPassedOffACoveringIndex(): void
     {
-        if (DatabasePlatform::isMySql($this->entityManager->getConnection())) {
-            self::markTestSkipped('EXPLAIN QUERY PLAN is SQLite only.');
-        }
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $this->skipUnlessSqlite();
+        $this->startRecordingQueries();
 
         $this->candidates->countEntriesPassed(0, 1);
 
-        $statements = $recorder->queriesMatching('FROM entry ');
+        $statements = $this->recordedQueriesMatching('/FROM entry /i');
         self::assertCount(1, $statements);
         $plan = $this->entityManager->getConnection()->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
         self::assertIsArray($plan);
@@ -116,13 +110,11 @@ final class RuleCandidateRepositoryTest extends DbTestCase
 
     public function testTheSpanEndIsReadOffThePrimaryKey(): void
     {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $this->startRecordingQueries();
 
         $this->candidates->findSpanEndEntryId(0, 2);
 
-        self::assertCount(1, $recorder->queriesMatching('PRIMARY) */'));
+        self::assertCount(1, $this->recordedQueriesMatching('/PRIMARY\) \*\//'));
     }
 
     public function testMutingSubscribersAreKeyedByFeedAndLeaveOutSubscribersWithoutRules(): void
@@ -271,15 +263,13 @@ final class RuleCandidateRepositoryTest extends DbTestCase
 
     public function testASliceWithNoFeedAsksNothing(): void
     {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $this->startRecordingQueries();
 
         self::assertSame([], $this->candidates->findCandidates(
             new RuleSliceModel(1, RuleConditionKind::Words, null, 0, 10, []),
             10,
         ));
-        self::assertSame([], $recorder->queries());
+        self::assertSame([], $this->recordedQueries());
     }
 
     private function subscribe(User $user, Feed ...$feeds): User

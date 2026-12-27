@@ -87,9 +87,7 @@ final class RulesTickSweepTest extends DbTestCase
         $feed = $this->persistFeed();
         $user = $this->user('tick-muted@example.com');
         $this->entityManager->persist(new Subscription($user, $feed, $this->clock->now()));
-        for ($index = 0; $index < $candidateCount; ++$index) {
-            $this->persistEntry($feed, '(g+) x');
-        }
+        $this->persistEntriesInTurn($candidateCount, '(g+) x', $feed);
         $rule = $this->persistRule($user, RuleConditionKind::Words, '(g+)');
         $rule->startBackfill();
         $rule->fixBackfillCeiling((new RuleCandidateRepository($this->entityManager))->findNewestEntryId());
