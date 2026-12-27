@@ -1,8 +1,8 @@
-import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
-import { API_BASE_URL } from '../../core/api';
+import { DestroyRef, Injectable, NgZone, Provider, inject } from '@angular/core';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { isTabHidden, onTabVisibilityChange } from '../../core/tab-visibility';
 import { LabelsStore } from '../labels/labels.store';
+import { ContentChangeMarker } from '../state/content-change-marker';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TrendingCountStore } from '../trending/trending-count.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
@@ -26,15 +26,14 @@ export const SIDEBAR_HIDDEN_POLL_INTERVAL_MS = 5 * 60 * 1000;
  *  nobody wrote leaves a badge at most five minutes stale instead of frozen. */
 export const SIDEBAR_POLL_MARKER_FLOOR_TICKS = 10;
 
-/** The static change marker the refresh moves on a real import (#720). Served
- *  straight off disk by the web server — no PHP, no JWT, no database — so a
- *  tick that finds it unmoved costs a conditional request and nothing more. */
-const CHANGE_MARKER_PATH = '/shared/change-marker.json';
-
 /** What counts as "somebody is still here". `pointerdown` covers mouse, touch
  *  and pen; `wheel` covers scroll-only; `keydown` covers keyboard-only.
  *  Deliberately not `pointermove`: a nudged desk would keep an idle tab polling. */
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
+
+export function provideSidebarCountsPoll(): Provider[] {
+  return [ContentChangeMarker, SidebarCountsPoll];
+}
 
 /**
  * Keeps the sidebar counts moving on their own while the reader is open (#708),
@@ -69,7 +68,7 @@ export class SidebarCountsPoll {
   private readonly yourStreamCount = inject(YourStreamCountStore);
   private readonly notificationCount = inject(NotificationCountStore);
   private readonly zone = inject(NgZone);
-  private readonly apiBase = inject(API_BASE_URL);
+  private readonly changeMarker = inject(ContentChangeMarker);
 
   private timerId: ReturnType<typeof setInterval> | null = null;
   private timerIntervalMs: number | null = null;
@@ -148,7 +147,7 @@ export class SidebarCountsPoll {
       this.stopTicking();
       return;
     }
-    const token = await this.readMarker();
+    const token = await this.changeMarker.read();
     // The marker read is a round trip; the tab may have been hidden or gone
     // idle while it was out.
     if (isTabHidden()) return;
@@ -201,21 +200,8 @@ export class SidebarCountsPoll {
   }
 
   private async refreshMarkerBaseline(): Promise<void> {
-    const token = await this.readMarker();
+    const token = await this.changeMarker.read();
     if (token !== null) this.lastMarkerToken = token;
-  }
-
-  /** Read the marker OUTSIDE `HttpClient`: `authInterceptor` would attach a
-   *  bearer token to this same-origin, no-auth-needed file. `no-cache` forces
-   *  revalidation (a `304` costs bytes, not PHP). Any failure falls back to fetching. */
-  private async readMarker(): Promise<string | null> {
-    try {
-      const response = await fetch(`${this.apiBase}${CHANGE_MARKER_PATH}`, { cache: 'no-cache' });
-      if (!response.ok) return null;
-      return (await response.text()).trim();
-    } catch {
-      return null;
-    }
   }
 
   private isIdle(): boolean {
