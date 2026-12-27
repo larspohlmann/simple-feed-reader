@@ -60,6 +60,19 @@ final class TrendingSourcesSql
     }
 
     /**
+     * The members a window counts: those placed in it, each copy once.
+     *
+     * @return list<string>
+     */
+    public static function countedInWindow(TrendingWindow $window): array
+    {
+        return [
+            TrendingPlacementSql::buildPlacedCondition($window, 'story_member'),
+            ...self::noEarlierCopies($window),
+        ];
+    }
+
+    /**
      * Each copy counts once, among the window's placed members or, without a window, all the story's members.
      *
      * @return list<string>

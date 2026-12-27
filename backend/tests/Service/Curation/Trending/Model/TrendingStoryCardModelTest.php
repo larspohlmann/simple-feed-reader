@@ -12,14 +12,12 @@ use App\Repository\EntryListRow;
 use App\Repository\EntryListRowEnrichment;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
-use App\Service\Curation\Trending\Model\NewSourcesModel;
-use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
-use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\RankedStories;
 use App\Tests\Support\TrendingFixtures;
 
 final class TrendingStoryCardModelTest extends DbTestCase
@@ -135,7 +133,7 @@ final class TrendingStoryCardModelTest extends DbTestCase
     {
         $article = $this->outletRow('outlet', '2031-05-14 08:00:00', self::ARTICLE);
         $post = $this->linkShare('ann', '2031-05-14 10:00:00', null, self::ARTICLE);
-        $ranked = self::rankedStory(7, outletCount: 3)
+        $ranked = RankedStories::build(7, outletCount: 3, newSourceCount: 3)
             ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'))
             ->withMemberCount(24);
 
@@ -155,7 +153,7 @@ final class TrendingStoryCardModelTest extends DbTestCase
     /** @param non-empty-list<ShownRowModel> $rows */
     private static function cardOf(array $rows): TrendingStoryCardModel
     {
-        return TrendingStoryCardModel::fromRows($rows, self::rankedStory(1, \count($rows)), false, false);
+        return TrendingStoryCardModel::fromRows($rows, RankedStories::build(1, \count($rows)), false, false);
     }
 
     private function outletRow(string $outlet, string $effectiveDate, string $articleKey): ShownRowModel
@@ -250,20 +248,6 @@ final class TrendingStoryCardModelTest extends DbTestCase
         return array_map(
             static fn (StoryArticleModel $article): EntryListRow => $article->row,
             $card->articles->others,
-        );
-    }
-
-    private static function rankedStory(int $storyId, int $outletCount): RankedStoryModel
-    {
-        return new RankedStoryModel(
-            $storyId,
-            $outletCount,
-            new \DateTimeImmutable('2031-05-14 10:00:00'),
-            new StoryLifespanModel(
-                new \DateTimeImmutable('2031-05-14 08:00:00'),
-                new \DateTimeImmutable('2031-05-14 10:00:00'),
-            ),
-            new NewSourcesModel(3, new \DateTimeImmutable('2031-05-14 08:00:00')),
         );
     }
 }

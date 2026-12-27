@@ -380,8 +380,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
                 ...self::visibleMember('member_entry'),
-                TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
-                ...TrendingSourcesSql::noEarlierCopies($reader->window),
+                ...TrendingSourcesSql::countedInWindow($reader->window),
                 ...self::notShownInAShorterWindow($reader),
             ]);
     }

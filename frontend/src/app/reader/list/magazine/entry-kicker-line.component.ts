@@ -29,13 +29,11 @@ export class EntryKickerLineComponent {
   readonly faviconSize = input(12);
 
   private readonly language = inject(LanguageService);
-  private readonly publishedOrCreated = computed(() => publishedOrCreated(this.entry()));
-  readonly when = computed(() => relativeTime(this.publishedOrCreated(), this.language.lang()));
+  private readonly shownAt = computed(() => publishedOrCreated(this.entry()));
+  readonly when = computed(() => relativeTime(this.shownAt(), this.language.lang()));
   /** The same instant, narrow ("15d ago"), for a card too tight for `when`'s
    *  full label — a CSS container query picks between the two (#769). */
-  readonly whenNarrow = computed(() =>
-    relativeTimeNarrow(this.publishedOrCreated(), this.language.lang()),
-  );
+  readonly whenNarrow = computed(() => relativeTimeNarrow(this.shownAt(), this.language.lang()));
   protected readonly isRisingPost = injectIsRisingPost(this.entry);
   readonly unreadMark = computed(() => showsUnreadMark(this.entry(), this.story()));
 }

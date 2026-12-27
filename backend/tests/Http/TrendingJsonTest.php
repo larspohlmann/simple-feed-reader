@@ -12,15 +12,14 @@ use App\Http\TrendingJson;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
-use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\StoryArticlesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
-use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\TrendingPageModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
 use App\Tests\Support\JsonMappers;
+use App\Tests\Support\RankedStories;
 use PHPUnit\Framework\TestCase;
 
 final class TrendingJsonTest extends TestCase
@@ -32,7 +31,7 @@ final class TrendingJsonTest extends TestCase
                 new StoryArticleModel($this->row(501), [$this->row(601), $this->row(602)]),
                 [new StoryArticleModel($this->row(502), []), new StoryArticleModel($this->row(503), [$this->row(603)])],
             ),
-            self::rankedStory(outletCount: 4, newSourceCount: 0)->withMemberCount(24),
+            RankedStories::build(12, outletCount: 4)->withMemberCount(24),
             false,
             true,
         );
@@ -62,7 +61,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testARisingStorySaysSoAndCountsItsNewSources(): void
     {
-        $story = $this->storyOf(self::rankedStory(outletCount: 5, newSourceCount: 4));
+        $story = $this->storyOf(RankedStories::build(12, outletCount: 5, newSourceCount: 4));
 
         self::assertTrue($story['rising']);
         self::assertSame(4, $story['newSourceCount']);
@@ -71,7 +70,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryThatIsNotRisingStillCountsItsNewSources(): void
     {
-        $story = $this->storyOf(self::rankedStory(outletCount: 5, newSourceCount: 2));
+        $story = $this->storyOf(RankedStories::build(12, outletCount: 5, newSourceCount: 2));
 
         self::assertFalse($story['rising']);
         self::assertSame(2, $story['newSourceCount']);
@@ -79,7 +78,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryCarriesItsTitle(): void
     {
-        $ranked = self::rankedStory(outletCount: 2, newSourceCount: 0)
+        $ranked = RankedStories::build(12, outletCount: 2)
             ->headed(new StoryHeadingModel('Hafenstreik in Hamburg', 'Die Arbeit ruht.'));
         $story = $this->storyOf($ranked);
 
@@ -89,7 +88,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryWithoutStoredTitlesShowsItsLeadHeadline(): void
     {
-        $ranked = self::rankedStory(outletCount: 2, newSourceCount: 0);
+        $ranked = RankedStories::build(12, outletCount: 2);
 
         $story = $this->storyOf($ranked);
 
@@ -99,7 +98,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryListsItsPostsWithoutAnArticle(): void
     {
-        $ranked = self::rankedStory(outletCount: 2, newSourceCount: 0);
+        $ranked = RankedStories::build(12, outletCount: 2);
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), []), []),
             $ranked,
@@ -121,7 +120,7 @@ final class TrendingJsonTest extends TestCase
     {
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), [$this->row(601)]), []),
-            self::rankedStory(outletCount: 2, newSourceCount: 0),
+            RankedStories::build(12, outletCount: 2),
             false,
             false,
         );
@@ -183,20 +182,6 @@ final class TrendingJsonTest extends TestCase
                 computedSortInstant: null,
             ),
             null,
-        );
-    }
-
-    private static function rankedStory(int $outletCount, int $newSourceCount): RankedStoryModel
-    {
-        return new RankedStoryModel(
-            12,
-            $outletCount,
-            new \DateTimeImmutable('2031-05-14 10:00:00'),
-            new StoryLifespanModel(
-                new \DateTimeImmutable('2031-05-14 08:00:00'),
-                new \DateTimeImmutable('2031-05-14 10:00:00'),
-            ),
-            new NewSourcesModel($newSourceCount, new \DateTimeImmutable('2031-05-14 08:00:00')),
         );
     }
 }

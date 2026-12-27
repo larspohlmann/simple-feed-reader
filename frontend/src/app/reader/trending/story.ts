@@ -6,9 +6,6 @@ import { StoryCard, TrendingStoryDto } from './trending.models';
 /** The glyph that marks a Trending story wherever a card names one. */
 export const STORY_ICON = 'trending_up';
 
-/** The glyph a rising story wears in place of it (#3279). */
-export const RISING_ICON = 'local_fire_department';
-
 export function storyTitleId(storyId: number): string {
   return `story-title-${storyId}`;
 }

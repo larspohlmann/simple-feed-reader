@@ -218,10 +218,9 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     {
         /** @var int|string $newSourceCount */
         $newSourceCount = $this->getEntityManager()->getConnection()->fetchOne(
-            'SELECT ' . TrendingSourcesSql::newSources() . self::buildCountedMembers([
-                TrendingPlacementSql::buildPlacedCondition(TrendingWindow::Day, 'story_member'),
-                ...TrendingSourcesSql::noEarlierCopies(TrendingWindow::Day),
-            ]),
+            'SELECT ' . TrendingSourcesSql::newSources() . self::buildCountedMembers(
+                TrendingSourcesSql::countedInWindow(TrendingWindow::Day),
+            ),
             ['story' => $query->storyId, 'risingSince' => $risingSince],
             ['story' => ParameterType::INTEGER, 'risingSince' => Types::DATETIME_IMMUTABLE],
         );
