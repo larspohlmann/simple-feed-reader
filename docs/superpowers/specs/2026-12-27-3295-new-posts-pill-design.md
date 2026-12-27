@@ -76,10 +76,15 @@ Not in the mockups, so shown at sign-off as proposals:
 
 ## Detection
 
-The counts poll already fetches the totals behind the sidebar and the list header (#708). The trigger is the open
-list's total number of posts, read ones included: the unread number falls while Lars reads. When the total changes
-after the list has loaded, up or down, the reader fetches the list's first page again, with the request the list
-itself makes, and compares it with the rows on screen. The first counts to arrive are no change.
+The counts poll already fetches what the sidebar and the list header show (#708), and the trigger comes with it:
+
+- **A list drawn from feeds** (All items, a feed, a tag, a group, a network): the id of the newest post in any of its
+  feeds. It moves with every arrival. The feeds' total does not: a feed keeps at most 2,000 posts, so in a full one
+  every arrival pushes an old post out and the count stands (#3297).
+- **Every other list:** its total number of posts, read ones included, since the unread number falls while Lars reads.
+
+When the trigger moves after the list has loaded, the reader fetches the list's first page again, with the request the
+list itself makes, and compares it with the rows on screen. The first counts to arrive are no move.
 
 The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
 minute; measured, the new posts showed up about a minute after the import. So the reader reads the page at once, and
@@ -88,8 +93,8 @@ offline or closing the pill cancels them. A change seen in a hidden tab is read 
 
 - An import that adds nothing to the open list costs no request; one that does costs at most two while the tab stays
   in view. Until the list is loaded again, each return to the tab reads anew.
-- The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, as do counts that land after the
-  list on a manual refresh. Each costs up to two reads that find nothing.
+- The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, and counts that land after the list
+  on a manual refresh move either trigger. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).
 - The page read is used for counting only. A tap reloads the list through the one path every reload takes.
 - A failed read changes nothing on screen; the second read or the next change tries again. Only when both
@@ -97,22 +102,22 @@ offline or closing the pill cancels them. A change seen in a hidden tab is read 
 
 Three limits:
 
-- A clean-up that removes exactly as many posts as arrived in the same poll leaves the total as it was, and hides that
-  change until the next one.
+- In a list not drawn from feeds, a clean-up that removes exactly as many posts as arrived in the same poll leaves the
+  total as it was, and hides that change until the next one.
 - A list opened within the minute the cache lags behind an import learns of those posts at the next change.
 - A post imported late with an old date can sit beyond the loaded rows with the highest id. If it moves onto the first
   page, the next change counts it as new.
 
 ## Approaches
 
-1. **Read the first page again when the list's total changes (chosen).** Frontend only, the same for every list, the
-   count capped at the page size. The totals come with the counts poll, so the trigger costs no request; a change costs
-   up to two page downloads while the list is on screen.
+1. **Read the first page again when the counts say that posts arrived (chosen).** The same for every list, the count
+   capped at the page size. The trigger comes with the counts poll and costs no request; an arrival costs up to two
+   page downloads while the list is on screen.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
 3. **The sidebar's unread counts alone.** No page read at all, but reading lowers those counts while arrivals raise
-   them, so the pill could not carry a number. The totals do not fall by reading, which is why 1 uses them as its
-   trigger; they still cannot tell arrivals from a clean-up, so the number comes from the page.
+   them, so the pill could not carry a number. The triggers of 1 do not fall by reading, but they say only that
+   something arrived, so the number comes from the page.
 
 Lars chose 1 for the small amount of code and because one rule covers every list.
 
@@ -129,8 +134,9 @@ The nouns are the ones the "All posts" switch uses in each language. The close b
 
 ## Decided by Lars
 
-Variant A; the plain rim; reading the first page again; the list's total count as the trigger, not every import; a tap
-reloads and jumps to the top; closing lasts for the stay in the list; all time-ordered lists.
+Variant A; the plain rim; reading the first page again; a trigger from the counts the reader polls anyway, not every
+import; the newest post id in the counts response, for full feeds (#3297); a tap reloads and jumps to the top; closing
+lasts for the stay in the list; all time-ordered lists.
 
 ## My calls, to confirm at sign-off
 
@@ -138,7 +144,7 @@ Newest-first only; rows as the unit and "100+"; what hides it; the hover tint an
 
 ## Non-goals
 
-- No backend change, no new endpoint, no new dependency.
+- No new endpoint, no new dependency, no request beside the counts poll and the page reads.
 - The list never reloads on its own while it shows rows.
 - No setting to turn the pill off.
 - The fresh page is not swapped in; it is thrown away once counted.

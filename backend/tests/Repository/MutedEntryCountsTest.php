@@ -70,9 +70,21 @@ final class MutedEntryCountsTest extends DbTestCase
 
     public function testEntryTotalsLeaveMutedEntriesOut(): void
     {
-        $totals = $this->entryCounts()->forUser($this->user->requireId());
+        $tallies = $this->entryCounts()->forUser($this->user->requireId());
 
-        self::assertSame([$this->subscription->requireId() => 8], $totals);
+        self::assertSame(8, $tallies[$this->subscription->requireId()]->count);
+    }
+
+    public function testAMutedNewestEntryIsNotNamedAsTheNewest(): void
+    {
+        $this->muteEntry($this->user, $this->entries[9], $this->rule);
+
+        $tallies = $this->entryCounts()->forUser($this->user->requireId());
+
+        self::assertSame(
+            $this->entries[8]->requireId(),
+            $tallies[$this->subscription->requireId()]->newestEntryId,
+        );
     }
 
     public function testEachRuleCountsOnlyWhatItHides(): void

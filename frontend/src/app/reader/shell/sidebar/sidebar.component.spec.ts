@@ -157,6 +157,7 @@ const sub = (id: number, unread = 0): SubscriptionDto => ({
   tags: [],
   unreadCount: unread,
   entryCount: 0,
+  newestEntryId: null,
   includeInAllItems: true,
   includeInForYou: true,
   includeInYourStream: true,

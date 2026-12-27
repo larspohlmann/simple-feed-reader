@@ -13,6 +13,7 @@ use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Http\SubscriptionJson;
+use App\Repository\SubscriptionEntryTally;
 use PHPUnit\Framework\TestCase;
 
 final class SubscriptionJsonTest extends TestCase
@@ -396,6 +397,18 @@ final class SubscriptionJsonTest extends TestCase
 
         self::assertSame(0, $shape['unreadCount']);
         self::assertSame(0, $shape['entryCount']);
+        self::assertNull($shape['newestEntryId']);
+    }
+
+    public function testNamesTheNewestEntryBesideTheCount(): void
+    {
+        $shape = SubscriptionJson::one(
+            $this->subscriptionTo(new Feed('https://example.com/feed.xml')),
+            entries: new SubscriptionEntryTally(40, 977),
+        );
+
+        self::assertSame(40, $shape['entryCount']);
+        self::assertSame(977, $shape['newestEntryId']);
     }
 
     public function testAPrivateFeedNamesItsNetworkAccountAndKind(): void

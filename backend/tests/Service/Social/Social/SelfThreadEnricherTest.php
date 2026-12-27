@@ -126,7 +126,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         self::assertSame(3, $this->entityManager->getRepository(Entry::class)->count(['feed' => $this->feed]));
         $entryCounts = self::getContainer()->get(SubscriptionEntryCountRepository::class);
         self::assertInstanceOf(SubscriptionEntryCountRepository::class, $entryCounts);
-        self::assertSame([$subscription->requireId() => 1], $entryCounts->forUser($user->requireId()));
+        self::assertSame(1, $entryCounts->forUser($user->requireId())[$subscription->requireId()]->count);
     }
 
     public function testAReplyProcessedFirstLinksToItsStoredParentAndFoldsNothing(): void

@@ -9,6 +9,7 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Repository\SubscriptionEntryCountRepository;
+use App\Repository\SubscriptionEntryTally;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 
@@ -25,7 +26,7 @@ final class SubscriptionEntryCountRepositoryTest extends DbTestCase
         $this->entityManager->persist($subscription);
         $read = $this->entry($feed, 'a', '2026-07-20');
         $this->entry($feed, 'b', '2026-07-05');
-        $this->entry($feed, 'c', '2026-07-21');
+        $newest = $this->entry($feed, 'c', '2026-07-21');
         $state = new EntryState($user, $read);
         $state->hide(new \DateTimeImmutable('2026-07-01 09:00:00'));
         $this->entityManager->persist($state);
@@ -33,7 +34,10 @@ final class SubscriptionEntryCountRepositoryTest extends DbTestCase
 
         $counts = $this->repository()->forUser($user->requireId());
 
-        self::assertSame([$subscription->requireId() => 3], $counts);
+        self::assertEquals(
+            [$subscription->requireId() => new SubscriptionEntryTally(3, $newest->requireId())],
+            $counts,
+        );
     }
 
     public function testLeavesOutSubscriptionsWithoutEntriesAndOtherUsersFeeds(): void
@@ -65,14 +69,41 @@ final class SubscriptionEntryCountRepositoryTest extends DbTestCase
         $secondSubscription = new Subscription($user, $second, new \DateTimeImmutable('2026-07-01T00:00:00Z'));
         $this->entityManager->persist($firstSubscription);
         $this->entityManager->persist($secondSubscription);
-        $this->entry($first, 'a', '2026-07-01');
+        $only = $this->entry($first, 'a', '2026-07-01');
         $this->entry($second, 'b', '2026-07-02');
-        $this->entry($second, 'c', '2026-07-03');
+        $newest = $this->entry($second, 'c', '2026-07-03');
         $this->entityManager->flush();
 
         $counts = $this->repository()->forUser($user->requireId());
 
-        self::assertSame([$firstSubscription->requireId() => 1, $secondSubscription->requireId() => 2], $counts);
+        self::assertEquals(
+            [
+                $firstSubscription->requireId() => new SubscriptionEntryTally(1, $only->requireId()),
+                $secondSubscription->requireId() => new SubscriptionEntryTally(2, $newest->requireId()),
+            ],
+            $counts,
+        );
+    }
+
+    /** A feed at its cap (#3297). */
+    public function testNamesTheNewestArrivalThoughACleanUpLeavesTheCountAsItWas(): void
+    {
+        $user = $this->user('reader@example.com');
+        $feed = $this->feed('https://example.com/full.xml');
+        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($subscription);
+        $oldest = $this->entry($feed, 'a', '2026-07-20');
+        $this->entry($feed, 'b', '2026-07-21');
+        $this->entityManager->flush();
+
+        $this->entityManager->remove($oldest);
+        $lateDated = $this->entry($feed, 'c', '2026-07-05');
+        $this->entityManager->flush();
+
+        self::assertEquals(
+            [$subscription->requireId() => new SubscriptionEntryTally(2, $lateDated->requireId())],
+            $this->repository()->forUser($user->requireId()),
+        );
     }
 
     private function repository(): SubscriptionEntryCountRepository

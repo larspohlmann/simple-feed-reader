@@ -46,6 +46,7 @@ const sub: SubscriptionDto = {
   ],
   unreadCount: 3,
   entryCount: 0,
+  newestEntryId: null,
   includeInAllItems: true,
   includeInForYou: true,
   includeInYourStream: true,

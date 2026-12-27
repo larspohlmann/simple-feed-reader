@@ -38,6 +38,8 @@ import {
 } from './unread-totals';
 import { MARK_NAMES, Mark, buildMarkCounts, toCountField } from './marks';
 
+const NO_ENTRIES = { unreadCount: 0, entryCount: 0, newestEntryId: null };
+
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsStore {
   private readonly api = inject(ReaderApi);
@@ -161,7 +163,7 @@ export class SubscriptionsStore {
 
   /** The counts-only tick (#720): same quiet semantics as
    *  `reloadQuietlyIfStale`, but against the ~5 KB counts endpoint instead of
-   *  the 137 KB bootstrap. Patches `unreadCount` into the held list; the full
+   *  the 137 KB bootstrap. Patches the counts into the held list; the full
    *  list with feeds and tags is left to `load()` and the regain reload. */
   reloadCountsIfStale(): void {
     this.quietReload(
@@ -243,18 +245,23 @@ export class SubscriptionsStore {
     this.lemmyHosts.set(response.lemmyHosts);
   }
 
-  /** Patch unread and entry counts into the list already held, replacing the
+  /** Patch the counts into the list already held, replacing the
    *  array only when a number actually moved, so an unchanged tick keeps
    *  array identity and `tagTree`/`untagged` don't recompute (#720). */
   private applyCountsOnly(response: SubscriptionCountsResponse): void {
     const countsById = new Map(response.subscriptions.map((counts) => [counts.id, counts]));
     let moved = false;
     const next = this.storedSubscriptions().map((sub) => {
-      const unreadCount = countsById.get(sub.id)?.unreadCount ?? 0;
-      const entryCount = countsById.get(sub.id)?.entryCount ?? 0;
-      if (unreadCount === sub.unreadCount && entryCount === sub.entryCount) return sub;
+      const { unreadCount, entryCount, newestEntryId } = countsById.get(sub.id) ?? NO_ENTRIES;
+      if (
+        unreadCount === sub.unreadCount &&
+        entryCount === sub.entryCount &&
+        newestEntryId === sub.newestEntryId
+      ) {
+        return sub;
+      }
       moved = true;
-      return { ...sub, unreadCount, entryCount };
+      return { ...sub, unreadCount, entryCount, newestEntryId };
     });
     if (moved) this.storedSubscriptions.set(next);
 

@@ -6105,7 +6105,7 @@ describe('ReaderShellComponent', () => {
       const [first, ...others] = subscriptionsBody.subscriptions;
       ctrl.expectOne('https://api.test/api/subscriptions/counts').flush({
         ...subscriptionsBody,
-        subscriptions: [{ ...first, entryCount: first.entryCount + arrived }, ...others],
+        subscriptions: [{ ...first, newestEntryId: entry.id + arrived }, ...others],
       });
       await settle(fixture);
     }

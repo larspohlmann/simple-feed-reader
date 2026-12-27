@@ -68,7 +68,9 @@ final class ContinuationCountsTest extends DbTestCase
         $entryCounts = self::getContainer()->get(SubscriptionEntryCountRepository::class);
         self::assertInstanceOf(SubscriptionEntryCountRepository::class, $entryCounts);
 
-        self::assertSame([$this->subscription->requireId() => 1], $entryCounts->forUser($this->user->requireId()));
+        $tallies = $entryCounts->forUser($this->user->requireId());
+
+        self::assertSame(1, $tallies[$this->subscription->requireId()]->count);
     }
 
     public function testTheStateCountsCountTheRootOnly(): void

@@ -96,7 +96,12 @@ final class EntryControllerThreadTest extends ApiTestCase
         $counts = $this->fetchPage('/api/subscriptions/counts');
 
         self::assertSame(
-            [['id' => $this->subscription->requireId(), 'unreadCount' => 1, 'entryCount' => 1]],
+            [[
+                'id' => $this->subscription->requireId(),
+                'unreadCount' => 1,
+                'entryCount' => 1,
+                'newestEntryId' => $this->root->requireId(),
+            ]],
             $counts['subscriptions'],
         );
         self::assertIsArray($counts['unreadTotals']);

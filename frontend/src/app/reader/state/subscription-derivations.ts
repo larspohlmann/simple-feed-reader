@@ -172,7 +172,8 @@ function feedsOf(byTagId: Map<number, TaggedFeed[]>, tagId: number): Subscriptio
     .map((tagged) => tagged.sub);
 }
 
-function distinctFeedsOf(node: TagNode): SubscriptionDto[] {
+/** The feeds of a tag and of every tag below it, each once. */
+export function distinctFeedsOf(node: TagNode): SubscriptionDto[] {
   const byId = new Map<number, SubscriptionDto>();
   for (const feed of subtreeFeeds(node)) byId.set(feed.id, feed);
   return [...byId.values()];
@@ -184,6 +185,14 @@ function subtreeFeeds(node: TagNode): SubscriptionDto[] {
 
 export function totalEntryCount(subscriptions: SubscriptionDto[]): number {
   return subscriptions.reduce((total, subscription) => total + subscription.entryCount, 0);
+}
+
+/** The id of the last post to arrive in any of `subscriptions`, 0 for none. */
+export function findNewestEntryId(subscriptions: readonly SubscriptionDto[]): number {
+  return subscriptions.reduce(
+    (newest, subscription) => Math.max(newest, subscription.newestEntryId ?? 0),
+    0,
+  );
 }
 
 export interface FeedGroupCounts {

@@ -263,10 +263,11 @@ export function oneFeedJson(
 export function countsJson(response: SubscriptionsResponse) {
   return {
     ...response,
-    subscriptions: response.subscriptions.map(({ id, unreadCount, entryCount }) => ({
+    subscriptions: response.subscriptions.map(({ id, unreadCount, entryCount, newestEntryId }) => ({
       id,
       unreadCount,
       entryCount,
+      newestEntryId,
     })),
   };
 }

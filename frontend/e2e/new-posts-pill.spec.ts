@@ -32,7 +32,7 @@ interface GrowingList {
 
 /** A list on the server that grows, beside a change marker that moves on every read, so that each tick asks the counts. */
 async function stubGrowingList(page: Page): Promise<GrowingList> {
-  let entryCount = SHOWN_ENTRIES;
+  let arrivedId = SHOWN_ENTRIES;
   let newestId = SHOWN_ENTRIES;
   const buildEntries = () =>
     Array.from({ length: newestId }, (_, index) => {
@@ -40,7 +40,9 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
       return entryWire({ id, title: titleOf(id), source: FEED_TITLE });
     });
 
-  const buildSubscriptions = () => oneFeedJson(FEED_TITLE, { entryCount });
+  // A feed at its cap: every arrival pushes an old post out, so its count stands (#3297).
+  const buildSubscriptions = () =>
+    oneFeedJson(FEED_TITLE, { entryCount: SHOWN_ENTRIES, newestEntryId: arrivedId });
 
   await stubOneFeedReader(page, FEED_TITLE);
   await page.route(
@@ -68,10 +70,10 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
   await stubMovingChangeMarker(page);
 
   const catchUp = () => {
-    newestId = entryCount;
+    newestId = arrivedId;
   };
   const arriveAheadOfPage = (count: number) => {
-    entryCount += count;
+    arrivedId += count;
   };
   return {
     arrive: (count) => {
@@ -173,7 +175,7 @@ test('closes for as long as the list is open', async ({ page }) => {
   await expect(showButton(page, '1 new post')).toBeVisible();
 });
 
-test("reads nothing while the list's count stands", async ({ page }) => {
+test('reads nothing while no post arrives in the list', async ({ page }) => {
   const list = await stubGrowingList(page);
   await openList(page);
   const pageReads = countPageReads(page);

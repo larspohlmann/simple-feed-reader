@@ -61,6 +61,7 @@ const sub = (id: number, unread: number, tags = [] as SubscriptionTagDto[]): Sub
   tags,
   unreadCount: unread,
   entryCount: 0,
+  newestEntryId: null,
   includeInAllItems: true,
   includeInForYou: true,
   includeInYourStream: true,
@@ -1113,11 +1114,16 @@ describe('SubscriptionsStore counts-only reload', () => {
   const countsUrl = 'https://api.test/api/subscriptions/counts';
 
   const countsBody = (
-    subscriptions: { id: number; unreadCount: number; entryCount?: number }[],
+    subscriptions: (Pick<SubscriptionDto, 'id' | 'unreadCount'> &
+      Partial<Pick<SubscriptionDto, 'entryCount' | 'newestEntryId'>>)[],
     totals: CountTotals = {},
   ) =>
     counts(
-      subscriptions.map((subscription) => ({ entryCount: 0, ...subscription })),
+      subscriptions.map((subscription) => ({
+        entryCount: 0,
+        newestEntryId: null,
+        ...subscription,
+      })),
       totals,
     );
 
@@ -1281,6 +1287,17 @@ describe('SubscriptionsStore counts-only reload', () => {
     ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 1, entryCount: 5 }]));
 
     expect(store.subscriptions()[0].entryCount).toBe(5);
+  });
+
+  it('patches the newest entry though neither count moved, as in a feed at its cap (#3297)', () => {
+    settleAndAge([{ ...sub(1, 1, []), entryCount: 2000, newestEntryId: 40 }]);
+
+    store.reloadCountsIfStale();
+    ctrl
+      .expectOne(countsUrl)
+      .flush(countsBody([{ id: 1, unreadCount: 1, entryCount: 2000, newestEntryId: 41 }]));
+
+    expect(store.subscriptions()[0].newestEntryId).toBe(41);
   });
 
   it('keeps the same array identity when no count moved', () => {

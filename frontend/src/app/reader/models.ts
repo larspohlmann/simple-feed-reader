@@ -151,6 +151,8 @@ export interface SubscriptionDto {
   unreadCount: number;
   /** Total entries this feed holds, unread or not. */
   entryCount: number;
+  /** The last entry to arrive, null for none. It moves with every arrival; the count of a feed at its cap does not. */
+  newestEntryId: number | null;
   /** False excludes this feed's unread from the All-items badge and list. */
   includeInAllItems: boolean;
   /** False excludes this feed's entries from For-you recommendations. */
