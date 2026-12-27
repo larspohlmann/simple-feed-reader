@@ -1,0 +1,22 @@
+<div class="box" role="status" aria-live="polite">
+  <button type="button" class="show" (click)="show.emit()">
+    <app-icon name="arrow_upward" size="sm" />
+    <span class="label">
+      @if (newPosts().more) {
+        {{ 'reader.newPostsMore' | transloco: { count: newPosts().count } }}
+      } @else if (newPosts().count === 1) {
+        {{ 'reader.newPostsOne' | transloco }}
+      } @else {
+        {{ 'reader.newPosts' | transloco: { count: newPosts().count } }}
+      }
+    </span>
+  </button>
+  <button
+    type="button"
+    class="close"
+    [attr.aria-label]="'reader.dismiss' | transloco"
+    (click)="dismiss.emit()"
+  >
+    <app-icon name="close" size="sm" />
+  </button>
+</div>

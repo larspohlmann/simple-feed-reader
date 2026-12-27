@@ -103,6 +103,15 @@ const KIND_ORDER: Readonly<Record<PrivateFeedRefDto['kind'], number>> = {
   search: 7,
 };
 
+/** The counts of a network's feeds, or of one kind of them; zeros while it has no section. */
+export function countNetworkPosts(
+  section: SocialSection | null,
+  feedKind: NetworkFeedKind | undefined,
+): Pick<SocialSection, 'unreadCount' | 'entryCount'> {
+  if (section === null) return { unreadCount: 0, entryCount: 0 };
+  return feedKind ? section.groups[feedKind] : section;
+}
+
 export function isSocialFeed(subscription: SubscriptionDto): boolean {
   return Boolean(subscription.social);
 }

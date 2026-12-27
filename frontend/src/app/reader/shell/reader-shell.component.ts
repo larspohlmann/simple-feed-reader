@@ -35,6 +35,7 @@ import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
 import { RefreshActions } from './refresh-actions.service';
 import { ListReload } from './list-reload.service';
+import { NewPostsWatch } from './new-posts-watch.service';
 import { PageArticleSwap } from './page-article-swap.service';
 import { OpenLinkTitle } from './open-link-title';
 import { ReaderTabTitle } from './reader-tab-title.service';
@@ -134,7 +135,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ReaderRouteState,
     ...provideRouteList(),
     provideLinkNavigation(),
-    ListHeading,
     EntryStateActions,
     ...provideTrendingStoryActions(),
     provideTrendingCardContext(),
@@ -144,7 +144,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
     SavedSearchToggle,
     StoryOverlay,
     RefreshActions,
-    ListReload,
     OpenLinkTitle,
     ReaderTabTitle,
     RelatedTrail,
@@ -350,6 +349,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   private readonly listReload = inject(ListReload);
+  protected readonly newPosts = inject(NewPostsWatch);
 
   private readonly _closeDrawerOnNavigation = closeDrawerOnNavigation(this.sidebarOpen, () =>
     this.setSidebarOpen(false),

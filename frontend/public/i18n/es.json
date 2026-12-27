@@ -2379,6 +2379,9 @@
     "retry": "Reintentar",
     "showError": "Mostrar error",
     "dismiss": "Descartar",
+    "newPosts": "{{count}} entradas nuevas",
+    "newPostsOne": "1 entrada nueva",
+    "newPostsMore": "{{count}}+ entradas nuevas",
     "errorOffline": "No se pudo acceder al servidor. Comprueba tu conexión y vuelve a intentarlo.",
     "offline": "Sin conexión",
     "offlineCheck": {

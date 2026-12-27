@@ -20,6 +20,11 @@ export function isCollectionSelection(
   return isLabelCollection(selection.kind);
 }
 
+/** Whether a list narrowed to a label has no count yet; its heading shows the whole collection's meanwhile. */
+export function awaitsLabelTallies(selection: Selection, labels: LabelsStore): boolean {
+  return isCollectionSelection(selection) && selection.label !== undefined && !labels.loaded();
+}
+
 /** Null for the whole collection, before the tallies first load, and for a label that no longer exists. */
 export function findLabelFolder(
   selection: SelectionOf<LabelCollection>,

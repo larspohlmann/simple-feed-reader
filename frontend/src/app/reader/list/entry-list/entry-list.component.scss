@@ -40,6 +40,50 @@
   box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 15%));
 }
 
+/* The strip the new posts pill hangs in, under the header's lower edge; only the pill takes taps. */
+.new-posts {
+  position: absolute;
+  top: calc(var(--app-bar-h, var(--bar-h)) + var(--list-bar-current-h) + var(--space-3));
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+
+  /* `translate` composes with the entrance's `transform`. */
+  translate: 0 var(--app-bar-shift, 0);
+  transition: translate var(--bar-slide) ease;
+
+  app-new-posts-pill {
+    pointer-events: auto;
+  }
+}
+
+.new-posts-enter {
+  animation: new-posts-enter var(--spring-duration) var(--spring);
+}
+
+.new-posts-leave {
+  animation: new-posts-leave 0.15s ease forwards;
+
+  app-new-posts-pill {
+    pointer-events: none;
+  }
+}
+
+@keyframes new-posts-enter {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes new-posts-leave {
+  to {
+    opacity: 0;
+  }
+}
+
 .rows {
   /* A screen at least, so the airy sheet and a pull reach the foot of a short list. */
   min-height: calc(100dvh - var(--audio-bar-h, 0rem));
@@ -440,8 +484,14 @@ app-loading-overlay {
 
 @media (prefers-reduced-motion: reduce) {
   .rows,
-  .pull-indicator {
+  .pull-indicator,
+  .new-posts {
     transition: none;
+  }
+
+  .new-posts-enter,
+  .new-posts-leave {
+    animation: none;
   }
 }
 

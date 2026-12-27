@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto, TagDto } from '../models';
-import { Selection, SelectionOf } from '../query/query';
+import { FilteredSelection, Selection, SelectionOf } from '../query/query';
 import { ReadingLayoutService } from '../reading-layout.service';
 import { EntriesStore } from '../state/entries.store';
 import { RecommendationsService } from '../state/recommendations.service';
@@ -600,6 +600,133 @@ describe('ListHeading for the labelled articles (#3215)', () => {
 
     expect(heading.title()).toBe('Labels');
     expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
+  });
+});
+
+describe('ListHeading entryTotal (#3295)', () => {
+  const work = aLabelTally({
+    id: 3,
+    favoriteCount: 82,
+    keptCount: 84,
+    articleCount: 86,
+    unreadCount: 1,
+  });
+  const savedSearch = (id: number, memberCount: number) => ({ id, unreadCount: 1, memberCount });
+  const tag = makeTag(6, 'Tech');
+  const tagNode: TagNode = {
+    tag,
+    subscriptions: [],
+    children: [],
+    unreadCount: 1,
+    entryCount: 40,
+    descendantCount: 0,
+  };
+  const bluesky: SocialSection = {
+    ...accountsOf('@alice.bsky.social'),
+    unreadCount: 1,
+    entryCount: 50,
+    groups: {
+      search: socialFeedGroup([], 0),
+      profile: { ...socialFeedGroup([], 1), entryCount: 51 },
+    },
+  };
+  const loadedCounts = {
+    totalUnread: signal(1),
+    subscriptions: signal([
+      makeSubscription({ id: 1, unreadCount: 1, entryCount: 10 }),
+      makeSubscription({ id: 2, unreadCount: 1, entryCount: 20 }),
+    ]),
+    tagNodeById: signal(new Map([[tag.id, tagNode]])),
+    socialSections: signal([bluesky]),
+    feedGroupCounts: signal({
+      tags: { unreadCount: 1, entryCount: 60 },
+      feeds: { unreadCount: 1, entryCount: 61 },
+    }),
+    favoritesCount: signal(81),
+    keptCount: signal(83),
+    sharedCount: signal(71),
+    likedCount: signal(72),
+    viewedCount: signal(73),
+  };
+
+  function entryTotalOf(selection: Selection, labelsLoaded = true): number {
+    const yourStream = stubYourStreamCount();
+    yourStream.tally.set({ available: true, unreadCount: 1, entryCount: 9 });
+    TestBed.overrideProvider(YourStreamCountStore, { useValue: yourStream });
+    TestBed.overrideProvider(SavedSearchesStore, {
+      useValue: { savedSearches: signal([savedSearch(4, 5), savedSearch(5, 7)]) },
+    });
+    TestBed.overrideProvider(LabelsStore, {
+      useValue: {
+        loaded: signal(labelsLoaded),
+        ...heldLabels(signal(labelsLoaded ? [work] : [])),
+        unlabeled: signal({ favoriteCount: 87, keptCount: 88 }),
+        labeledCount: signal(labelsLoaded ? 85 : 0),
+        unreadLabeledCount: signal(1),
+      },
+    });
+    return headingWith(selection, loadedCounts).entryTotal();
+  }
+
+  const filtered: [string, number, FilteredSelection][] = [
+    ['all items', 30, { kind: 'all', unread: false }],
+    ['a tag', 40, { kind: 'tag', id: 6, unread: false }],
+    ['a feed', 20, { kind: 'subscription', id: 2, unread: false }],
+    ['a network', 50, { kind: 'network', network: 'bluesky', unread: false }],
+    [
+      "a network's profiles",
+      51,
+      { kind: 'network', network: 'bluesky', feedKind: 'profile', unread: false },
+    ],
+    ['a group', 61, { kind: 'group', group: 'feeds', unread: false }],
+    ['all labels', 85, { kind: 'labeled', unread: false }],
+    ['one label', 86, { kind: 'labeled', label: 3, unread: false }],
+    ['Your stream', 9, { kind: 'your-stream', unread: false }],
+    ['the saved searches', 12, { kind: 'saved-searches', unread: false }],
+    ['one saved search', 7, { kind: 'saved-search', id: 5, unread: false }],
+  ];
+
+  it.each(filtered)('counts every post of %s', (_list, total, selection) => {
+    expect(entryTotalOf(selection)).toBe(total);
+  });
+
+  it.each(filtered)('counts the read posts of %s under Only unread', (_list, total, selection) => {
+    expect(entryTotalOf({ ...selection, unread: true })).toBe(total);
+  });
+
+  it.each<[string, number, Selection]>([
+    ['Favorites', 81, { kind: 'favorites' }],
+    ['a label in Favorites', 82, { kind: 'favorites', label: 3 }],
+    ['Favorites without a label', 87, { kind: 'favorites', label: 'unlabeled' }],
+    ['Kept', 83, { kind: 'kept' }],
+    ['a label in Kept', 84, { kind: 'kept', label: 3 }],
+    ['Kept without a label', 88, { kind: 'kept', label: 'unlabeled' }],
+    ['Shared', 71, { kind: 'shared' }],
+    ['Liked', 72, { kind: 'liked' }],
+    ['Viewed', 73, { kind: 'viewed' }],
+  ])('counts every post of %s', (_list, total, selection) => {
+    expect(entryTotalOf(selection)).toBe(total);
+  });
+
+  it.each<[string, Selection]>([
+    ['a label in Favorites', { kind: 'favorites', label: 3 }],
+    ['Kept without a label', { kind: 'kept', label: 'unlabeled' }],
+    ['one label', { kind: 'labeled', unread: false, label: 3 }],
+  ])('is 0 for %s until the tallies have loaded, not the whole collection', (_list, selection) => {
+    expect(entryTotalOf(selection, false)).toBe(0);
+  });
+
+  it('counts the whole of Favorites before the label tallies have loaded', () => {
+    expect(entryTotalOf({ kind: 'favorites' }, false)).toBe(81);
+  });
+
+  it('is 0 for a feed until the subscriptions have loaded', () => {
+    const heading = headingWith(
+      { kind: 'subscription', id: 2, unread: false },
+      { subscriptions: signal([]) },
+    );
+
+    expect(heading.entryTotal()).toBe(0);
   });
 });
 

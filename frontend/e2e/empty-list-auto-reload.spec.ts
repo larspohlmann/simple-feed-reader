@@ -1,5 +1,11 @@
 import { test, expect, Page } from '@playwright/test';
-import { countsJson, entryWire, oneFeedJson, stubOneFeedReader } from './support/reader';
+import {
+  countsJson,
+  entryWire,
+  oneFeedJson,
+  stubMovingChangeMarker,
+  stubOneFeedReader,
+} from './support/reader';
 
 const FEED_TITLE = 'Auto reload fixture feed';
 const FIRST_TITLE = 'Auto reload fixture first';
@@ -13,7 +19,6 @@ const ENTRIES = [
 
 async function stubFillingFeed(page: Page): Promise<() => void> {
   let filled = false;
-  let markerReads = 0;
 
   await stubOneFeedReader(page, FEED_TITLE);
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
@@ -31,9 +36,7 @@ async function stubFillingFeed(page: Page): Promise<() => void> {
       json: countsJson(oneFeedJson(FEED_TITLE, { unreadCount: filled ? ENTRIES.length : 0 })),
     }),
   );
-  await page.route('**/shared/change-marker.json**', (route) =>
-    route.fulfill({ contentType: 'application/json', body: `{"moved":${++markerReads}}` }),
-  );
+  await stubMovingChangeMarker(page);
 
   return () => {
     filled = true;

@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { AppUpdates, UPDATE_CHECK_INTERVAL_MS } from './app-updates.service';
 import { ConnectivityService } from './connectivity.service';
+import { setVisibility } from '../../testing/visibility-testing';
 
 const ARTICLE_ADDRESSES = [
   '/?view=kept&entry=12',
@@ -27,11 +28,6 @@ describe('AppUpdates', () => {
     currentVersion: { hash: 'old' },
     latestVersion: { hash: 'new' },
   };
-
-  function setVisibility(state: DocumentVisibilityState): void {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }
 
   function resume(): void {
     setVisibility('hidden');

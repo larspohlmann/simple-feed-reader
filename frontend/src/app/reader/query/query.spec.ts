@@ -18,6 +18,7 @@ import {
   selectedTagIdOf,
   trendingWindowOf,
   visibleSearchTerm,
+  watchesNewPosts,
   withListOrder,
   withUnreadPreference,
   type Selection,
@@ -119,6 +120,44 @@ describe('isFeedList', () => {
 
     expect(offered.map(isFeedList)).toEqual(offered.map(() => true));
     expect(withheld.map(isFeedList)).toEqual(withheld.map(() => false));
+  });
+});
+
+describe('watchesNewPosts (#3295)', () => {
+  const watched: Selection[] = [
+    { kind: 'all', unread: false },
+    { kind: 'tag', id: 3, unread: false },
+    { kind: 'subscription', id: 7, unread: true },
+    { kind: 'network', unread: false, network: 'mastodon' },
+    { kind: 'group', unread: false, group: 'tags' },
+    { kind: 'favorites' },
+    { kind: 'kept' },
+    { kind: 'labeled', unread: false },
+    { kind: 'shared' },
+    { kind: 'liked' },
+    { kind: 'viewed' },
+    { kind: 'your-stream', unread: false },
+    { kind: 'saved-searches', unread: false },
+    { kind: 'saved-search', id: 4, unread: false },
+  ];
+  const unwatched: Selection[] = [
+    { kind: 'for-you', unread: false },
+    { kind: 'trending', window: 'day' },
+    { kind: 'notifications', network: 'bluesky' },
+    { kind: 'trending-story', id: 42, unread: false },
+    { kind: 'search', unread: false, term: 'crypto' },
+  ];
+
+  it.each(watched)('holds for $kind', (selection) => {
+    expect(watchesNewPosts(selection)).toBe(true);
+  });
+
+  it.each(unwatched)('does not hold for $kind', (selection) => {
+    expect(watchesNewPosts(selection)).toBe(false);
+  });
+
+  it('does not hold oldest first, where new posts join the far end', () => {
+    expect(watchesNewPosts({ kind: 'all', unread: false, order: 'oldest' })).toBe(false);
   });
 });
 

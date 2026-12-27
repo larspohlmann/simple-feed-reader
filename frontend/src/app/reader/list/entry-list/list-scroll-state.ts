@@ -164,6 +164,7 @@ export class ListScrollState {
   /** Land at the top at once, with the bar expanded. */
   landAtTop(): void {
     this.springJump.stop();
+    this.cancelSettle();
     this.collapsed.set(false);
     const scroller = this.options.scroller();
     if (!scroller) return;
@@ -191,7 +192,7 @@ export class ListScrollState {
     if (top > 0) this.settleTo(scroller, top);
   }
 
-  cancelSettle(): void {
+  private cancelSettle(): void {
     this.settleAbort = true;
     if (this.settleRaf && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.settleRaf);

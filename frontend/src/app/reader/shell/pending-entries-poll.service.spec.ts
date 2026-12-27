@@ -16,6 +16,7 @@ import {
 } from './pending-entries-poll.service';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { provideRouteListForTest } from '../../../testing/list-context-testing';
+import { setVisibility } from '../../../testing/visibility-testing';
 
 const row = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   ({
@@ -36,11 +37,6 @@ describe('PendingEntriesPoll', () => {
   let mergeCompleted: jest.Mock;
   const completingSighted = new Set<number>();
   let sighted: jest.Mock;
-
-  function setVisibility(state: DocumentVisibilityState): void {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }
 
   function elapse(ms: number): void {
     jest.advanceTimersByTime(ms);

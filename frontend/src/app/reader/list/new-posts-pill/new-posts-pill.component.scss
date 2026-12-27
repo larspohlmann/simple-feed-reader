@@ -1,0 +1,80 @@
+@use '../../../theme/glass-rim';
+@use '../../../theme/tap-target';
+
+// No box of its own: the host list's centred strip is what the pill's max-width resolves against.
+:host {
+  display: contents;
+}
+
+.box {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  max-width: calc(100% - 2 * var(--space-4));
+  border-radius: var(--radius-pill);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-normal);
+
+  @include glass-rim.filled(var(--surface-2), var(--border), control);
+}
+
+.show,
+.close {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-block: var(--space-2);
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  @include tap-target.coarse-hit-area;
+}
+
+.show:focus-visible,
+.close:focus-visible {
+  outline-offset: -1px;
+}
+
+.show {
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-4) var(--space-3);
+  border-start-start-radius: var(--radius-pill);
+  border-end-start-radius: var(--radius-pill);
+
+  app-icon {
+    color: var(--accent);
+  }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  flex-shrink: 0;
+  padding-inline: var(--space-3) var(--space-4);
+  border-inline-start: 1px solid var(--border);
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+  color: var(--text-muted);
+
+  app-icon {
+    opacity: 0.75;
+  }
+}
+
+// Guarded: a tap on a touch screen leaves :hover stuck (#704).
+@media (hover: hover) {
+  .show:hover,
+  .close:hover {
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  }
+}

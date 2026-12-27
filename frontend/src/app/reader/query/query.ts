@@ -101,6 +101,11 @@ export function identityKey(selection: Selection): string {
   return bySelectionKind(IDENTITY_KEY, selection);
 }
 
+/** Names a list whatever its order and unread switch. */
+export function listKey(selection: Selection): string {
+  return `${selection.kind}:${identityKey(selection)}`;
+}
+
 const IDENTITY_KEY: BySelectionKind<string> = {
   all: () => '',
   tag: (selection) => String(selection.id),
@@ -261,6 +266,33 @@ const COUNT_TRACKS_LIST: Record<SelectionKind, boolean> = {
 
 export function countTracksList(selection: Selection): boolean {
   return COUNT_TRACKS_LIST[selection.kind];
+}
+
+const OFFERS_NEW_POSTS: Record<SelectionKind, boolean> = {
+  all: true,
+  tag: true,
+  subscription: true,
+  network: true,
+  group: true,
+  favorites: true,
+  kept: true,
+  labeled: true,
+  shared: true,
+  liked: true,
+  viewed: true,
+  'for-you': false,
+  'your-stream': true,
+  trending: false,
+  notifications: false,
+  'saved-searches': true,
+  'saved-search': true,
+  'trending-story': false,
+  search: false,
+};
+
+/** Whether a list offers the posts that arrived while it was open (#3295): time-ordered, newest first. */
+export function watchesNewPosts(selection: Selection): boolean {
+  return OFFERS_NEW_POSTS[selection.kind] && listOrderOf(selection) === 'newest';
 }
 
 /** Whether the list header offers a refresh: the feed lists refresh their feeds, notifications reload themselves. */
