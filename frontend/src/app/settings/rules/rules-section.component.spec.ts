@@ -375,7 +375,11 @@ describe('RulesSectionComponent', () => {
       mount([aLabelRule({ id: 1 })]);
 
       expect(find('rule-result', rows()[0])).toBeNull();
-      expect(pressed()).toEqual(['false']);
+      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
+      fixture.detectChanges();
+
+      expect(pressed()).toEqual(['true']);
+      http.expectOne({ method: 'PATCH', url: `${URL}/1` });
     });
 
     it('names the switch, and says in its tooltip whether the rule is included', () => {

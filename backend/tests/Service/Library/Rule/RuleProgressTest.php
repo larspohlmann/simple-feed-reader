@@ -72,8 +72,13 @@ final class RuleProgressTest extends DbTestCase
         [$first, $second] = $this->persistEntries(2);
         $matching = $this->persistMatchingRule('matching', $first->requireId(), $second->requireId());
         $matched = $this->persistMatchingRule('matched', $second->requireId(), $second->requireId());
+        $waiting = $this->persistMuteRule('waiting');
+        $waiting->startBackfill();
 
-        self::assertSame([$matching->requireId() => 0.5], $this->progress->findShares([$matching, $matched]));
+        self::assertSame(
+            [$matching->requireId() => 0.5, $waiting->requireId() => 0.0],
+            $this->progress->findShares([$matching, $matched, $waiting]),
+        );
     }
 
     public function testSharesAskNothingWhileNoRuleIsMatching(): void

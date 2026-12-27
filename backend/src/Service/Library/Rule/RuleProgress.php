@@ -28,7 +28,7 @@ final readonly class RuleProgress
             $rule->getBackfillCeilingEntryId(),
         );
 
-        return 0 === $entries['total'] ? 0.0 : (float) ($entries['passed'] / $entries['total']);
+        return 0 === $entries['total'] ? 0.0 : $entries['passed'] / $entries['total'];
     }
 
     /**
