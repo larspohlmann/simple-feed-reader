@@ -90,12 +90,9 @@ final readonly class EpubFeedTextComposer
             return $html;
         }
 
-        return $html . $this->buildLink($card->url, trim($card->title) === '' ? $card->url : $card->title);
-    }
+        $words = trim($card->title) === '' ? $card->url : $card->title;
 
-    private function buildLink(string $address, string $text): string
-    {
-        return '<p>' . HtmlAnchor::to($address, $text) . '</p>';
+        return $html . '<p>' . HtmlAnchor::to($card->url, $words) . '</p>';
     }
 
     private function buildParagraph(string $text): string

@@ -263,34 +263,25 @@ final class EpubBodyConverterTest extends KernelTestCase
 
     public function testTheMediaWordCarriesItsLanguageInAnArticleInAnotherOne(): void
     {
-        $chapter = $this->buildChapter(
-            '<video src="https://v.example/a"></video><p>b<audio src="https://v.example/b"></audio></p>'
-            . $this->buildEmbed(self::WATCH),
-            FeedLanguage::English,
-        );
+        $embed = '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>'
+            . '<span xml:lang="fr" lang="fr">Vidéo</span></a></p>';
 
         self::assertSame(
             '<p><a href="https://v.example/a"><span xml:lang="fr" lang="fr">Vidéo</span></a></p>'
             . '<p>b<span class="line"><a href="https://v.example/b"><span xml:lang="fr" lang="fr">Audio</span></a>'
-            . '</span></p>'
-            . '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>'
-            . '<span xml:lang="fr" lang="fr">Vidéo</span></a></p>',
-            $this->converter()->convert($chapter, [self::POSTER => 'images/1.jpg'], 'fr'),
+            . '</span></p>' . $embed . $embed,
+            $this->convertMediaForAFrenchAccount(FeedLanguage::English),
         );
     }
 
     public function testTheMediaWordCarriesNoLanguageInAnArticleInTheAccountLanguage(): void
     {
-        $chapter = $this->buildChapter(
-            '<video src="https://v.example/a"></video><audio src="https://v.example/b"></audio>'
-            . $this->buildEmbed(self::WATCH),
-            FeedLanguage::French,
-        );
+        $embed = '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>Vidéo</a></p>';
 
         self::assertSame(
-            '<p><a href="https://v.example/a">Vidéo</a></p><p><a href="https://v.example/b">Audio</a></p>'
-            . '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>Vidéo</a></p>',
-            $this->converter()->convert($chapter, [self::POSTER => 'images/1.jpg'], 'fr'),
+            '<p><a href="https://v.example/a">Vidéo</a></p>'
+            . '<p>b<span class="line"><a href="https://v.example/b">Audio</a></span></p>' . $embed . $embed,
+            $this->convertMediaForAFrenchAccount(FeedLanguage::French),
         );
     }
 
@@ -680,6 +671,17 @@ final class EpubBodyConverterTest extends KernelTestCase
             $html,
             $language,
         );
+    }
+
+    private function convertMediaForAFrenchAccount(FeedLanguage $articleLanguage): string
+    {
+        $chapter = $this->buildChapter(
+            '<video src="https://v.example/a"></video><p>b<audio src="https://v.example/b"></audio></p>'
+            . $this->buildEmbed(self::WATCH) . $this->buildEmbed(self::WATCH),
+            $articleLanguage,
+        );
+
+        return $this->converter()->convert($chapter, [self::POSTER => 'images/1.jpg'], 'fr');
     }
 
     private function buildEmbed(string $url, ?string $posterUrl = null): string

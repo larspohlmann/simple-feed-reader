@@ -40,14 +40,18 @@ final readonly class EpubChapterReader
             null => null,
         };
 
-        $html = $this->feedText->buildHtml($row->entry, $locale, $this->resolveLanguage($row->entry));
-
-        return $this->buildChapter($row, $note, $html);
+        return $this->buildFeedTextChapter($row, $note, $locale);
     }
 
     public function readFeedText(EntryListRow $row, string $locale): EpubChapterModel
     {
         $note = $this->articleReader->hasPageToFetch($row->entry) ? EpubNote::Unreadable : null;
+
+        return $this->buildFeedTextChapter($row, $note, $locale);
+    }
+
+    private function buildFeedTextChapter(EntryListRow $row, ?EpubNote $note, string $locale): EpubChapterModel
+    {
         $html = $this->feedText->buildHtml($row->entry, $locale, $this->resolveLanguage($row->entry));
 
         return $this->buildChapter($row, $note, $html);

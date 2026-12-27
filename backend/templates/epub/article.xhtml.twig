@@ -8,7 +8,7 @@
 {% block titleLanguage %}{{ languageTags.mark(article.titleLanguage, article.language) }}{% endblock %}
 
 {% block content %}
-<h1{{ languageTags.mark(article.titleLanguage, article.language) }}>{{ article.title }}</h1>
+<h1{{ block('titleLanguage') }}>{{ article.title }}</h1>
 <p class="meta">{{ languageTags.wrap(article.feed, article.feedLanguage, article.language) }} · {% if article.author != '' %}{{ article.author }} · {% endif %}{{ languageTags.wrap(article.date, locale, article.language) }}</p>
 {% if article.url != '' %}
 <p class="original"{{ languageTags.mark(locale, article.language) }}><a href="{{ article.url }}">{{ 'original'|trans({}, 'epub', locale) }}</a></p>
