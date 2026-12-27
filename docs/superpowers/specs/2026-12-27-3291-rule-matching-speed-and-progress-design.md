@@ -102,13 +102,18 @@ focus styles. The pill of a mute rule stays plain text. The Edit button keeps de
 
 ## The envelope switches the digest
 
-On a label rule, with mail and the account's digest on, the envelope before the pill becomes a switch for
+The envelope and the pill trade places: the row's right side reads pill, envelope, Edit.
+
+On a label rule, with mail and the account's digest on, the envelope becomes a switch for
 "Include in digest": a `button[appFlagToggle]` with the outlined `mail` glyph in both states, `--accent` while the
 rule is included and muted grey while it is not. It is the switch a followed story's header has (#3275), with the
 same labels (`reader.digest.include`, `reader.digest.included`), at the size the envelope has today. A click calls
 `RulesStore.setIncludeInDigest()`, which flips the row at once and saves through `PATCH /api/rules/{id}`; both exist.
 
-A mute rule shows no envelope, and with mail or the account's digest off none shows at all, as today. The rule
+A mute rule shows no envelope, and with mail or the account's digest off none shows at all, as today.
+
+**My call, yours to correct:** while envelopes show, a mute rule's row keeps the envelope's slot empty, so the right
+edges of all pills line up in the "All" list. Without the slot a mute pill sits one envelope further right. The rule
 dialog keeps its "Include in digest" line. `<app-digest-marker>` stays for the sidebar rows; the rules page no
 longer uses it.
 
