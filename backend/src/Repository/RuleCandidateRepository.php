@@ -29,6 +29,21 @@ final readonly class RuleCandidateRepository
             ->getSingleScalarResult();
     }
 
+    /** The id of the span-th entry above the given one, of whatever feed; null when fewer exist. */
+    public function findSpanEndEntryId(int $afterEntryId, int $span): ?int
+    {
+        /** @var list<array{id: int|string}> $rows */
+        $rows = $this->entityManager->createQuery(
+            sprintf('SELECT entry.id AS id FROM %s entry WHERE entry.id > :after ORDER BY entry.id', Entry::class),
+        )
+            ->setParameter('after', $afterEntryId)
+            ->setFirstResult($span - 1)
+            ->setMaxResults(1)
+            ->getScalarResult();
+
+        return isset($rows[0]) ? (int) $rows[0]['id'] : null;
+    }
+
     /**
      * The feed's entries after the given id, lowest id first: a keyset walk over the feed's own entries.
      *

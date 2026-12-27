@@ -46,6 +46,27 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         self::assertSame($newest->requireId(), $this->candidates->findNewestEntryId());
     }
 
+    public function testTheSpanEndIsTheIdOfTheLastEntryOfTheSpan(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $first = $this->persistEntry($feed, 'one');
+        $second = $this->persistEntry($feed, 'two');
+        $third = $this->persistEntry($feed, 'three');
+
+        self::assertSame($second->requireId(), $this->candidates->findSpanEndEntryId(0, 2));
+        self::assertSame($third->requireId(), $this->candidates->findSpanEndEntryId($first->requireId(), 2));
+    }
+
+    public function testASpanWithFewerEntriesLeftHasNoEnd(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $this->persistEntry($feed, 'one');
+        $second = $this->persistEntry($feed, 'two');
+
+        self::assertNull($this->candidates->findSpanEndEntryId(0, 3));
+        self::assertNull($this->candidates->findSpanEndEntryId($second->requireId(), 1));
+    }
+
     public function testMutingSubscribersAreKeyedByFeedAndLeaveOutSubscribersWithoutRules(): void
     {
         $first = $this->persistFeed('https://example.com/a.xml');
