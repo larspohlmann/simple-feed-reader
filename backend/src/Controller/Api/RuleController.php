@@ -51,7 +51,7 @@ final readonly class RuleController
     {
         $rule = $this->editor->add($user, $request->toDefinition(), $request->toFeeds());
         $this->digestInclusion->applyChoice($rule, $request->includeInDigest);
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         return new JsonResponse(
             ['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))],
@@ -69,7 +69,7 @@ final readonly class RuleController
         $rule = $this->rules->requireOneForUser($user->requireId(), $id);
         $this->editor->change($rule, $request->toDefinition(), $request->toFeeds());
         $this->digestInclusion->applyChoice($rule, $request->includeInDigest);
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))]);
     }

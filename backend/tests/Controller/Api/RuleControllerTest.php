@@ -58,7 +58,7 @@ final class RuleControllerTest extends ApiTestCase
         self::assertSame('(g+)', $created['rule']['term']);
         self::assertSame('words', $created['rule']['kind']);
         self::assertSame(0, $created['rule']['matchCount']);
-        self::assertTrue($created['rule']['matching']);
+        self::assertFalse($created['rule']['matching']);
         $id = $created['rule']['id'];
         self::assertIsInt($id);
 
@@ -256,6 +256,24 @@ final class RuleControllerTest extends ApiTestCase
         ]);
 
         $created = $this->send($client, 'POST', self::RULES, $this->jsonBearerFor($user), $body);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['rule']);
+        self::assertFalse($created['rule']['matching']);
+        self::assertSame(1, $created['rule']['matchCount']);
+    }
+
+    public function testARuleOnAllFeedsIsMatchedWhenItIsAdded(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('all-feeds-at-once@example.com');
+        $feed = $this->persistFeed('https://all-feeds-at-once.example/feed.xml');
+        $this->subscribe($user, $feed);
+        $this->persistEntry($feed, '(g+) x');
+
+        $headers = $this->jsonBearerFor($user);
+
+        $created = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', '(g+)'));
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertIsArray($created['rule']);
@@ -516,6 +534,7 @@ final class RuleControllerTest extends ApiTestCase
         $this->subscribe($user, $feed);
         $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
         $this->muteEntry($user, $this->persistEntry($feed, 'Election night'), $rule);
+        $this->persistEntry($feed, 'Election recount');
         $rows = $this->findMutedRows();
 
         $changed = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election'));

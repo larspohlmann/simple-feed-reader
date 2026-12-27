@@ -409,7 +409,7 @@ final class RuleBackfillTest extends DbTestCase
         [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(RuleBackfill::WHOLE_RANGE_MAX_FEEDS + 1);
         $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
@@ -599,7 +599,7 @@ final class RuleBackfillTest extends DbTestCase
         );
         $post = $this->persistEntry($feed, '(g+) x');
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertSame($post->requireId(), $rule->getBackfillCeilingEntryId());
@@ -888,7 +888,7 @@ final class RuleBackfillTest extends DbTestCase
         $post = $this->persistEntry($feed, '(g+) x');
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertTrue($this->entityManager->contains($rule));
@@ -896,17 +896,17 @@ final class RuleBackfillTest extends DbTestCase
         self::assertSame([$post->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testMatchingNowLeavesARuleOnAllFeedsToTheSweep(): void
+    public function testMatchingNowFinishesARuleOnAllFeeds(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
+        $post = $this->persistEntry($feed, '(g+) x');
+        $rule = $this->startOpenBackfill($this->persistRule($alice, RuleConditionKind::Words, '(g+)'));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
-        self::assertTrue($rule->isBackfilling());
-        self::assertSame([], $this->findMutedEntryIds());
+        self::assertFalse($rule->isBackfilling());
+        self::assertSame([$post->requireId()], $this->findMutedEntryIds());
     }
 
     public function testMatchingNowStopsAtItsTimeLimit(): void
@@ -917,7 +917,7 @@ final class RuleBackfillTest extends DbTestCase
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn () => $this->clock->sleep(RuleBackfill::SAVE_SECONDS));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling());
         self::assertCount(RuleBackfill::BATCH_SIZE, $this->findMutedEntryIds());
@@ -935,7 +935,7 @@ final class RuleBackfillTest extends DbTestCase
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn () => $this->clock->sleep(RuleBackfill::SAVE_SECONDS - 1));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertCount(RuleBackfill::BATCH_SIZE + 1, $this->findMutedEntryIds());
@@ -950,7 +950,7 @@ final class RuleBackfillTest extends DbTestCase
         $running = $this->locks()->createLock(RuleLock::buildName($rule->requireId()));
         self::assertTrue($running->acquire());
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling());
         self::assertSame([], $this->findMutedEntryIds());
@@ -967,7 +967,7 @@ final class RuleBackfillTest extends DbTestCase
             fn (Connection $connection) => $connection->delete('rule', ['id' => $rule->requireId()]),
         );
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling(), 'no slice walks the deleted term to its ceiling');
     }
@@ -983,7 +983,7 @@ final class RuleBackfillTest extends DbTestCase
             ['id' => $rule->requireId()],
         ));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertCount(RuleBackfill::BATCH_SIZE, $this->findMutedEntryIds());
     }

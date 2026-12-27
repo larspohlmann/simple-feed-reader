@@ -67,15 +67,9 @@ final readonly class RuleBackfill
         );
     }
 
-    /**
-     * For the request that saved a rule on chosen feeds: it walks until the time limit, and the sweep finishes the
-     * rest. A rule on all feeds waits for the sweep.
-     */
-    public function matchChosenFeedsNow(Rule $rule): void
+    /** For the request that saved a rule: it walks until the time limit, and the sweep finishes the rest. */
+    public function matchNow(Rule $rule): void
     {
-        if ($rule->isForAllFeeds()) {
-            return;
-        }
         $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::SAVE_SECONDS));
         $this->walkRule($rule->requireId(), $deadline);
     }
