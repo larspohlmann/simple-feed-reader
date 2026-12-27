@@ -19,7 +19,8 @@ the list", which he "can also close without updating the list".
 ```
 
 - The pill hangs under the list header, centred in the list column, over the rows.
-- A tap on "12 new posts" reloads the list and lands at the top.
+- A tap on "12 new posts" puts those posts above the list and lands at the top; the rows below stay as they are. A
+  divider labelled "Earlier posts" parts the two (#3300, see "New posts above the list").
 - A tap on ✕ closes the pill for as long as the reader stays in that list, and leaves the list alone.
 - It never closes on a timer.
 
@@ -67,12 +68,30 @@ Not in the mockups, so shown at sign-off as proposals:
 - **The count** is rows. A fresh page full of new rows with more behind it reads "100+ new posts".
 - **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows
   or the reader is offline.
-- **Gone after** any reload of the list or a switch to another list.
+- **Gone after** its own tap, any reload of the list or a switch to another list.
 - **Closed means closed for the stay.** However many posts arrive, the pill stays away through a reload, a refresh, a
   change of order or of the unread switch, and an article opened over the list; the reader reads no page meanwhile.
   Going to another list and coming back offers again. Nothing is stored beyond the session.
 - **Accessibility:** the box is a polite status region, as the toast is. The show button's name is its text; the
   close button is named "Dismiss". After either button, focus moves to the list title.
+
+## New posts above the list
+
+A reload plans the whole magazine anew, and the planner may fold a new post into a source group, where the reader who
+asked for it does not see it. So a tap reloads nothing (#3300):
+
+- **The rows of the page already read** go above the list, without a request, and carry the account's read and saved
+  marks as every row does. A row below that shows the same post or article goes, so nothing is listed twice.
+- **The new posts are laid out on their own** and never folded into a source group, however many come from one feed.
+  The rows below keep their layout and stay in the page.
+- **One divider**, "Earlier posts", in the look of `<app-list-divider>`, in the list and both magazine layouts. After a
+  second tap it stands under the latest posts, and the ones before belong to what is earlier. It goes when hiding rows
+  leaves nothing above or below it.
+- **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
+- **"100+ new posts" reloads the list.** More posts than one page holds would leave a gap between the new ones and the
+  old, and nothing in the list would say so.
+- **Any reload of the list** (a refresh, another order, coming back later) lays everything out as one list again,
+  without the divider.
 
 ## Detection
 
@@ -96,7 +115,7 @@ after that is read when the reader is back.
 - The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, and counts that land after the list
   on a manual refresh move either trigger. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).
-- The page read is used for counting only. A tap reloads the list through the one path every reload takes.
+- The page read serves the count and the tap, which costs no request of its own unless it reloads ("100+").
 - A failed read changes nothing on screen; the second read or the next change tries again. Only when both
   reads of a change fail does the pill go.
 
@@ -130,24 +149,27 @@ Lars chose 1 for the small amount of code and because one rule covers every list
 | fr | `{{count}} nouveaux articles` | `1 nouvel article` | `{{count}}+ nouveaux articles` |
 | es | `{{count}} entradas nuevas` | `1 entrada nueva` | `{{count}}+ entradas nuevas` |
 
-The nouns are the ones the "All posts" switch uses in each language. The close button reuses `reader.dismiss`.
+The nouns are the ones the "All posts" switch uses in each language. The close button reuses `reader.dismiss`. The
+divider reads "Earlier posts", "Frühere Beiträge", "Articles précédents", "Entradas anteriores".
 
 ## Decided by Lars
 
 Variant A; the plain rim; reading the first page again; a trigger from the counts the reader polls anyway, not every
-import; the newest post id in the counts response, for full feeds (#3297); a tap reloads and jumps to the top; closing
-lasts for the stay in the list; all time-ordered lists.
+import; the newest post id in the counts response, for full feeds (#3297); a tap jumps to the top and puts the new
+posts above the current list, with a divider, so that the planner cannot hide them (#3300); closing lasts for the stay
+in the list; all time-ordered lists.
 
 ## My calls, to confirm at sign-off
 
-Newest-first only; rows as the unit and "100+"; what hides it; the hover tint and the motion; the wording.
+Newest-first only; rows as the unit and "100+"; what hides it; the hover tint and the motion; the wording. For #3300:
+the divider's label and look, one divider only, no folding among the new posts, the reload at "100+".
 
 ## Non-goals
 
 - No new endpoint, no new dependency, no request beside the counts poll and the page reads.
 - The list never reloads on its own while it shows rows.
 - No setting to turn the pill off.
-- The fresh page is not swapped in; it is thrown away once counted.
+- The rest of the fresh page is not merged into the rows below; only its new rows are used.
 
 ## Framework check
 

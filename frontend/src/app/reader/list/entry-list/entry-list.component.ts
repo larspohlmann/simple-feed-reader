@@ -22,14 +22,14 @@ import { EntryRowComponent } from '../entry-row/entry-row.component';
 import { RecommendationStripComponent } from '../recommendation-strip/recommendation-strip.component';
 import { RunHeaderComponent } from '../run-header/run-header.component';
 import { ListDividerComponent } from '../list-divider/list-divider.component';
-import { MagazineBlock } from '../magazine/magazine-block';
+import { singleEntry } from '../magazine/magazine-block';
 import { MagazineBlockComponent, NO_TAGS } from '../magazine/magazine-block.component';
 import { ListHeaderComponent, TitleCount } from '../list-header/list-header.component';
 import { HiddenStoryPlaceholderComponent } from '../../trending/hidden-story-placeholder/hidden-story-placeholder.component';
 import { UndoOffer } from '../../state/undo-offers';
 import { ListEmptyStateComponent } from '../list-empty-state/list-empty-state.component';
 import { ReadingLayout } from '../../reading-layout.service';
-import { EntryDto, ListOrder, SubscriptionTagDto, TagDto } from '../../models';
+import { ListOrder, SubscriptionTagDto, TagDto } from '../../models';
 import { Selection, isFeedList, offersMarkAboveRead, searchTermOf } from '../../query/query';
 import { searchWords } from '../../query/search-term';
 import { Problem } from '../../../core/problem';
@@ -424,10 +424,5 @@ export class EntryListComponent {
   protected readonly blockKey = listBlockKey;
   protected readonly leadOf = leadOf;
   protected readonly storyOf = storyOf;
-
-  /** The block's one entry, or null for a group block, which carries several: no
-   *  recommendation strip, no undo offer, and it never leaves as a unit. */
-  protected singleEntry(block: MagazineBlock): EntryDto | null {
-    return block.kind === 'group' ? null : block.entry;
-  }
+  protected readonly singleEntry = singleEntry;
 }

@@ -9,8 +9,9 @@ screenshots; the [gallery](screenshots.md) has more.
   list, and a two-pane view — with a draggable split — that shows the article
   next to the entry list.
 - When posts arrive while a newest-first list is open, a small pill at its top says
-  how many. Tap it to load them and jump to the top, or close it and read on.
-  Meanwhile the browser tab's icon carries an amber dot.
+  how many. Tap it to see them above the list, with a divider where the
+  earlier posts begin, or close it and read on. Meanwhile the browser tab's
+  icon carries an amber dot.
 - Reader view shows the extracted full article text, with images, audio, and
   video (including streaming video) played inline; you can switch to the feed's
   own version at any time, or open the original page. If the text is only the

@@ -33,6 +33,12 @@ export type MagazineBlock =
       previewCount: number;
     };
 
+/** The block's one entry, or null for a group, which carries several: no recommendation strip, no undo offer, and it
+ *  never leaves as a unit. */
+export function singleEntry(block: MagazineBlock): EntryDto | null {
+  return block.kind === 'group' ? null : block.entry;
+}
+
 /** Measured at 390px viewport width. The planner's budget is in these units;
  *  they need only be right relative to each other. A quote share's and a
  *  thread's height is their entry's (`quotingHeight`, `threadHeight`). */
