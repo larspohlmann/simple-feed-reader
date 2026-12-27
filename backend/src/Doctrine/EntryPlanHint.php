@@ -18,7 +18,8 @@ enum EntryPlanHint
 
     /**
      * Forces idx_entry_feed_root: unhinted, one subscription's page intersects feed_id and parent_id, and the
-     * retention over-cap tally aggregates on a temporary table, seconds instead of 40 ms (#2823).
+     * retention over-cap tally aggregates on a temporary table, seconds instead of 40 ms (#2823). A rule's progress
+     * count takes it too: off the primary key it reads wide rows for over a second (#3291).
      */
     case FeedRootWalk;
 

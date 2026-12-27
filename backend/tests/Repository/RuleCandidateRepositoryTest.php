@@ -67,6 +67,33 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         self::assertNull($this->candidates->findSpanEndEntryId($second->requireId(), 1));
     }
 
+    public function testEntriesPassedAreCountedUpToThePositionAndUpToTheCeiling(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $first = $this->persistEntry($feed, 'one');
+        $this->persistEntry($feed, 'two');
+        $third = $this->persistEntry($feed, 'three');
+        $this->persistEntry($feed, 'above the ceiling');
+
+        self::assertSame(
+            ['passed' => 1, 'total' => 3],
+            $this->candidates->countEntriesPassed($first->requireId(), $third->requireId()),
+        );
+        self::assertSame(['passed' => 0, 'total' => 3], $this->candidates->countEntriesPassed(0, $third->requireId()));
+        self::assertSame(['passed' => 0, 'total' => 0], $this->candidates->countEntriesPassed(0, 0));
+    }
+
+    public function testEntriesPassedAreCountedOffTheFeedRootIndex(): void
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->candidates->countEntriesPassed(0, 1);
+
+        self::assertCount(1, $recorder->queriesMatching('idx_entry_feed_root) */'));
+    }
+
     public function testTheSpanEndIsReadOffThePrimaryKey(): void
     {
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);

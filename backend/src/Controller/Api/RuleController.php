@@ -15,6 +15,7 @@ use App\Service\Library\Rule\RuleActions;
 use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Rule\RuleDigestInclusion;
 use App\Service\Library\Rule\RuleEditor;
+use App\Service\Library\Rule\RuleProgress;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -31,6 +32,7 @@ final readonly class RuleController
         private RuleEditor $editor,
         private RuleBackfill $backfill,
         private RuleDigestInclusion $digestInclusion,
+        private RuleProgress $progress,
     ) {
     }
 
@@ -39,9 +41,12 @@ final readonly class RuleController
     {
         $userId = $user->requireId();
 
+        $rules = $this->rules->findForUser($userId);
+
         return new JsonResponse(RuleJson::list(
-            $this->rules->findForUser($userId),
+            $rules,
             $this->actions->countByRule($userId),
+            $this->progress->findShares($rules),
         ));
     }
 
@@ -54,7 +59,7 @@ final readonly class RuleController
         $this->backfill->matchNow($rule);
 
         return new JsonResponse(
-            ['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))],
+            ['rule' => RuleJson::one($rule, $this->actions->countForRule($rule), $this->progress->findShare($rule))],
             Response::HTTP_CREATED,
         );
     }
@@ -71,7 +76,9 @@ final readonly class RuleController
         $this->digestInclusion->applyChoice($rule, $request->includeInDigest);
         $this->backfill->matchNow($rule);
 
-        return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))]);
+        return new JsonResponse(
+            ['rule' => RuleJson::one($rule, $this->actions->countForRule($rule), $this->progress->findShare($rule))],
+        );
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::None)]

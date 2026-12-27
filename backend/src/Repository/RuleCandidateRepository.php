@@ -15,6 +15,7 @@ use App\Enum\SocialNetwork;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleSliceModel;
 use App\Service\Library\Search\Support\LikePattern;
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -45,6 +46,27 @@ final readonly class RuleCandidateRepository
         $rows = $query->getScalarResult();
 
         return isset($rows[0]) ? (int) $rows[0]['id'] : null;
+    }
+
+    /**
+     * The entries, of whatever feed, with an id up to the position and up to the ceiling.
+     *
+     * @return array{passed: int, total: int}
+     */
+    public function countEntriesPassed(int $positionEntryId, int $ceilingEntryId): array
+    {
+        $query = $this->entityManager->createQuery(sprintf(
+            'SELECT COUNT(e.id) AS total, SUM(CASE WHEN e.id <= :position THEN 1 ELSE 0 END) AS passed'
+            . ' FROM %s e WHERE e.id <= :ceiling',
+            Entry::class,
+        ))
+            ->setParameter('position', $positionEntryId)
+            ->setParameter('ceiling', $ceilingEntryId);
+        EntryPlanHintWalker::apply($query, EntryPlanHint::FeedRootWalk);
+        /** @var array{total: int|string, passed: int|string|null} $row */
+        $row = $query->getSingleResult(AbstractQuery::HYDRATE_SCALAR);
+
+        return ['passed' => (int) $row['passed'], 'total' => (int) $row['total']];
     }
 
     /**

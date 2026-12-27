@@ -59,6 +59,7 @@ final class RuleControllerTest extends ApiTestCase
         self::assertSame('words', $created['rule']['kind']);
         self::assertSame(0, $created['rule']['matchCount']);
         self::assertFalse($created['rule']['matching']);
+        self::assertNull($created['rule']['progress']);
         $id = $created['rule']['id'];
         self::assertIsInt($id);
 
@@ -279,6 +280,31 @@ final class RuleControllerTest extends ApiTestCase
         self::assertIsArray($created['rule']);
         self::assertFalse($created['rule']['matching']);
         self::assertSame(1, $created['rule']['matchCount']);
+        self::assertNull($created['rule']['progress']);
+    }
+
+    public function testAMatchingRuleCarriesItsProgress(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('rule-progress@example.com');
+        $feed = $this->persistFeed('https://rule-progress.example/feed.xml');
+        $this->subscribe($user, $feed);
+        $first = $this->persistEntry($feed, 'one');
+        $this->persistEntry($feed, 'two');
+        $this->persistEntry($feed, 'three');
+        $fourth = $this->persistEntry($feed, 'four');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, '(g+)');
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($fourth->requireId());
+        $rule->advanceMatchedUpTo($first->requireId());
+        $this->entityManager->flush();
+
+        $listed = $this->send($client, 'GET', self::RULES, $this->jsonBearerFor($user));
+
+        self::assertIsArray($listed['rules']);
+        self::assertIsArray($listed['rules'][0]);
+        self::assertTrue($listed['rules'][0]['matching']);
+        self::assertSame(0.25, $listed['rules'][0]['progress']);
     }
 
     public function testAnAddedFeedIsMatchedWhenItIsSaved(): void
@@ -518,6 +544,7 @@ final class RuleControllerTest extends ApiTestCase
             'action' => ['type' => 'mute'],
             'matchCount' => 1,
             'matching' => false,
+            'progress' => null,
             'includeInDigest' => false,
         ]], $changed);
         self::assertSame(

@@ -77,6 +77,7 @@ final class RuleControllerLabelTest extends ApiTestCase
             'action' => ['type' => 'label', 'labelId' => $this->label->requireId()],
             'matchCount' => 1,
             'matching' => false,
+            'progress' => null,
             'includeInDigest' => false,
         ], $created['rule']);
         self::assertSame([[$this->election->requireId(), $ruleId]], $this->findLabelRows($this->label));

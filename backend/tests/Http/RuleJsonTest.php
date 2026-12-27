@@ -33,9 +33,10 @@ final class RuleJsonTest extends TestCase
                 'action' => ['type' => 'mute'],
                 'matchCount' => 7,
                 'matching' => true,
+                'progress' => 0.25,
                 'includeInDigest' => false,
             ],
-            RuleJson::one($rule, 7),
+            RuleJson::one($rule, 7, 0.25),
         );
     }
 
@@ -47,10 +48,11 @@ final class RuleJsonTest extends TestCase
         $rule->fixBackfillCeiling(5);
         $rule->advanceMatchedUpTo(5);
 
-        $shaped = RuleJson::one($rule, 0);
+        $shaped = RuleJson::one($rule, 0, null);
 
         self::assertSame('account', $shaped['kind']);
         self::assertFalse($shaped['matching']);
+        self::assertNull($shaped['progress']);
     }
 
     public function testListKeepsTheOrderAndTakesEachCountByRuleId(): void
@@ -60,7 +62,7 @@ final class RuleJsonTest extends TestCase
         $this->giveId($first, 3);
         $this->giveId($second, 4);
 
-        $shaped = RuleJson::list([$first, $second], [4 => 9]);
+        $shaped = RuleJson::list([$first, $second], [4 => 9], [3 => 0.5]);
 
         self::assertSame(
             [
@@ -73,6 +75,7 @@ final class RuleJsonTest extends TestCase
                     'action' => ['type' => 'mute'],
                     'matchCount' => 0,
                     'matching' => false,
+                    'progress' => 0.5,
                     'includeInDigest' => false,
                 ],
                 [
@@ -84,6 +87,7 @@ final class RuleJsonTest extends TestCase
                     'action' => ['type' => 'mute'],
                     'matchCount' => 9,
                     'matching' => false,
+                    'progress' => null,
                     'includeInDigest' => false,
                 ],
             ],
@@ -107,7 +111,7 @@ final class RuleJsonTest extends TestCase
         );
         $this->giveId($rule, 14);
 
-        self::assertSame(['type' => 'label', 'labelId' => 2], RuleJson::one($rule, 0)['action']);
+        self::assertSame(['type' => 'label', 'labelId' => 2], RuleJson::one($rule, 0, null)['action']);
     }
 
     public function testARestrictedRuleNamesItsSubscriptionsLowestIdFirst(): void
@@ -117,7 +121,7 @@ final class RuleJsonTest extends TestCase
         $rule->restrictToSubscriptions([$this->subscription(8)]);
         $rule->restrictToSubscriptions([$this->subscription(2), ...$rule->getSubscriptions()]);
 
-        $shaped = RuleJson::one($rule, 0);
+        $shaped = RuleJson::one($rule, 0, null);
 
         self::assertFalse($shaped['allFeeds']);
         self::assertSame([2, 8], $shaped['subscriptionIds']);
