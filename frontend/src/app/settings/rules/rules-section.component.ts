@@ -22,16 +22,17 @@ import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
 import { selectionQueryParams } from '../../reader/query/selection-params';
 import { ButtonComponent } from '../../shared/button/button.component';
-import { DigestMarkerComponent } from '../../shared/digest-marker/digest-marker.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
+import { FlagToggleDirective } from '../../shared/flag-toggle/flag-toggle.directive';
+import { IconButtonDirective } from '../../shared/icon-button/icon-button.directive';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.component';
 import {
   MenuSelectComponent,
   MenuSelectOption,
 } from '../../shared/menu-select/menu-select.component';
-import { PendingDotsComponent } from '../../shared/pending-dots/pending-dots.component';
 import { PillDirective } from '../../shared/pill/pill.directive';
+import { ProgressRingComponent } from '../../shared/progress-ring/progress-ring.component';
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
@@ -50,13 +51,14 @@ type RulesFilter = 'all' | RuleActionType;
   selector: 'app-rules-section',
   imports: [
     ButtonComponent,
-    DigestMarkerComponent,
     ErrorBannerComponent,
+    FlagToggleDirective,
+    IconButtonDirective,
     IconComponent,
     LabelGlyphComponent,
     MenuSelectComponent,
-    PendingDotsComponent,
     PillDirective,
+    ProgressRingComponent,
     RouterLink,
     SegmentedChoiceComponent,
     SettingsGroupComponent,
@@ -144,6 +146,10 @@ export class RulesSectionComponent implements OnInit {
         this.keepFocus();
         this.store.adoptChange(change);
       });
+  }
+
+  protected toggleDigest(rule: RuleDto): void {
+    this.store.setIncludeInDigest(rule.id, !rule.includeInDigest);
   }
 
   private filterRules(filter: RulesFilter): RuleDto[] {

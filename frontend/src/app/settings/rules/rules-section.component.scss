@@ -57,10 +57,19 @@
   color: var(--warning);
 }
 
-/* The row's own text colour, not the dots' accent. */
-.matching-dots {
+.matching-ring {
   color: inherit;
   vertical-align: middle;
+}
+
+/* The icon button's box, kept empty on a mute rule; a long label never squeezes either. */
+.digest-switch,
+.digest-slot {
+  flex: none;
+}
+
+.digest-slot {
+  width: var(--ib-size, var(--icon-lg));
 }
 
 .explanation {

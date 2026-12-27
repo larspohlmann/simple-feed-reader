@@ -14,6 +14,9 @@ describe('ProgressRingComponent', () => {
 
   it('draws the arc as far as the value goes', () => {
     expect([0, 0.25, 1].map((value) => offset(mount(value)))).toEqual(['100', '75', '0']);
+    const arc = mount(0).querySelector('.arc')!;
+    expect(arc.getAttribute('stroke-dasharray')).toBe('100');
+    expect(arc.getAttribute('pathLength')).toBe('100');
   });
 
   it('says the value to assistive tech as a percentage', () => {

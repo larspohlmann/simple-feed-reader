@@ -111,6 +111,7 @@ async function stubRules(page: Page, account: Account): Promise<void> {
         id,
         matchCount: 1,
         matching: false,
+        progress: null,
       };
       account.rules = [...others, rule];
       await route.fulfill({ status: method === 'POST' ? 201 : 200, json: { rule } });

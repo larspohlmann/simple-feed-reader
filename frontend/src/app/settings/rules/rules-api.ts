@@ -17,6 +17,7 @@ export interface RuleDto extends RuleDraft {
   id: number;
   matchCount: number;
   matching: boolean;
+  progress: number | null;
   includeInDigest: boolean;
 }
 

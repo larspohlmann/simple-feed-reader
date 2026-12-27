@@ -77,7 +77,11 @@
               'settings.rules.count.' + action.type | transloco: { count: rule.matchCount };
             @if (rule.matching) {
               {{ 'settings.rules.matching' | transloco }}
-              <app-pending-dots class="matching-dots" />
+              <app-progress-ring
+                class="matching-ring"
+                [value]="rule.progress ?? 0"
+                [ariaLabel]="'settings.rules.matching' | transloco"
+              />
             } @else if (rule.matchCount === 0) {
               {{ countText }}
             } @else if (action.type === 'mute') {
@@ -98,21 +102,48 @@
             }
           }
         </span>
-        @if (action.type === 'label' && rule.includeInDigest && digestOn()) {
-          <app-digest-marker rowPill />
-        }
-        @if (showsResult) {
+        @if (label !== null && action.type === 'label') {
+          <a
+            rowPill
+            appPill="chip"
+            data-testid="rule-result"
+            [id]="'rule-result-' + rule.id"
+            routerLink="/"
+            [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
+          >
+            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+            <span class="pill-label">{{ label.name }}</span>
+          </a>
+        } @else if (showsResult) {
           <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
-            @if (label !== null) {
-              <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
-              <span class="pill-label">{{ label.name }}</span>
-            } @else {
-              <app-icon [name]="actionSymbols[action.type]" size="sm" />
-              <span class="pill-label">{{
-                'settings.rules.action.' + action.type | transloco
-              }}</span>
-            }
+            <app-icon [name]="actionSymbols[action.type]" size="sm" />
+            <span class="pill-label">{{ 'settings.rules.action.' + action.type | transloco }}</span>
           </span>
+        }
+        @if (digestOn() && action.type === 'label') {
+          <button
+            type="button"
+            rowPill
+            appIconButton
+            class="digest-switch"
+            data-testid="rule-digest"
+            [appFlagToggle]="rule.includeInDigest"
+            [attr.aria-label]="'reader.digest.include' | transloco"
+            [attr.title]="
+              (rule.includeInDigest ? 'reader.digest.included' : 'reader.digest.include')
+                | transloco
+            "
+            (click)="toggleDigest(rule)"
+          >
+            <app-icon name="mail" size="dense" />
+          </button>
+        } @else if (digestOn()) {
+          <span
+            rowPill
+            class="digest-slot"
+            data-testid="rule-digest-slot"
+            aria-hidden="true"
+          ></span>
         }
         <app-button
           variant="outline"
