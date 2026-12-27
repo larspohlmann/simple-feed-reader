@@ -260,6 +260,20 @@ describe('NewPostsWatch (#3295)', () => {
       expect(watch.pending()).toEqual({ count: 2, more: false });
     });
 
+    it('goes on looking after reads that failed, whatever it found before', async () => {
+      await moveMark();
+      await reloadList('load-2');
+      readPage.mockReturnValue(throwError(() => new Error('gateway')));
+      await moveMark();
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+      expect(readPage).toHaveBeenCalledTimes(3);
+
+      readPage.mockReturnValue(of(pageOf(7, 6, 5)));
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+    });
+
     it('reads nothing on the return when nothing more arrived', async () => {
       await moveMark();
 
@@ -287,7 +301,7 @@ describe('NewPostsWatch (#3295)', () => {
     await moveMark();
 
     setVisibility('hidden');
-    await settle();
+    await moveMark();
 
     expect(watch.pending()).toEqual({ count: 2, more: false });
     expect(readPage).toHaveBeenCalledTimes(1);

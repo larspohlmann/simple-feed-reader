@@ -112,7 +112,7 @@ Three limits:
 
 1. **Read the first page again when the counts say that posts arrived (chosen).** The same for every list, the count
    capped at the page size. The trigger comes with the counts poll and costs no request; an arrival costs up to two
-   page downloads while the list is on screen.
+   page downloads.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
 3. **The sidebar's unread counts alone.** No page read at all, but reading lowers those counts while arrivals raise

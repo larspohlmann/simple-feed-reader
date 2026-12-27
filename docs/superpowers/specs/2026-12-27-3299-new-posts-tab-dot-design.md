@@ -12,6 +12,8 @@ we see for new network notifications, but in a different color".
 - **Both at once:** the red dot of an unseen notification (#2515) wins. Amber follows once the notifications are seen.
 - **In the background:** a hidden tab looks for new posts too, but only until it has found some. What arrives after that
   is read when the reader is back. That is one or two page reads per absence, and none when nothing arrived in the list.
+  Only while the reads find nothing (they fail, or the posts are dated too old for the first page) does each further
+  arrival cost two more, at most every five minutes.
 - **Delay:** a hidden tab fetches its counts every five minutes, so the dot can come that much later than the posts.
 - A home-screen app has no tab and shows nothing.
 

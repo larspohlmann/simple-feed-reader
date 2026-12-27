@@ -121,6 +121,7 @@ export class NewPostsWatch {
   }
 
   private readNowAndOnceCacheCaughtUp(): Observable<ListPage> {
+    this.lastReadFoundPosts.set(false);
     const query = queryFromSelection(this.list.selection())!;
     const page = defer(() => this.api.entries(query)).pipe(
       tap((read) => this.lastReadFoundPosts.set(findNewPosts(read, this.newestShownId()) !== null)),
