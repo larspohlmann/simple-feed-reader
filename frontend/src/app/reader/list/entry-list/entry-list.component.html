@@ -140,20 +140,8 @@
         </div>
       }
       @for (b of content.visibleBlocks(); track blockKey(b)) {
-        @if (b.kind === 'run-header') {
-          <app-run-header [generatedAt]="b.generatedAt" />
-        } @else if (b.kind === 'since-last-visit') {
-          <app-list-divider
-            class="since-last-visit"
-            [label]="'reader.sinceLastVisit' | transloco"
-          />
-        } @else if (b.kind === 'before-last-visit') {
-          <app-list-divider
-            class="before-last-visit"
-            [label]="'reader.beforeLastVisit' | transloco"
-          />
-        } @else if (b.kind === 'earlier-posts') {
-          <app-list-divider class="earlier-posts" [label]="'reader.earlierPosts' | transloco" />
+        @if (isDivider(b)) {
+          <ng-container *ngTemplateOutlet="dividerSlot; context: { $implicit: b }" />
         } @else {
           @let entry = singleEntry(b);
           <ng-container *ngTemplateOutlet="undoSlot; context: { $implicit: entry }" />
@@ -193,21 +181,7 @@
       }
       @for (segment of content.visibleSegments(); track segment.key) {
         @if (segment.divider; as divider) {
-          @if (divider.kind === 'run-header') {
-            <app-run-header [generatedAt]="divider.generatedAt" />
-          } @else if (divider.kind === 'since-last-visit') {
-            <app-list-divider
-              class="since-last-visit"
-              [label]="'reader.sinceLastVisit' | transloco"
-            />
-          } @else if (divider.kind === 'earlier-posts') {
-            <app-list-divider class="earlier-posts" [label]="'reader.earlierPosts' | transloco" />
-          } @else {
-            <app-list-divider
-              class="before-last-visit"
-              [label]="'reader.beforeLastVisit' | transloco"
-            />
-          }
+          <ng-container *ngTemplateOutlet="dividerSlot; context: { $implicit: divider }" />
         }
         @for (item of segment.items; track leadOf(item).id) {
           @let e = leadOf(item);
@@ -283,6 +257,14 @@
     </div>
   </ng-container>
 </app-list-frame>
+
+<ng-template #dividerSlot let-divider>
+  @if (divider.kind === 'run-header') {
+    <app-run-header [generatedAt]="divider.generatedAt" />
+  } @else {
+    <app-list-divider [class]="divider.kind" [label]="divider.label | transloco" />
+  }
+</ng-template>
 
 <ng-template #undoSlot let-entry>
   @if (entry && undoOffers().get(entry.id); as offer) {

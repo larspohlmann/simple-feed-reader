@@ -12,12 +12,11 @@ export function newestPostId(items: readonly ListItem[]): number {
   return items.flatMap(entriesOf).reduce((newest, entry) => Math.max(newest, entry.id), 0);
 }
 
-/** The rows of `fresh` holding a post above `newestShownId`. */
 export function findNewRows(fresh: ListPage, newestShownId: number): ListItem[] {
   return fresh.items.filter((item) => newestPostId([item]) > newestShownId);
 }
 
-/** How many such rows there are; null when there is none. */
+/** How many rows of `fresh` hold a post above `newestShownId`; null when none does. */
 export function findNewPosts(fresh: ListPage, newestShownId: number): NewPosts | null {
   const count = findNewRows(fresh, newestShownId).length;
   if (count === 0) return null;

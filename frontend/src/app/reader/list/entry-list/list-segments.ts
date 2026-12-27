@@ -28,31 +28,34 @@ export interface SegmentMarks {
   readonly arrivedBatches: readonly ReadonlySet<number>[];
 }
 
-/** Each batch put above the loaded list (#3300), then the loaded list's own segments; a divider parts the latest batch
- *  from the rest. */
+/** Each batch put above the loaded list (#3300), then the loaded list's own segments. */
 export function segmentList(items: ListItem[], marks: SegmentMarks): ListSegment[] {
-  const arrived = batchSegments(items, marks.arrivedBatches);
-  const arrivedCount = arrived.reduce((count, segment) => count + segment.items.length, 0);
-  const loaded = segmentLoadedList(items.slice(arrivedCount), marks);
-  return arrived.length === 0 ? loaded : partAfterFirst([...arrived, ...loaded]);
-}
-
-function partAfterFirst(segments: ListSegment[]): ListSegment[] {
-  return segments.map((segment, index) =>
-    index === 1 ? { ...segment, divider: segment.divider ?? EARLIER_POSTS_BLOCK } : segment,
-  );
-}
-
-function batchSegments(items: ListItem[], batches: readonly ReadonlySet<number>[]): ListSegment[] {
-  let start = 0;
-  return batches.flatMap((batch) => {
-    const length = items.slice(start).findIndex((item) => !batch.has(leadOf(item).id));
-    const batchItems = items.slice(start, length === -1 ? undefined : start + length);
-    if (batchItems.length === 0) return [];
-    start += batchItems.length;
+  const arrived: ListSegment[] = [];
+  let rest = items;
+  for (const batch of marks.arrivedBatches) {
+    const [batchItems, below] = cutAfterLeading(rest, batch);
+    rest = below;
+    if (batchItems.length === 0) continue;
     const key = `arrived:${leadOf(batchItems[0]).id}`;
-    return [{ key, divider: null, items: batchItems, arrived: true }];
-  });
+    arrived.push({ key, divider: null, items: batchItems, arrived: true });
+  }
+  const loaded = segmentLoadedList(rest, marks);
+  return arrived.length === 0 ? loaded : partLatestBatch([...arrived, ...loaded], arrived[0]);
+}
+
+/** `items` cut where the rows led by one of `ids` end. */
+function cutAfterLeading(items: ListItem[], ids: ReadonlySet<number>): [ListItem[], ListItem[]] {
+  const end = items.findIndex((item) => !ids.has(leadOf(item).id));
+  return end === -1 ? [items, []] : [items.slice(0, end), items.slice(end)];
+}
+
+/** Only the lists For you and the stories have other dividers, and nothing is put above those. */
+function partLatestBatch(segments: ListSegment[], latestBatch: ListSegment): ListSegment[] {
+  const showsLatest = segments[0]?.key === latestBatch.key;
+  return segments.map((segment, index) => ({
+    ...segment,
+    divider: showsLatest && index === 1 ? EARLIER_POSTS_BLOCK : null,
+  }));
 }
 
 /** One segment per recommendation run (#348), the first split where the rows that joined since the
@@ -74,21 +77,13 @@ export function segmentsWithout(
   hidden: ReadonlySet<number>,
 ): ListSegment[] {
   if (hidden.size === 0) return segments;
-  const shown = segments
+  const kept = segments
     .map((segment) => segmentWithout(segment, hidden))
     .filter((segment) => segment.items.length > 0);
-  const kept = segments[0]?.arrived ? partedAnew(shown, segments[0]) : shown;
+  if (segments[0]?.arrived) return partLatestBatch(kept, segments[0]);
   if (marksVisit(kept.map((segment) => segment.divider))) return kept;
   return kept.map((segment) =>
     isVisitBlock(segment.divider) ? { ...segment, divider: null } : segment,
-  );
-}
-
-/** The segment that carried the divider may be gone while there are others below the latest batch. */
-function partedAnew(shown: ListSegment[], latestBatch: ListSegment): ListSegment[] {
-  if (shown[0]?.key === latestBatch.key) return partAfterFirst(shown);
-  return shown.map((segment) =>
-    segment.divider?.kind === 'earlier-posts' ? { ...segment, divider: null } : segment,
   );
 }
 
@@ -103,14 +98,12 @@ function runSegment(group: RunGroup, marks: SegmentMarks): UnkeyedSegment {
 
 /** Oldest first, the new rows trail the list, so it marks nothing. */
 function splitAtVisitEnd(segment: UnkeyedSegment, marks: SegmentMarks): UnkeyedSegment[] {
-  const newIds = marks.newSinceVisitIds;
-  const { items } = segment;
-  if (!marks.newestFirst || !newIds.has(leadOf(items[0]).id)) return [segment];
-  const end = items.findIndex((item) => !newIds.has(leadOf(item).id));
-  if (end === -1) return [segment];
+  if (!marks.newestFirst) return [segment];
+  const [joined, earlier] = cutAfterLeading(segment.items, marks.newSinceVisitIds);
+  if (joined.length === 0 || earlier.length === 0) return [segment];
   return [
-    { divider: segment.divider ?? SINCE_VISIT_BLOCK, items: items.slice(0, end) },
-    { divider: BEFORE_VISIT_BLOCK, items: items.slice(end) },
+    { divider: segment.divider ?? SINCE_VISIT_BLOCK, items: joined },
+    { divider: BEFORE_VISIT_BLOCK, items: earlier },
   ];
 }
 

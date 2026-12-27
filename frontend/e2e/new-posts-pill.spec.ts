@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { setVisibility } from '../src/testing/visibility-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
 import {
@@ -110,14 +111,8 @@ const strip = (page: Page) => page.locator('.new-posts');
 const pill = (page: Page) => strip(page).locator('app-new-posts-pill [role="status"]');
 const showButton = (page: Page, name: string) =>
   pill(page).getByRole('button', { name, exact: true });
-const setVisibility = (page: Page, state: DocumentVisibilityState) =>
-  page.evaluate((visibilityState) => {
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      get: () => visibilityState,
-    });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, state);
+const setTabVisibility = (page: Page, state: DocumentVisibilityState) =>
+  page.evaluate(setVisibility, state);
 const tick = (page: Page) => page.clock.runFor(POLL_TICK_MS);
 
 /** How many times the browser has asked for the list since the call. */
@@ -149,10 +144,7 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   await expect(row(page, 32)).toHaveCount(0);
   expect(await pageScrollY(page)).toBe(600);
 
-  let listLoads = 0;
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/entries') listLoads++;
-  });
+  const pageReads = countPageReads(page);
   await showButton(page, '2 new posts').click();
 
   await expect(row(page, 32)).toBeInViewport();
@@ -160,7 +152,7 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   await expect(divider).toHaveText('Earlier posts');
   expect((await boxOf(divider)).y).toBeGreaterThan((await boxOf(row(page, 31))).y);
   expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
-  expect(listLoads).toBe(0);
+  expect(pageReads()).toBe(0);
   await expect(pill(page)).toHaveCount(0);
   await expect.poll(() => pageScrollY(page)).toBe(0);
 });
@@ -262,14 +254,14 @@ test('dots the icon of a hidden tab until the posts are loaded (#3299)', async (
   const icon = page.locator('link[rel="icon"][type="image/svg+xml"]');
   await expect(icon).toHaveAttribute('href', /^favicon\.svg/);
 
-  await setVisibility(page, 'hidden');
+  await setTabVisibility(page, 'hidden');
   list.arrive(2);
   await page.clock.runFor(HIDDEN_POLL_MS + 1_000);
   await expect(icon).toHaveAttribute('href', /^favicon-new-posts\.svg/);
   expect((await page.request.get('/favicon-new-posts.svg')).ok()).toBe(true);
   expect((await page.request.get('/favicon-new-posts-32.png')).ok()).toBe(true);
 
-  await setVisibility(page, 'visible');
+  await setTabVisibility(page, 'visible');
   await showButton(page, '2 new posts').click();
   await expect(icon).toHaveAttribute('href', /^favicon\.svg/);
 });

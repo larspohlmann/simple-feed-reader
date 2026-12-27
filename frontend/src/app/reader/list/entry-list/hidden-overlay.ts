@@ -8,19 +8,32 @@ export interface RunHeaderBlock {
   generatedAt: string;
 }
 
-/** A followed story's pair of markers: above the rows that joined since the last visit, and where they
- *  end (#2128, #2505). Drawn together or not at all. */
-export type VisitBlock = { kind: 'since-last-visit' } | { kind: 'before-last-visit' };
-
-export const SINCE_VISIT_BLOCK: VisitBlock = { kind: 'since-last-visit' };
-export const BEFORE_VISIT_BLOCK: VisitBlock = { kind: 'before-last-visit' };
-
-/** Under the posts last put above the list, where the rows that stood there before begin (#3300). */
-export interface EarlierPostsBlock {
-  kind: 'earlier-posts';
+/** A divider drawn as a line with a label, given as its translation key. */
+interface LabelledDivider<Kind extends string> {
+  kind: Kind;
+  label: string;
 }
 
-export const EARLIER_POSTS_BLOCK: EarlierPostsBlock = { kind: 'earlier-posts' };
+/** A followed story's pair of markers: above the rows that joined since the last visit, and where they
+ *  end (#2128, #2505). Drawn together or not at all. */
+export type VisitBlock = LabelledDivider<'since-last-visit' | 'before-last-visit'>;
+
+export const SINCE_VISIT_BLOCK: VisitBlock = {
+  kind: 'since-last-visit',
+  label: 'reader.sinceLastVisit',
+};
+export const BEFORE_VISIT_BLOCK: VisitBlock = {
+  kind: 'before-last-visit',
+  label: 'reader.beforeLastVisit',
+};
+
+/** Under the posts last put above the list, where the rows that stood there before begin (#3300). */
+export type EarlierPostsBlock = LabelledDivider<'earlier-posts'>;
+
+export const EARLIER_POSTS_BLOCK: EarlierPostsBlock = {
+  kind: 'earlier-posts',
+  label: 'reader.earlierPosts',
+};
 
 export type DividerBlock = RunHeaderBlock | VisitBlock | EarlierPostsBlock;
 
@@ -46,7 +59,7 @@ export function marksVisit(markers: ({ kind: string } | null)[]): boolean {
   return kinds.includes('since-last-visit') && kinds.includes('before-last-visit');
 }
 
-function isDivider(block: ListBlock): block is DividerBlock {
+export function isDivider(block: ListBlock): block is DividerBlock {
   return block.kind === 'run-header' || block.kind === 'earlier-posts' || isVisitBlock(block);
 }
 

@@ -40,13 +40,10 @@ describe('segmentList with posts put above the list (#3300)', () => {
     expect(new Set(segments.map((segment) => segment.key)).size).toBe(3);
   });
 
-  it('draws no divider with nothing on one side of it', () => {
-    const segments = segmentList(items, marks({ arrivedBatches: batches }));
+  it('draws no divider with nothing below the batch', () => {
+    const segments = segmentList(items.slice(0, 2), marks({ arrivedBatches: [batches[0]] }));
 
-    expect(dividers(segmentsWithout(segments, new Set([6, 5])))).toEqual([null, null]);
-    expect(
-      dividers(segmentList(items.slice(0, 2), marks({ arrivedBatches: [batches[0]] }))),
-    ).toEqual([null]);
+    expect(dividers(segments)).toEqual([null]);
   });
 });
 

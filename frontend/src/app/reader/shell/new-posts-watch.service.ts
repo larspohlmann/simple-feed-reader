@@ -80,7 +80,13 @@ export class NewPostsWatch {
       !this.offline(),
   );
 
-  private readonly lastReadFoundPosts = signal(false);
+  private readonly newestShownId = computed(() => newestPostId(this.list.entries.items()));
+
+  /** What the latest read brought. Kept apart from `freshPage`, which hangs on the arrivals read and so cannot decide them. */
+  private readonly lastRead = signal<FreshPage | null>(null);
+  private readonly lastReadFoundPosts = computed(
+    () => this.findNewPostsIn(this.lastRead()) !== null,
+  );
 
   /** The arrivals the page is read for. A hidden tab that has found posts keeps to those until the reader is back. */
   private readonly arrivalsRead = linkedSignal<ReadRequest, number | undefined>({
@@ -113,13 +119,8 @@ export class NewPostsWatch {
       isOut && previous?.source.loadedAt === loadedAt ? previous.value : fresh,
   });
 
-  private readonly newestShownId = computed(() => newestPostId(this.list.entries.items()));
-
   /** What the route's list lacks; null while that is nothing, or the reader closed the notice. */
-  readonly pending: Signal<NewPosts | null> = computed(() => {
-    const fresh = this.freshPage();
-    return fresh === null ? null : findNewPosts(fresh.page, this.newestShownId());
-  });
+  readonly pending: Signal<NewPosts | null> = computed(() => this.findNewPostsIn(this.freshPage()));
 
   /** Puts the waiting posts above the list. More of them than a page leave a gap below, so the list then loads anew. */
   show(): void {
@@ -127,7 +128,6 @@ export class NewPostsWatch {
     if (fresh === null) return;
     if (this.pending()?.more) this.list.entries.reload();
     else this.list.entries.prepend(findNewRows(fresh.page, this.newestShownId()), fresh.readAt);
-    this.lastReadFoundPosts.set(false);
   }
 
   /** Closes the notice for as long as the reader stays in this list. */
@@ -135,16 +135,18 @@ export class NewPostsWatch {
     this.closed.set(true);
   }
 
+  private findNewPostsIn(fresh: FreshPage | null): NewPosts | null {
+    return fresh === null ? null : findNewPosts(fresh.page, this.newestShownId());
+  }
+
   private readNowAndOnceCacheCaughtUp(): Observable<FreshPage> {
-    this.lastReadFoundPosts.set(false);
+    this.lastRead.set(null);
     const query = queryFromSelection(this.list.selection())!;
     const page = defer(() => {
       const readAt = wireTimestamp(new Date());
       return this.api.entries(query).pipe(map((read) => ({ page: read, readAt })));
     }).pipe(
-      tap((fresh) =>
-        this.lastReadFoundPosts.set(findNewPosts(fresh.page, this.newestShownId()) !== null),
-      ),
+      tap((fresh) => this.lastRead.set(fresh)),
       catchError(() => EMPTY),
     );
     return concat(page, this.waitForListCache(), page);

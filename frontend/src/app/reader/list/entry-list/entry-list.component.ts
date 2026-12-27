@@ -45,7 +45,7 @@ import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coor
 import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-elements';
 import { NearViewportMedia } from '../../media/near-viewport-media';
 import { pauseMediaWhileAnEntryIsOpen } from '../magazine/blocks/entry-media/pause-media';
-import { listBlockKey } from './hidden-overlay';
+import { isDivider, listBlockKey } from './hidden-overlay';
 import { ListContent } from './list-content';
 import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
@@ -210,9 +210,6 @@ export class EntryListComponent {
   readonly showNewPosts = output<void>();
   readonly dismissNewPosts = output<void>();
 
-  /** The refresh pull gesture is off in the cross-feed saved views. */
-  private readonly canRefresh = computed(() => isFeedList(this.selection()));
-
   /** The current search's words, passed to every row for marking. Prefers what
    *  the engine actually matched, since it tolerates typos ("recieve" finds
    *  "receive"); falls back to the typed term's words when the page carries
@@ -293,7 +290,7 @@ export class EntryListComponent {
   readonly pull = new PullToRefresh({
     scroller: this.scrollHost,
     enabled: () =>
-      this.canRefresh() &&
+      isFeedList(this.selection()) &&
       !this.offline() &&
       !this.screen.isWide() &&
       !this.reduceMotion &&
@@ -422,6 +419,7 @@ export class EntryListComponent {
   }
 
   protected readonly blockKey = listBlockKey;
+  protected readonly isDivider = isDivider;
   protected readonly leadOf = leadOf;
   protected readonly storyOf = storyOf;
   protected readonly singleEntry = singleEntry;
