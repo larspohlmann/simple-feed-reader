@@ -173,6 +173,40 @@ final class EpubWriterTest extends KernelTestCase
         self::assertSame('2026-12-25T09:30:05Z', $this->text($package, '//o:meta[@property="dcterms:modified"]'));
     }
 
+    public function testTheBookDeclaresItsAccessibility(): void
+    {
+        $package = $this->write($this->buildBook())['OEBPS/content.opf'];
+
+        self::assertSame(['textual', 'visual'], $this->texts($package, '//o:meta[@property="schema:accessMode"]'));
+        self::assertSame('textual,visual', $this->text($package, '//o:meta[@property="schema:accessModeSufficient"]'));
+        self::assertSame(
+            ['tableOfContents', 'readingOrder', 'structuralNavigation', 'displayTransformability'],
+            $this->texts($package, '//o:meta[@property="schema:accessibilityFeature"]'),
+        );
+        self::assertSame('none', $this->text($package, '//o:meta[@property="schema:accessibilityHazard"]'));
+        self::assertSame([], $this->query($package, '//o:meta[@property="dcterms:conformsTo"]'));
+    }
+
+    public function testABookWithoutImagesIsReadAsTextAlone(): void
+    {
+        $publishedAt = new \DateTimeImmutable('2026-12-24');
+        $article = new EpubArticleModel('First', null, $publishedAt, null, null, '<p>one</p>', null);
+        $package = $this->write($this->buildBook(
+            sections: [new EpubSectionModel('Alpha', [$article])],
+            images: [],
+        ))['OEBPS/content.opf'];
+
+        self::assertSame(['textual'], $this->texts($package, '//o:meta[@property="schema:accessMode"]'));
+        self::assertSame('textual', $this->text($package, '//o:meta[@property="schema:accessModeSufficient"]'));
+    }
+
+    public function testTheStylesheetSetsNoColour(): void
+    {
+        $stylesheet = $this->write($this->buildBook())['OEBPS/style.css'];
+
+        self::assertDoesNotMatchRegularExpression('/color|#[0-9a-f]{3}/i', $stylesheet);
+    }
+
     public function testAppleBooksOpensTheBookAtTheContents(): void
     {
         $navigation = $this->write($this->buildBook())['OEBPS/nav.xhtml'];

@@ -8,6 +8,15 @@
 {% endfor %}
         <dc:creator>Simple Feed Reader</dc:creator>
         <meta property="dcterms:modified">{{ modified }}</meta>
+        <meta property="schema:accessMode">textual</meta>
+{% if images is not empty %}
+        <meta property="schema:accessMode">visual</meta>
+{% endif %}
+        <meta property="schema:accessModeSufficient">textual{% if images is not empty %},visual{% endif %}</meta>
+{% for feature in ['tableOfContents', 'readingOrder', 'structuralNavigation', 'displayTransformability'] %}
+        <meta property="schema:accessibilityFeature">{{ feature }}</meta>
+{% endfor %}
+        <meta property="schema:accessibilityHazard">none</meta>
     </metadata>
     <manifest>
         <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
