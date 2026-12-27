@@ -199,7 +199,7 @@ function distinctSources(entries: EntryDto[]): number {
   return new Set(entries.map((entry) => entry.subscriptionId)).size;
 }
 
-/** An entry's effective instant, matching the API's ordering key: its published
+/** An entry's effective instant, near the API's ordering key: its published
  *  time, or its fetch time when the feed supplied none. NaN when unparseable,
  *  which the window comparison below treats as "outside every window". */
 function effectiveTime(entry: EntryDto): number {

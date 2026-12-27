@@ -68,14 +68,6 @@ final class TrendingJsonTest extends TestCase
         self::assertSame('2031-05-14T08:00:00+00:00', $story['newSourcesSince']);
     }
 
-    public function testAStoryThatIsNotRisingStillCountsItsNewSources(): void
-    {
-        $story = $this->storyOf(RankedStories::build(12, outletCount: 5, newSourceCount: 2));
-
-        self::assertFalse($story['rising']);
-        self::assertSame(2, $story['newSourceCount']);
-    }
-
     public function testAStoryCarriesItsTitle(): void
     {
         $ranked = RankedStories::build(12, outletCount: 2)

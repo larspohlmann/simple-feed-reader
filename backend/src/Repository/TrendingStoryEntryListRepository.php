@@ -202,7 +202,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         $row = $this->getEntityManager()->getConnection()->fetchAssociative(
             'SELECT ' . TrendingSourcesSql::sources() . ' AS outlet_count, '
             . TrendingSourcesSql::SHARES . ' AS share_count'
-            . self::buildCountedMembers(TrendingSourcesSql::noEarlierCopies(null)),
+            . self::buildCountedMembers(null),
             ['story' => $query->storyId],
             ['story' => ParameterType::INTEGER],
         );
@@ -218,9 +218,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     {
         /** @var int|string $newSourceCount */
         $newSourceCount = $this->getEntityManager()->getConnection()->fetchOne(
-            'SELECT ' . TrendingSourcesSql::newSources() . self::buildCountedMembers(
-                TrendingSourcesSql::countedInWindow(TrendingWindow::Day),
-            ),
+            'SELECT ' . TrendingSourcesSql::newSources() . self::buildCountedMembers(TrendingWindow::Day),
             ['story' => $query->storyId, 'risingSince' => $risingSince],
             ['story' => ParameterType::INTEGER, 'risingSince' => Types::DATETIME_IMMUTABLE],
         );
@@ -228,15 +226,10 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         return (int) $newSourceCount;
     }
 
-    /** @param list<string> $conditions what a member must meet besides being an unmuted root of `:story` */
-    private static function buildCountedMembers(array $conditions): string
+    private static function buildCountedMembers(?TrendingWindow $window): string
     {
-        return TrendingSourcesSql::MEMBERS . ' WHERE ' . implode(' AND ', [
-            'story.id = :story',
-            MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
-            ThreadRootSql::buildRootOnly('member_entry'),
-            ...$conditions,
-        ]);
+        return TrendingSourcesSql::MEMBERS . ' WHERE '
+            . implode(' AND ', ['story.id = :story', ...TrendingSourcesSql::countedMembers($window)]);
     }
 
     /** @return list<int> the story's members the reader has not read, no newer than $until */

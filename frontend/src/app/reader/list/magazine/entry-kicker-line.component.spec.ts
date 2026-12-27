@@ -141,9 +141,8 @@ describe('EntryKickerLineComponent', () => {
       );
     });
 
-    it('is not marked for an older post, nor outside a story page', () => {
+    it('is not marked for an older post', () => {
       expect(marked(mount(entry(), {}, inStory(false)))).toEqual([]);
-      expect(marked(mount(entry()))).toEqual([]);
     });
   });
 

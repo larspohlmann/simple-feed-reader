@@ -1,7 +1,7 @@
 import { publishedOrCreated } from '../reader/format';
 import { EntryDto } from '../reader/models';
 
-/** The server's effective date: the publish time, but never later than the fetch time. */
+/** Near the server's effective date, which also knows the feed's previous fetch: the publish time, never later than the fetch. */
 export function entryEffectiveTime(entry: Pick<EntryDto, 'publishedAt' | 'createdAt'>): number {
   const fetchedAt = Date.parse(entry.createdAt);
   return Math.min(Date.parse(publishedOrCreated(entry)), fetchedAt);

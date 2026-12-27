@@ -62,12 +62,10 @@ export function relativeTime(iso: string, locale = 'en', now: Date = new Date())
 
 type EntryDates = Pick<EntryDto, 'publishedAt' | 'createdAt'>;
 
-/** The instant an entry's time shows: its published time, else when it was fetched. */
 export function publishedOrCreated(entry: EntryDates): string {
   return entry.publishedAt ?? entry.createdAt;
 }
 
-/** How long ago an entry appeared. */
 export function entryRelativeTime(entry: EntryDates, locale = 'en'): string {
   return relativeTime(publishedOrCreated(entry), locale);
 }

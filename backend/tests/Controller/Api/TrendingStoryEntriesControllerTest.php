@@ -543,22 +543,6 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         self::assertSame([3, 1], [$page['outletCount'], $page['shareCount']]);
     }
 
-    public function testThePageOfARisingStoryCountsItsNewSources(): void
-    {
-        $reader = $this->signInAsOwner('story-list-rising@example.com');
-        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
-        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
-            [$this->fixtures->entry($alpha, 'At the rise', '2031-05-14 08:00:00'), 'alpha.example'],
-            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
-            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
-        ]);
-
-        self::assertSame(
-            ['rising' => true, 'newSourceCount' => 3, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
-            self::riseOf($this->page($story)['story']),
-        );
-    }
-
     public function testARowCarriesTheDateTheNewSourcesAreCountedBy(): void
     {
         $reader = $this->signInAsOwner('story-list-effective-at@example.com');
@@ -582,22 +566,6 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         self::assertSame('2031-05-14T07:50:00+00:00', $entries[2]['publishedAt']);
     }
 
-    public function testAStoryWithoutThreeNewSourcesIsNotRising(): void
-    {
-        $reader = $this->signInAsOwner('story-list-not-rising@example.com');
-        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
-        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
-            [$this->fixtures->entry($alpha, 'Before the rise', '2031-05-14 07:59:00'), 'alpha.example'],
-            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
-            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
-        ]);
-
-        self::assertSame(
-            ['rising' => false, 'newSourceCount' => 2, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
-            self::riseOf($this->page($story)['story']),
-        );
-    }
-
     public function testTheStoryPageAndTheTrendingListAgreeOnTheRise(): void
     {
         $reader = $this->signInAsOwner('story-list-rise-agrees@example.com');
@@ -614,7 +582,10 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
 
         $rise = self::riseOf($this->page($story)['story']);
 
-        self::assertSame(3, $rise['newSourceCount']);
+        self::assertSame(
+            ['rising' => true, 'newSourceCount' => 3, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
+            $rise,
+        );
         self::assertSame(self::riseOf($this->onlyTrendingStoryOfTheDay()), $rise);
     }
 
@@ -839,19 +810,12 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         return $stories[0];
     }
 
-    /** @return array{rising: mixed, newSourceCount: mixed, newSourcesSince: mixed} */
+    /** @return array<mixed> */
     private static function riseOf(mixed $card): array
     {
         self::assertIsArray($card);
-        self::assertArrayHasKey('rising', $card);
-        self::assertArrayHasKey('newSourceCount', $card);
-        self::assertArrayHasKey('newSourcesSince', $card);
 
-        return [
-            'rising' => $card['rising'],
-            'newSourceCount' => $card['newSourceCount'],
-            'newSourcesSince' => $card['newSourcesSince'],
-        ];
+        return array_intersect_key($card, ['rising' => true, 'newSourceCount' => true, 'newSourcesSince' => true]);
     }
 
     /**

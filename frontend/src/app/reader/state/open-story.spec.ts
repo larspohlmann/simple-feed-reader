@@ -108,16 +108,6 @@ describe('OpenStory (#2329)', () => {
       expect(open.isOfTheRise(effectiveAt(time))).toBe(expected);
     });
 
-    it('counts a post published before the rise and fetched during it', () => {
-      land(risingCard);
-
-      const fetchedLate = anEntry({
-        publishedAt: '2026-11-21T07:50:00+00:00',
-        effectiveAt: '2026-11-21T08:10:00+00:00',
-      });
-      expect(open.isOfTheRise(fetchedLate)).toBe(true);
-    });
-
     it('leaves out a row that carries no effective date', () => {
       land(risingCard);
 

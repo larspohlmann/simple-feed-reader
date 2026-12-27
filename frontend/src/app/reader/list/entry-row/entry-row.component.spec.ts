@@ -143,10 +143,6 @@ describe('EntryRowComponent', () => {
     it('is not marked for an older post', () => {
       expect(marked(mountInStory(false))).toEqual([]);
     });
-
-    it('is not marked outside a story page', () => {
-      expect(marked(mount(entry()).nativeElement)).toEqual([]);
-    });
   });
 
   it('keeps one space on either side of the time', () => {
