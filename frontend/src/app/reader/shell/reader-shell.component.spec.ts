@@ -52,6 +52,7 @@ import { ReaderRouteState } from './reader-route-state.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SubscriptionRows } from '../state/subscription-rows';
 import { EntriesStore } from '../state/entries.store';
+import { ContentChangeMarker } from '../state/content-change-marker';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { pickEntryState } from '../state/entry-state';
 import { ListContext } from '../state/list-context';
@@ -6009,6 +6010,7 @@ describe('ReaderShellComponent', () => {
     it('does not show the offer to a zero-subscription account about to be redirected to /discover', () => {
       supportPasskeys();
       catalogOffers(true);
+      jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const open = jest
         .spyOn(TestBed.inject(Dialog), 'open')
         .mockReturnValue({ closed: new Subject() } as never);
@@ -6091,6 +6093,80 @@ describe('ReaderShellComponent', () => {
   // #996: the list's error banner offers retry and dismiss; the shell must route
   // them to the store, or a wired-looking banner does nothing on click. Proven
   // through the real template binding rather than a direct store call.
+  describe('new posts wiring (#3295)', () => {
+    const realFetch = globalThis.fetch;
+    let markerBody: string;
+
+    beforeEach(() => {
+      markerBody = 'before';
+      globalThis.fetch = jest.fn(
+        async () => ({ ok: true, text: async () => markerBody }) as Response,
+      );
+    });
+
+    afterEach(() => {
+      globalThis.fetch = realFetch;
+    });
+
+    const entriesRequests = () =>
+      ctrl.match((request) => request.url === 'https://api.test/api/entries');
+
+    /** Reads the change marker as the counts poll does, then lets what follows from it settle. */
+    async function readMarker(fixture: ComponentFixture<ReaderShellComponent>): Promise<void> {
+      await fixture.debugElement.injector.get(ContentChangeMarker).read();
+      await settle(fixture);
+    }
+
+    async function settle(fixture: ComponentFixture<ReaderShellComponent>): Promise<void> {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
+    /** The route's list, open while two newer posts were imported. */
+    async function bootWithNewPosts() {
+      const fixture = boot();
+      await readMarker(fixture);
+      markerBody = 'imported';
+      await readMarker(fixture);
+      const [freshPage, ...others] = entriesRequests();
+      expect(others).toHaveLength(0);
+      const newer = [entry.id + 2, entry.id + 1].map((id) => ({ ...entry, id }));
+      freshPage.flush({ entries: [...newer, entry], nextCursor: null });
+      await settle(fixture);
+      const list = fixture.debugElement.query(By.directive(EntryListComponent));
+      return { fixture, list, component: list.componentInstance as EntryListComponent, freshPage };
+    }
+
+    it("hands the route's list the posts it lacks", async () => {
+      const { component } = await bootWithNewPosts();
+
+      expect(component.newPosts()).toEqual({ count: 2, more: false });
+    });
+
+    it('loads the same list once when they are asked for', async () => {
+      const { fixture, list, component, freshPage } = await bootWithNewPosts();
+
+      list.triggerEventHandler('showNewPosts');
+      await settle(fixture);
+
+      const reloads = entriesRequests();
+      expect(reloads).toHaveLength(1);
+      expect(reloads[0].request.urlWithParams).toBe(freshPage.request.urlWithParams);
+      expect(component.newPosts()).toBeNull();
+    });
+
+    it('takes the offer back when it is closed, and loads nothing', async () => {
+      const { fixture, list, component } = await bootWithNewPosts();
+
+      list.triggerEventHandler('dismissNewPosts');
+      await settle(fixture);
+
+      expect(component.newPosts()).toBeNull();
+      expect(entriesRequests()).toHaveLength(0);
+    });
+  });
+
   describe('error banner wiring (#996)', () => {
     it('routes the list retry and dismiss outputs to the store', () => {
       const fixture = boot();

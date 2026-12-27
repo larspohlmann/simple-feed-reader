@@ -8,8 +8,8 @@ export interface ListProgressRailOptions extends EstimatedListBottomOptions {
   readonly scroller: () => ScrollHost | undefined;
 }
 
-/** The rail beside a paged list, standing in for the page's scrollbar. Call it in a field initializer, for its effects. */
-export function buildListProgressRail(options: ListProgressRailOptions): ScrollProgressRail {
+/** The rail beside a paged list, standing in for the page's scrollbar. */
+export function injectListProgressRail(options: ListProgressRailOptions): ScrollProgressRail {
   const listBottom = new EstimatedListBottom(options);
   const rail = new ScrollProgressRail({
     scroller: options.scroller,

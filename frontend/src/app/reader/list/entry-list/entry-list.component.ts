@@ -51,7 +51,7 @@ import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
 import { closeLeavingGaps } from './gap-close';
 import { ListReadingFocus } from './list-reading-focus';
-import { buildListProgressRail } from './list-progress-rail';
+import { injectListProgressRail } from './list-progress-rail';
 import { SpringJump } from '../../../shared/scroll-host/spring-jump.service';
 import { injectPageScrollHost } from '../../../shared/scroll-host/scroll-hosts.service';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
@@ -339,7 +339,7 @@ export class EntryListComponent {
     onReloaded: () => this.content.clearHidden(),
   });
 
-  protected readonly progressRail = buildListProgressRail({
+  protected readonly progressRail = injectListProgressRail({
     scroller: this.scrollHost,
     content: this.content,
     items: this.items,
@@ -359,14 +359,12 @@ export class EntryListComponent {
     () => this.pull.revealOffset() > 0 && !this.loading() && this.items().length > 0,
   );
 
-  protected readonly newPostsShown = computed(
-    () =>
-      this.newPosts() !== null &&
-      !this.loading() &&
-      !this.refreshing() &&
-      this.error() === null &&
-      this.pull.revealOffset() === 0,
-  );
+  /** The new posts, while nothing else has the place under the header. */
+  protected readonly offeredPosts = computed(() => {
+    const placeTaken =
+      this.loading() || this.refreshing() || this.error() !== null || this.pull.revealOffset() > 0;
+    return placeTaken ? null : this.newPosts();
+  });
 
   /** Gates the empty state's airy sheet, which has no entries to wait for. */
   protected readonly airyStyle = this.magazineStyle.airy;
@@ -407,6 +405,7 @@ export class EntryListComponent {
   /** A reload lands at the remembered offset, so the list forgets its own first. */
   onShowNewPosts(): void {
     this.scrolling.landAtTop();
+    this.header()?.focusTitle();
     this.showNewPosts.emit();
   }
 

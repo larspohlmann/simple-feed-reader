@@ -90,7 +90,7 @@ marker moves, and once more when it still finds that marker 90 seconds or longer
 ## Approaches
 
 1. **Read the first page again (chosen).** Frontend only, the same for every list, the count capped at the page size.
-   Costs a page download per import while the list is on screen.
+   Costs up to two page downloads per import while the list is on screen.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
 3. **The sidebar's unread counts.** No request at all, but reading lowers those counts while arrivals raise them, so

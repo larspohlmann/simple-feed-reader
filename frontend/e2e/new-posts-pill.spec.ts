@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { settleAnimations } from './support/animations';
+import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
 import { entryWire, stubEntryStates, stubOneFeedReader } from './support/reader';
 import { pageScrollY, scrollPageTo } from './support/scroll';
@@ -118,6 +118,8 @@ test('offers posts the list cache was late with', async ({ page }) => {
   const oldPage = page.waitForResponse((response) => response.url().includes('/api/entries?'));
   await tick(page);
   await oldPage;
+  await page.clock.runFor(1_000);
+  await nextFrames(page);
   await expect(pill(page)).toHaveCount(0);
 
   list.arrive(2);

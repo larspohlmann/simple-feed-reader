@@ -2657,6 +2657,16 @@ describe('EntryListComponent', () => {
       springJump.mockRestore();
     });
 
+    it('moves focus to the list title, as the to-top button does (#98)', () => {
+      const fixture = mount({ newPosts });
+
+      pill(fixture).triggerEventHandler('show');
+
+      expect(document.activeElement).toBe(
+        (fixture.nativeElement as HTMLElement).querySelector('.list-header .heading h2'),
+      );
+    });
+
     it('passes a close on', () => {
       const fixture = mount({ newPosts });
       memory.save.mockClear();
