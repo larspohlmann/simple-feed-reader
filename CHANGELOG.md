@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds a switch to hide YouTube Shorts, improvements to the email digest, and clearer stories in Trending.
+
+**Hide YouTube Shorts.** A new switch in Settings → Preferences hides Shorts everywhere, including search, Trending and the email digest.
+
+**Email digest.** Images can load from your server instead of being sent inside the mail. Each article appears only once.
+
+**Trending.** Stories are easier to read: you see why a story is rising, and long headlines take less room.
+
 ## [v1.18.0] - 2026-12-26
 
 ### Highlights
