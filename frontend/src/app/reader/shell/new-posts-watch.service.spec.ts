@@ -278,6 +278,23 @@ describe('NewPostsWatch (#3295)', () => {
       expect(watch.pending()).toEqual({ count: 2, more: false });
     });
 
+    it('looks again after its posts were put above the list', async () => {
+      setVisibility('visible');
+      await moveMark();
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+      watch.show();
+      items.set(rows(7, 6, 5, 4));
+      loadedAt.set('prepended');
+      await settle();
+      expect(watch.pending()).toBeNull();
+
+      setVisibility('hidden');
+      readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
+      await moveMark();
+
+      expect(watch.pending()).toEqual({ count: 1, more: false });
+    });
+
     it('reads nothing on the return when nothing more arrived', async () => {
       await moveMark();
 
@@ -410,9 +427,13 @@ describe('NewPostsWatch (#3295)', () => {
   describe('showing the posts (#3300)', () => {
     it('puts them above the list, as of when their page was read', async () => {
       jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
+      const answer = new Subject<ListPage>();
+      readPage.mockReturnValue(answer);
       await settle();
       await moveMark();
       await elapse(20_000);
+      answer.next(pageOf(7, 6, 5));
+      await settle();
 
       watch.show();
 

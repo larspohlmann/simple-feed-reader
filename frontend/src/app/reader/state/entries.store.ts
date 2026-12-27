@@ -211,7 +211,10 @@ export class EntriesStore {
     this.failure.abandonRetry();
     this.listRequest = this.api.entries(query, cursor).subscribe({
       next: (page) => {
-        this.keep([...this.heldItems(), ...this.cachedWithState(page.items)], this.unlisted());
+        this.keep(
+          [...this.heldItems(), ...this.cachedWithState(this.unheld(page.items))],
+          this.unlisted(),
+        );
         this.nextCursor.set(page.nextCursor);
         this.searchMatches.addFrom(page);
         this.loadingMore.set(false);
@@ -221,6 +224,12 @@ export class EntriesStore {
         this.loadingMore.set(false);
       },
     });
+  }
+
+  /** `items` less the ones a row holds already: a post put above the list can sort below its last row. */
+  private unheld(items: readonly ListItem[]): ListItem[] {
+    const heldIds = new Set(this.heldItems().flatMap((item) => item.ids));
+    return items.filter((item) => !heldIds.has(leadOf(item).id));
   }
 
   /** The entry with `id`: its listed row, else the unlisted one held for it. */

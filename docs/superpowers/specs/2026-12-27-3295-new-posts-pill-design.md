@@ -85,8 +85,9 @@ asked for it does not see it. So a tap reloads nothing (#3300):
 - **The new posts are laid out on their own** and never folded into a source group, however many come from one feed.
   The rows below keep their layout and stay in the page.
 - **One divider**, "Earlier posts", in the look of `<app-list-divider>`, in the list and both magazine layouts. After a
-  second tap it stands under the latest posts, and the ones before belong to what is earlier. It goes when hiding rows
-  leaves nothing above or below it.
+  second tap it stands under the latest posts, and the ones before belong to what is earlier. It goes when "Mark
+  above read" leaves nothing above or below it. When the only new row leaves by itself, un-favourited for instance, it
+  stays until the next reload, as the other dividers of the list do.
 - **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
 - **"100+ new posts" reloads the list.** More posts than one page holds would leave a gap between the new ones and the
   old, and nothing in the list would say so.
@@ -119,13 +120,15 @@ after that is read when the reader is back.
 - A failed read changes nothing on screen; the second read or the next change tries again. Only when both
   reads of a change fail does the pill go.
 
-Three limits:
+Four limits:
 
 - In a list not drawn from feeds, a clean-up that removes exactly as many posts as arrived in the same poll leaves the
   total as it was, and hides that change until the next one.
 - A list opened within the minute the cache lags behind an import learns of those posts at the next change.
 - A post imported late with an old date can sit beyond the loaded rows with the highest id. If it moves onto the first
   page, the next change counts it as new.
+- Favorites, Kept, Liked, Viewed, Shared and labels are ordered by the mark. An old post marked on another device since
+  the list loaded is not counted, and a tap leaves it out; the next reload shows it.
 
 ## Approaches
 

@@ -127,6 +127,7 @@ export class NewPostsWatch {
     if (fresh === null) return;
     if (this.pending()?.more) this.list.entries.reload();
     else this.list.entries.prepend(findNewRows(fresh.page, this.newestShownId()), fresh.readAt);
+    this.lastReadFoundPosts.set(false);
   }
 
   /** Closes the notice for as long as the reader stays in this list. */

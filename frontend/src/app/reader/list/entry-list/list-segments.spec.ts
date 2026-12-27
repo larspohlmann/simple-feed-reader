@@ -155,6 +155,37 @@ describe('segmentsWithout', () => {
   });
 });
 
+describe('segmentsWithout, with posts put above the list (#3300)', () => {
+  const twoBatches = segmentList(
+    [entry(6), entry(5), entry(4), entry(2), entry(1)],
+    marks({ arrivedBatches: [new Set([6, 5]), new Set([4])] }),
+  );
+
+  it('keeps the divider under the latest batch when the batch right below it goes', () => {
+    const out = segmentsWithout(twoBatches, new Set([4]));
+
+    expect(ids(out)).toEqual([
+      [6, 5],
+      [2, 1],
+    ]);
+    expect(dividers(out)).toEqual([null, EARLIER_POSTS_BLOCK]);
+  });
+
+  it('drops the divider with the latest batch', () => {
+    const out = segmentsWithout(twoBatches, new Set([6, 5]));
+
+    expect(ids(out)).toEqual([[4], [2, 1]]);
+    expect(dividers(out)).toEqual([null, null]);
+  });
+
+  it('drops the divider with everything below it', () => {
+    const out = segmentsWithout(twoBatches, new Set([4, 2, 1]));
+
+    expect(ids(out)).toEqual([[6, 5]]);
+    expect(dividers(out)).toEqual([null]);
+  });
+});
+
 describe('segment keys', () => {
   it('keys a segment by its divider, else by its place', () => {
     const [sinceVisit, beforeVisit] = segmentList(

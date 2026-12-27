@@ -617,6 +617,16 @@ describe('EntriesStore', () => {
       expect(listedIds()).toEqual([3, 1]);
     });
 
+    it('are not listed a second time by a later page that holds them', () => {
+      store.prepend([entry(9)], READ_AT);
+      store.loadMore();
+      ctrl
+        .expectOne((request) => request.params.get('cursor') === 'C1')
+        .flush({ entries: [entry(9), entry(0)], nextCursor: null });
+
+      expect(listedIds()).toEqual([9, 2, 1, 0]);
+    });
+
     it('ask for their own state', () => {
       ctrl.match((request) => request.url === 'https://api.test/api/entries/state');
 

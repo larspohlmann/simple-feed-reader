@@ -34,10 +34,13 @@ export function segmentList(items: ListItem[], marks: SegmentMarks): ListSegment
   const arrived = batchSegments(items, marks.arrivedBatches);
   const arrivedCount = arrived.reduce((count, segment) => count + segment.items.length, 0);
   const loaded = segmentLoadedList(items.slice(arrivedCount), marks);
-  if (arrived.length === 0) return loaded;
-  const [latest, next, ...rest] = [...arrived, ...loaded];
-  if (next === undefined) return [latest];
-  return [latest, { ...next, divider: next.divider ?? EARLIER_POSTS_BLOCK }, ...rest];
+  return arrived.length === 0 ? loaded : partAfterFirst([...arrived, ...loaded]);
+}
+
+function partAfterFirst(segments: ListSegment[]): ListSegment[] {
+  return segments.map((segment, index) =>
+    index === 1 ? { ...segment, divider: segment.divider ?? EARLIER_POSTS_BLOCK } : segment,
+  );
 }
 
 function batchSegments(items: ListItem[], batches: readonly ReadonlySet<number>[]): ListSegment[] {
@@ -64,24 +67,28 @@ function segmentLoadedList(items: ListItem[], marks: SegmentMarks): ListSegment[
   }));
 }
 
-/** `segments` minus the hidden ids: an emptied segment goes, and the visit's markers once either side
- *  of them is empty. The input itself comes back when nothing is hidden. */
+/** `segments` minus the hidden ids: an emptied segment goes, the visit's markers once either side of them is empty, and
+ *  the earlier posts' divider with the latest batch. The input itself comes back when nothing is hidden. */
 export function segmentsWithout(
   segments: ListSegment[],
   hidden: ReadonlySet<number>,
 ): ListSegment[] {
   if (hidden.size === 0) return segments;
-  const kept = segments
+  const shown = segments
     .map((segment) => segmentWithout(segment, hidden))
-    .filter((segment) => segment.items.length > 0)
-    .map((segment, index) =>
-      index === 0 && segment.divider?.kind === 'earlier-posts'
-        ? { ...segment, divider: null }
-        : segment,
-    );
+    .filter((segment) => segment.items.length > 0);
+  const kept = segments[0]?.arrived ? partedAnew(shown, segments[0]) : shown;
   if (marksVisit(kept.map((segment) => segment.divider))) return kept;
   return kept.map((segment) =>
     isVisitBlock(segment.divider) ? { ...segment, divider: null } : segment,
+  );
+}
+
+/** The segment that carried the divider may be gone while there are others below the latest batch. */
+function partedAnew(shown: ListSegment[], latestBatch: ListSegment): ListSegment[] {
+  if (shown[0]?.key === latestBatch.key) return partAfterFirst(shown);
+  return shown.map((segment) =>
+    segment.divider?.kind === 'earlier-posts' ? { ...segment, divider: null } : segment,
   );
 }
 
