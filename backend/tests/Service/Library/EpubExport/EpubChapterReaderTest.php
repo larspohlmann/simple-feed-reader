@@ -320,6 +320,48 @@ final class EpubChapterReaderTest extends DbTestCase
         yield 'Spanish' => ['es', 'Publicación citada'];
     }
 
+    public function testTheQuotationsLinkCarriesItsLanguageInAPostInAnotherOne(): void
+    {
+        $post = $this->persistPost();
+        $post->recordText(new EntryText(null, '<p>First</p>', FeedLanguage::English));
+        $post->shareQuotedPost($this->buildQuote(), null);
+
+        $html = $this->chapters->readFeedText($this->findRow($post), 'de')->html;
+
+        self::assertMatchesRegularExpression('~<p lang="de"><a [^>]+>Zitierter Beitrag</a></p></blockquote>~', $html);
+        self::assertSame(1, substr_count($html, 'lang='));
+    }
+
+    public function testTheQuotationsLinkCarriesItsLanguageInAPageThatFailedToLoad(): void
+    {
+        $this->feed->recordTraits($this->feed->getTraits()->withLanguage(FeedLanguage::English));
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::PAGE, ExtractionFailure::Fetch));
+        $entry = $this->persistArticle();
+        $entry->shareQuotedPost($this->buildQuote(), null);
+
+        self::assertStringContainsString('<p lang="de">', $this->chapters->read($this->findRow($entry), 'de')->html);
+    }
+
+    #[DataProvider('languagesWithoutADifference')]
+    public function testTheQuotationsLinkCarriesNoLanguageWithoutADifference(?FeedLanguage $language): void
+    {
+        $post = $this->persistPost();
+        $post->recordText(new EntryText(null, '<p>First</p>', $language));
+        $post->shareQuotedPost($this->buildQuote(), null);
+
+        $html = $this->chapters->readFeedText($this->findRow($post), 'de')->html;
+
+        self::assertStringContainsString('Zitierter Beitrag', $html);
+        self::assertStringNotContainsString('lang=', $html);
+    }
+
+    /** @return iterable<string, array{?FeedLanguage}> */
+    public static function languagesWithoutADifference(): iterable
+    {
+        yield 'the same' => [FeedLanguage::German];
+        yield 'unknown' => [null];
+    }
+
     public function testStylesAndScriptsDoNotReachTheChapter(): void
     {
         $post = $this->persistPost();

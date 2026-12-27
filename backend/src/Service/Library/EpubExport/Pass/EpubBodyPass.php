@@ -39,8 +39,8 @@ final class EpubBodyPass
     private readonly \SplObjectStorage $imageHolders;
 
     /**
-     * @param array<string, string>               $imagePaths
-     * @param array{video: string, audio: string} $mediaWords
+     * @param array<string, string>           $imagePaths
+     * @param array{video: Node, audio: Node} $mediaWords
      */
     public function __construct(private readonly array $imagePaths, private readonly array $mediaWords)
     {
@@ -52,7 +52,7 @@ final class EpubBodyPass
     {
         $root = $this->document->createElement('body');
         $this->document->appendChild($root);
-        $this->copyTree($body, $root);
+        $this->copyNodes($this->listPendingChildren($body, $root, 1));
         $this->removeEmptiedHolders();
         new EpubPlacementPass($this->document)->placeElements($root);
 
@@ -64,9 +64,9 @@ final class EpubBodyPass
         return $xhtml;
     }
 
-    private function copyTree(Element $body, Element $root): void
+    /** @param list<array{Node, Element, int}> $pending last node first */
+    private function copyNodes(array $pending): void
     {
-        $pending = $this->listPendingChildren($body, $root, 1);
         while ($pending !== []) {
             [$source, $target, $depth] = array_pop($pending);
             if ($source instanceof Text) {
@@ -167,7 +167,7 @@ final class EpubBodyPass
         $this->copyAttributes($source, $image);
     }
 
-    private function appendMediaLink(Element $media, Element $target, string $word): void
+    private function appendMediaLink(Element $media, Element $target, Node $word): void
     {
         $address = $this->findMediaAddress($media);
         if ($address === null) {
@@ -176,7 +176,7 @@ final class EpubBodyPass
 
         $link = $this->appendElement($this->startMediaLine($media, $target), 'a');
         $link->setAttribute('href', $address);
-        $link->appendChild($this->document->createTextNode($word));
+        $this->copyNodes([[$word, $link, 1]]);
     }
 
     private function startMediaLine(Element $media, Element $target): Element

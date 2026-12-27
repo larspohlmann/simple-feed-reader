@@ -149,7 +149,8 @@ final class EpubBookFactoryTest extends KernelTestCase
             new \DateTimeImmutable('2026-12-24 10:00:00'),
             'https://example.com/article',
             EpubNote::Unreadable,
-            '<p>a<br/>b</p><p><a href="https://example.com/clip.mp4">Video</a></p>',
+            '<p>a<br/>b</p><p><a href="https://example.com/clip.mp4">'
+            . '<span xml:lang="en" lang="en">Video</span></a></p>',
             FeedLanguage::French,
         ), $article);
     }

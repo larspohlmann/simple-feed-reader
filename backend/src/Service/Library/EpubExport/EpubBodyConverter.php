@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace App\Service\Library\EpubExport;
 
+use App\Enum\FeedLanguage;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\Model\EmbedKind;
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\YouTubeUrl;
+use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use App\Service\Library\EpubExport\Pass\EpubBodyPass;
 use App\Service\Library\EpubExport\Pass\EpubPlacementPass;
 use App\Service\Library\EpubExport\Support\AddressAttribute;
 use App\Service\Library\EpubExport\Support\XmlText;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Dom\Node;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /** Sanitised article HTML to a fragment that is well-formed inside an XHTML body, whatever comes in. */
@@ -45,29 +48,45 @@ final readonly class EpubBodyConverter
     }
 
     /** @param array<string, string> $imagePaths path inside the book by image address; others are left out */
-    public function convert(string $html, array $imagePaths, string $locale): string
+    public function convert(EpubChapterModel $chapter, array $imagePaths, string $locale): string
     {
-        $document = $this->parseBody($html);
+        $document = $this->parseBody($chapter->html);
         $body = $document->body;
         if ($body === null) {
             return '';
         }
 
-        $mediaWords = [
-            'video' => $this->translator->trans('media.video', domain: 'epub', locale: $locale),
-            'audio' => $this->translator->trans('media.audio', domain: 'epub', locale: $locale),
-        ];
-
+        $mediaWords = $this->buildMediaWords($document, $chapter->language, $locale);
         $this->nameEmbeds($document, $imagePaths, $mediaWords);
 
         return new EpubBodyPass($imagePaths, $mediaWords)->buildXhtml($body);
     }
 
+    /** @return array{video: Node, audio: Node} */
+    private function buildMediaWords(HTMLDocument $document, ?FeedLanguage $language, string $locale): array
+    {
+        $words = [
+            'video' => $this->translator->trans('media.video', domain: 'epub', locale: $locale),
+            'audio' => $this->translator->trans('media.audio', domain: 'epub', locale: $locale),
+        ];
+        if ($language === null || $language->value === $locale) {
+            return array_map($document->createTextNode(...), $words);
+        }
+
+        return array_map(static function (string $word) use ($document, $locale): Element {
+            $span = $document->createElement('span');
+            $span->setAttribute('lang', $locale);
+            $span->append($word);
+
+            return $span;
+        }, $words);
+    }
+
     /**
      * The reader turns a link to a known embed into a player; in a book it needs words and a page that opens.
      *
-     * @param array<string, string>               $imagePaths
-     * @param array{video: string, audio: string} $mediaWords
+     * @param array<string, string>           $imagePaths
+     * @param array{video: Node, audio: Node} $mediaWords
      */
     private function nameEmbeds(HTMLDocument $document, array $imagePaths, array $mediaWords): void
     {
@@ -82,7 +101,7 @@ final readonly class EpubBodyConverter
             if (\in_array(mb_trim($link->textContent ?? ''), ['', $target->label], true)) {
                 $kind = $this->embeds->findKind($target->url) ?? EmbedKind::Video;
                 $poster = $this->findLoadedImage($link, $imagePaths);
-                $link->replaceChildren($mediaWords[$kind->value]);
+                $link->replaceChildren($mediaWords[$kind->value]->cloneNode(true));
                 if ($poster !== null) {
                     $link->prepend($poster, $document->createElement('br'));
                 }

@@ -17,7 +17,9 @@ final class KeptAttributes
         'td' => self::CELL_ATTRIBUTES,
     ];
 
-    private const array GLOBAL_ATTRIBUTES = ['lang', 'dir', 'title'];
+    private const array GLOBAL_ATTRIBUTES = ['xml:lang', 'lang', 'dir', 'title'];
+
+    private const array SOURCE_ATTRIBUTES = ['xml:lang' => 'lang'];
 
     private const array ATTRIBUTE_KEYWORDS = ['scope' => ['row', 'col', 'rowgroup', 'colgroup']];
 
@@ -30,7 +32,7 @@ final class KeptAttributes
     {
         $kept = [];
         foreach ([...self::listOwn($name), ...self::GLOBAL_ATTRIBUTES] as $attribute) {
-            $value = $source->getAttribute($attribute);
+            $value = $source->getAttribute(self::SOURCE_ATTRIBUTES[$attribute] ?? $attribute);
             if ($value === null) {
                 continue;
             }
