@@ -1948,6 +1948,26 @@ score lands (#2429). Hidden from assistive tech; the button or pill carries
 
 ---
 
+### `<app-progress-ring>`
+
+A ring filled clockwise from 12 o'clock to the known share of a running task,
+sized to the `--icon-sm` slot. Track and arc take the text colour of their
+place. The arc glides to a new value on the progress bars' `0.3s ease-out`, not
+on a spring, and jumps under reduced motion.
+
+| Input | Type | Default |
+|---|---|---|
+| `value` | `number` (required) | — 0 to 1, clamped; `NaN` draws as 0 |
+| `ariaLabel` | `string` (required) | — already translated; the host is the `progressbar` |
+
+```html
+<app-progress-ring [value]="rule.progress ?? 0" [ariaLabel]="…" />
+```
+
+**Not for:** a wait of unknown length. Use `<app-pending-dots>`.
+
+---
+
 ### `<app-skeleton>`
 
 Placeholder rows for a list that is still loading. Sized from the comfortable
