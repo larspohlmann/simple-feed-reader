@@ -1,7 +1,13 @@
 import { test, expect, Page } from '@playwright/test';
 import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
-import { entryWire, stubEntryStates, stubOneFeedReader } from './support/reader';
+import {
+  countsJson,
+  entryWire,
+  oneFeedJson,
+  stubEntryStates,
+  stubOneFeedReader,
+} from './support/reader';
 import { pageScrollY, scrollPageTo } from './support/scroll';
 
 /** An open list offers the posts that arrived since it loaded, and loads them only when asked (#3295). */
@@ -10,20 +16,22 @@ const FEED_TITLE = 'New posts fixture feed';
 const SHOWN_ENTRIES = 30;
 const PAGE_SIZE = 100;
 const POLL_TICK_MS = 31_000;
+const CACHE_CATCH_UP_MS = 90_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
 
 interface GrowingList {
-  /** Puts this many newer posts on top of the server's list. */
+  /** Puts this many newer posts on top of the server's list, and counts them. */
   arrive(count: number): void;
+  /** Counts this many newer posts; the list's page stays old until `catchUp()`. */
+  arriveAheadOfPage(count: number): void;
+  catchUp(): void;
 }
 
-/** A list on the server that grows, beside a change marker with the body `readMarker` gives each read. */
-async function stubGrowingList(
-  page: Page,
-  readMarker: (read: number) => string = (read) => `{"moved":${read}}`,
-): Promise<GrowingList> {
+/** A list on the server that grows, beside a change marker that moves on every read, so that each tick asks the counts. */
+async function stubGrowingList(page: Page): Promise<GrowingList> {
+  let entryCount = SHOWN_ENTRIES;
   let newestId = SHOWN_ENTRIES;
   let markerReads = 0;
   const buildEntries = () =>
@@ -32,7 +40,17 @@ async function stubGrowingList(
       return entryWire({ id, title: titleOf(id), source: FEED_TITLE });
     });
 
+  const buildSubscriptions = () => oneFeedJson(FEED_TITLE, { entryCount });
+
   await stubOneFeedReader(page, FEED_TITLE);
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions',
+    (route) => route.fulfill({ json: buildSubscriptions() }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions/counts',
+    (route) => route.fulfill({ json: countsJson(buildSubscriptions()) }),
+  );
   await stubEntryStates(page, buildEntries());
   await page.route(
     (url) => url.pathname === '/api/entries',
@@ -48,21 +66,41 @@ async function stubGrowingList(
     },
   );
   await page.route('**/shared/change-marker.json**', (route) =>
-    route.fulfill({ contentType: 'application/json', body: readMarker(++markerReads) }),
+    route.fulfill({ contentType: 'application/json', body: `{"moved":${++markerReads}}` }),
   );
 
+  const catchUp = () => {
+    newestId = entryCount;
+  };
+  const arriveAheadOfPage = (count: number) => {
+    entryCount += count;
+  };
   return {
     arrive: (count) => {
-      newestId += count;
+      arriveAheadOfPage(count);
+      catchUp();
     },
+    arriveAheadOfPage,
+    catchUp,
   };
 }
 
 async function openList(page: Page): Promise<void> {
   const markerRead = page.waitForResponse('**/shared/change-marker.json**');
+  const countsLoaded = page.waitForResponse('**/api/subscriptions');
   await page.goto('/');
   await expect(row(page, SHOWN_ENTRIES)).toBeVisible();
   await markerRead;
+  await countsLoaded;
+}
+
+/** Runs one poll tick and waits until the counts it asked for are in. */
+async function tickCounts(page: Page): Promise<void> {
+  const counts = page.waitForResponse('**/api/subscriptions/counts');
+  await tick(page);
+  await counts;
+  await page.clock.runFor(1_000);
+  await nextFrames(page);
 }
 
 const row = (page: Page, id: number) =>
@@ -72,6 +110,21 @@ const pill = (page: Page) => strip(page).locator('app-new-posts-pill [role="stat
 const showButton = (page: Page, name: string) =>
   pill(page).getByRole('button', { name, exact: true });
 const tick = (page: Page) => page.clock.runFor(POLL_TICK_MS);
+
+/** How many times the browser has asked for the list since the call. */
+function countPageReads(page: Page): () => number {
+  let reads = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/entries') reads++;
+  });
+  return () => reads;
+}
+
+async function openFromSidebar(page: Page, name: RegExp): Promise<void> {
+  const loaded = page.waitForResponse((response) => response.url().includes('/api/entries?'));
+  await page.locator('app-sidebar').getByRole('link', { name }).click();
+  await loaded;
+}
 
 test.beforeEach(({ page }) => page.clock.install());
 
@@ -94,36 +147,62 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   await expect.poll(() => pageScrollY(page)).toBe(0);
 });
 
-test('closes without touching the list, and returns when more arrive', async ({ page }) => {
+test('closes for as long as the list is open', async ({ page }) => {
   const list = await stubGrowingList(page);
   await openList(page);
+  const pageReads = countPageReads(page);
 
   list.arrive(1);
-  await tick(page);
+  await tickCounts(page);
   await expect(showButton(page, '1 new post')).toBeVisible();
+  expect(pageReads()).toBe(1);
 
   await pill(page).getByRole('button', { name: 'Dismiss' }).click();
   await expect(pill(page)).toHaveCount(0);
-  await expect(row(page, 31)).toHaveCount(0);
 
   list.arrive(2);
-  await tick(page);
-  await expect(showButton(page, '3 new posts')).toBeVisible();
+  await tickCounts(page);
+  await expect(pill(page)).toHaveCount(0);
+  await expect(row(page, 33)).toHaveCount(0);
+  expect(pageReads()).toBe(1);
+
+  await openFromSidebar(page, /^Favorites/);
+  await openFromSidebar(page, /^All items/);
+  await expect(row(page, 33)).toBeVisible();
+
+  list.arrive(1);
+  await tickCounts(page);
+  await expect(showButton(page, '1 new post')).toBeVisible();
+});
+
+test("reads nothing while the list's count stands", async ({ page }) => {
+  const list = await stubGrowingList(page);
+  await openList(page);
+  const pageReads = countPageReads(page);
+
+  await tickCounts(page);
+  await tickCounts(page);
+  expect(pageReads()).toBe(0);
+
+  list.arrive(1);
+  await tickCounts(page);
+  await expect(showButton(page, '1 new post')).toBeVisible();
+  expect(pageReads()).toBe(1);
 });
 
 test('offers posts the list cache was late with', async ({ page }) => {
-  const list = await stubGrowingList(page, (read) => (read === 1 ? 'before' : 'imported'));
+  const list = await stubGrowingList(page);
   await openList(page);
 
+  list.arriveAheadOfPage(2);
   const oldPage = page.waitForResponse((response) => response.url().includes('/api/entries?'));
-  await tick(page);
+  await tickCounts(page);
   await oldPage;
-  await page.clock.runFor(1_000);
   await nextFrames(page);
   await expect(pill(page)).toHaveCount(0);
 
-  list.arrive(2);
-  for (let ticks = 0; ticks < 4; ticks++) await tick(page);
+  list.catchUp();
+  await page.clock.runFor(CACHE_CATCH_UP_MS);
 
   await expect(showButton(page, '2 new posts')).toBeVisible();
 });

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { LabelsStore } from '../labels/labels.store';
-import { ContentChangeMarker } from '../state/content-change-marker';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import {
@@ -98,7 +97,6 @@ describe('SidebarCountsPoll', () => {
     TestBed.configureTestingModule({
       providers: [
         SidebarCountsPoll,
-        ContentChangeMarker,
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         {
           provide: SubscriptionsStore,

@@ -73,7 +73,7 @@ import { ManageActions } from '../feeds/manage/manage-actions.service';
 import { TagActions } from '../feeds/manage/tag-actions.service';
 import { DrawerSwipeDirective } from './drawer-swipe.directive';
 import { PaneResizeDirective } from './pane-resize.directive';
-import { SidebarCountsPoll, provideSidebarCountsPoll } from './sidebar-counts-poll.service';
+import { SidebarCountsPoll } from './sidebar-counts-poll.service';
 import { ReaderBootLoads } from './reader-boot-loads.service';
 import { CompletedEntriesMerge } from './completed-entries-merge';
 import { PendingEntriesPoll } from './pending-entries-poll.service';
@@ -126,7 +126,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   // Per-reader state: provided here so none of it outlives the reader.
   providers: [
     ReaderBootLoads,
-    ...provideSidebarCountsPoll(),
+    SidebarCountsPoll,
     CompletedEntriesMerge,
     SightedPreviews,
     PendingEntriesPoll,

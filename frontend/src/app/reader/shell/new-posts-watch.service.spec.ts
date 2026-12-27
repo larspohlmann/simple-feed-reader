@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
@@ -9,11 +9,11 @@ import { EntryQuery } from '../models';
 import { queryFromSelection } from '../query/entry-query';
 import { Selection } from '../query/query';
 import { ReaderApi } from '../reader-api';
-import { ContentChangeMarker } from '../state/content-change-marker';
 import { ListItem } from '../state/list-item';
 import { ListPage } from '../state/list-page';
 import { RefreshService } from '../state/refresh.service';
-import { NewPostsWatch } from './new-posts-watch.service';
+import { ListHeading } from './list-heading.service';
+import { LIST_CACHE_CATCH_UP_MS, NewPostsWatch } from './new-posts-watch.service';
 
 const ALL_ITEMS: Selection = { kind: 'all', unread: false };
 
@@ -30,7 +30,7 @@ describe('NewPostsWatch (#3295)', () => {
   const items = signal<ListItem[]>([]);
   const loading = signal(false);
   const loadedAt = signal('');
-  const listsVersion = signal<string | null>('A');
+  const entryTotal = signal(57);
   const refreshing = signal(false);
   const offline = signal(false);
   const preferencesReady = signal(true);
@@ -45,23 +45,31 @@ describe('NewPostsWatch (#3295)', () => {
   /** Runs the effects, then lets a read that answered at once land: a resource takes its answer in a microtask. */
   async function settle(): Promise<void> {
     TestBed.tick();
-    await new Promise((resolve) => setTimeout(resolve));
+    await jest.advanceTimersByTimeAsync(0);
     TestBed.tick();
   }
 
-  function moveMarker(version: string): Promise<void> {
-    listsVersion.set(version);
+  function changeTotal(to = entryTotal() + 1): Promise<void> {
+    entryTotal.set(to);
     return settle();
   }
 
-  function reloadList(at: string): Promise<void> {
+  async function reloadList(at: string): Promise<void> {
+    loading.set(true);
     loadedAt.set(at);
-    return settle();
+    await settle();
+    loading.set(false);
+    await settle();
+  }
+
+  async function elapse(ms: number): Promise<void> {
+    await jest.advanceTimersByTimeAsync(ms);
+    await settle();
   }
 
   async function expectNoReadUntil(lift: () => void): Promise<void> {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(readPage).not.toHaveBeenCalled();
     expect(watch.pending()).toBeNull();
 
@@ -70,13 +78,14 @@ describe('NewPostsWatch (#3295)', () => {
     expect(readPage).toHaveBeenCalledTimes(1);
   }
 
-  beforeEach(async () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
     setVisibility('visible');
     selection.set(ALL_ITEMS);
     items.set(rows(5, 4));
     loading.set(false);
     loadedAt.set('load-1');
-    listsVersion.set('A');
+    entryTotal.set(57);
     refreshing.set(false);
     offline.set(false);
     preferencesReady.set(true);
@@ -86,50 +95,65 @@ describe('NewPostsWatch (#3295)', () => {
         NewPostsWatch,
         ...provideRouteListForTest({ items, loading, loadedAt }, selection),
         ...provideConnectivityForTest(offline),
-        { provide: ContentChangeMarker, useValue: { listsVersion } },
+        { provide: ListHeading, useValue: { entryTotal } },
         { provide: ReaderApi, useValue: { entries: readPage } },
         { provide: RefreshService, useValue: { running: refreshing } },
         { provide: ListPreferences, useValue: { ready: preferencesReady } },
       ],
     });
-    watch = TestBed.inject(NewPostsWatch);
+    watch = TestBed.inject(NgZone).run(() => TestBed.inject(NewPostsWatch));
   });
 
-  afterEach(() => setVisibility('visible'));
+  afterEach(() => {
+    setVisibility('visible');
+    jest.useRealTimers();
+  });
 
-  it('reads nothing while the marker stands where the list loaded', async () => {
+  it('reads nothing while the total stands', async () => {
     await settle();
+    await elapse(LIST_CACHE_CATCH_UP_MS);
 
     expect(readPage).not.toHaveBeenCalled();
     expect(watch.pending()).toBeNull();
   });
 
-  it('counts the rows the list lacks once the marker moved', async () => {
+  it('counts the rows the list lacks once the total changed', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
 
     expect(watch.pending()).toEqual({ count: 2, more: false });
     expect(readPage).toHaveBeenCalledTimes(1);
     expect(readPage).toHaveBeenCalledWith(queryFromSelection(selection()));
   });
 
-  it('takes the first version read after a load as its baseline', async () => {
-    listsVersion.set(null);
-    await settle();
+  it('does not take the first counts for a change', async () => {
+    entryTotal.set(0);
+    await reloadList('load-2');
 
-    await moveMarker('A');
+    await changeTotal(57);
     expect(readPage).not.toHaveBeenCalled();
 
-    await moveMarker('B');
+    await changeTotal(58);
     expect(readPage).toHaveBeenCalledTimes(1);
   });
 
-  it('never reads while the marker stays unreadable', async () => {
-    listsVersion.set(null);
+  it('reads after a drop too', async () => {
     await settle();
-    await reloadList('load-2');
+    await changeTotal(40);
 
+    expect(readPage).toHaveBeenCalledTimes(1);
+    expect(watch.pending()).toEqual({ count: 2, more: false });
+  });
+
+  it('does not take the total of another list for a change', async () => {
+    await settle();
+    selection.set({ kind: 'favorites' });
+    entryTotal.set(12);
+    await reloadList('load-2');
     expect(readPage).not.toHaveBeenCalled();
+
+    await changeTotal(13);
+    expect(readPage).toHaveBeenCalledTimes(1);
   });
 
   describe('stays quiet', () => {
@@ -148,9 +172,16 @@ describe('NewPostsWatch (#3295)', () => {
       await expectNoReadUntil(() => items.set(rows(5, 4)));
     });
 
-    it('while the list loads', async () => {
+    it('while the list loads, whose answer holds what arrived meanwhile', async () => {
       loading.set(true);
-      await expectNoReadUntil(() => loading.set(false));
+      await settle();
+      await changeTotal();
+      loading.set(false);
+      await settle();
+      expect(readPage).not.toHaveBeenCalled();
+
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(1);
     });
 
     it('while a refresh runs', async () => {
@@ -174,12 +205,11 @@ describe('NewPostsWatch (#3295)', () => {
     });
   });
 
-  it('keeps the version of the load while the tab is hidden', async () => {
+  it('keeps a change made in a hidden tab', async () => {
     await settle();
     setVisibility('hidden');
-    listsVersion.set('B');
-    await reloadList('load-2');
-    await moveMarker('C');
+    await changeTotal(58);
+    await changeTotal(57);
     expect(readPage).not.toHaveBeenCalled();
 
     setVisibility('visible');
@@ -188,9 +218,92 @@ describe('NewPostsWatch (#3295)', () => {
     expect(readPage).toHaveBeenCalledTimes(1);
   });
 
+  describe('the second read, for a list cache that was late', () => {
+    it('reads once more when the list cache has caught up', async () => {
+      readPage.mockReturnValueOnce(of(pageOf(5, 4, 3)));
+      await settle();
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(watch.pending()).toBeNull();
+
+      await elapse(LIST_CACHE_CATCH_UP_MS - 1);
+      expect(readPage).toHaveBeenCalledTimes(1);
+
+      await elapse(1);
+      expect(readPage).toHaveBeenCalledTimes(2);
+      expect(watch.pending()).toEqual({ count: 2, more: false });
+
+      await elapse(2 * LIST_CACHE_CATCH_UP_MS);
+      expect(readPage).toHaveBeenCalledTimes(2);
+    });
+
+    it('is dropped when the list loads', async () => {
+      await settle();
+      await changeTotal();
+      expect(jest.getTimerCount()).toBe(1);
+
+      await reloadList('load-2');
+      expect(jest.getTimerCount()).toBe(0);
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+
+      expect(readPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('is dropped when the tab hides', async () => {
+      await settle();
+      await changeTotal();
+
+      setVisibility('hidden');
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+
+      expect(readPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts over on a further change', async () => {
+      await settle();
+      await changeTotal();
+      await elapse(LIST_CACHE_CATCH_UP_MS - 1);
+
+      await changeTotal();
+      expect(readPage).toHaveBeenCalledTimes(2);
+
+      await elapse(LIST_CACHE_CATCH_UP_MS - 1);
+      expect(readPage).toHaveBeenCalledTimes(2);
+
+      await elapse(1);
+      expect(readPage).toHaveBeenCalledTimes(3);
+    });
+
+    it('leaves the zone stable while it waits', async () => {
+      jest.useRealTimers();
+      const zone = TestBed.inject(NgZone);
+      zone.run(() => TestBed.tick());
+
+      entryTotal.set(58);
+      zone.run(() => TestBed.tick());
+
+      expect(readPage).toHaveBeenCalledTimes(1);
+      expect(zone.hasPendingMacrotasks).toBe(false);
+    });
+
+    it('asks inside the zone, so that its answer reaches the screen', async () => {
+      await settle();
+      await changeTotal();
+      let askedInZone = false;
+      readPage.mockImplementation(() => {
+        askedInZone = NgZone.isInAngularZone();
+        return of(pageOf(7, 6, 5));
+      });
+
+      await elapse(LIST_CACHE_CATCH_UP_MS);
+
+      expect(askedInZone).toBe(true);
+    });
+  });
+
   it('does not read again when a shown row changes', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     const pending = watch.pending();
 
     items.set(rows(5, 4));
@@ -201,24 +314,24 @@ describe('NewPostsWatch (#3295)', () => {
     expect(watch.pending()).toBe(pending);
   });
 
-  it('reads again when the marker moves again', async () => {
+  it('reads again when the total changes again', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
 
     readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
-    await moveMarker('C');
+    await changeTotal();
 
     expect(watch.pending()).toEqual({ count: 3, more: false });
   });
 
   it('keeps the count while a newer read is out', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(watch.pending()).toEqual({ count: 2, more: false });
     const answer = new Subject<ListPage>();
     readPage.mockReturnValue(answer);
 
-    await moveMarker('C');
+    await changeTotal();
     expect(readPage).toHaveBeenCalledTimes(2);
     expect(watch.pending()).toEqual({ count: 2, more: false });
 
@@ -227,37 +340,70 @@ describe('NewPostsWatch (#3295)', () => {
     expect(watch.pending()).toEqual({ count: 3, more: false });
   });
 
-  it('stays closed until a newer post arrives', async () => {
+  it('stays closed for as long as the list is open', async () => {
+    readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(watch.pending()).not.toBeNull();
 
     watch.dismiss();
     expect(watch.pending()).toBeNull();
 
-    await moveMarker('C');
-    expect(readPage).toHaveBeenCalledTimes(2);
-    expect(watch.pending()).toBeNull();
-
-    readPage.mockReturnValue(of(pageOf(8, 7, 6, 5)));
-    await moveMarker('D');
-    expect(watch.pending()).toEqual({ count: 3, more: false });
+    const expectStillClosed = async (): Promise<void> => {
+      await changeTotal();
+      await changeTotal();
+      expect(watch.pending()).toBeNull();
+      expect(readPage).toHaveBeenCalledTimes(1);
+    };
+    await expectStillClosed();
+    await elapse(LIST_CACHE_CATCH_UP_MS);
+    await reloadList('load-2');
+    await expectStillClosed();
+    selection.set({ ...ALL_ITEMS, order: 'oldest' });
+    await reloadList('load-3');
+    selection.set(ALL_ITEMS);
+    await reloadList('load-4');
+    await expectStillClosed();
+    selection.set({ kind: 'all', unread: true });
+    await reloadList('load-5');
+    await expectStillClosed();
   });
 
-  it('forgets that it was closed once the list loads again', async () => {
+  it.each<[string, Selection]>([
+    ['a feed', { kind: 'subscription', id: 7, unread: false }],
+    ['a list that never offers', { kind: 'trending', window: 'day' }],
+  ])('offers again once the reader comes back from %s', async (_list, elsewhere) => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     watch.dismiss();
 
+    selection.set(elsewhere);
     await reloadList('load-2');
-    await moveMarker('C');
+    selection.set(ALL_ITEMS);
+    await reloadList('load-3');
+    expect(readPage).toHaveBeenCalledTimes(1);
+
+    await changeTotal();
+    expect(readPage).toHaveBeenCalledTimes(2);
+    expect(watch.pending()).toEqual({ count: 2, more: false });
+  });
+
+  it('offers in another list of the same kind after one was closed', async () => {
+    selection.set({ kind: 'subscription', id: 7, unread: false });
+    await settle();
+    await changeTotal();
+    watch.dismiss();
+
+    selection.set({ kind: 'subscription', id: 8, unread: false });
+    await reloadList('load-2');
+    await changeTotal();
 
     expect(watch.pending()).toEqual({ count: 2, more: false });
   });
 
   it('is cleared by a reload of the list', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(watch.pending()).not.toBeNull();
 
     await reloadList('load-2');
@@ -268,12 +414,12 @@ describe('NewPostsWatch (#3295)', () => {
 
   it('shows no count of the list before while the first read after a load is out', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(watch.pending()).not.toBeNull();
 
     await reloadList('load-2');
     readPage.mockReturnValue(new Subject<ListPage>());
-    await moveMarker('C');
+    await changeTotal();
 
     expect(readPage).toHaveBeenCalledTimes(2);
     expect(watch.pending()).toBeNull();
@@ -283,7 +429,7 @@ describe('NewPostsWatch (#3295)', () => {
     const answer = new Subject<ListPage>();
     readPage.mockReturnValue(answer);
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(answer.observed).toBe(true);
 
     selection.set({ kind: 'favorites' });
@@ -298,7 +444,7 @@ describe('NewPostsWatch (#3295)', () => {
     const answer = new Subject<ListPage>();
     readPage.mockReturnValue(answer);
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(answer.observed).toBe(true);
 
     loading.set(true);
@@ -309,26 +455,26 @@ describe('NewPostsWatch (#3295)', () => {
     expect(watch.pending()).toBeNull();
   });
 
-  it('shows nothing for a failed read, and reads again on the next move', async () => {
+  it('shows nothing for a failed read, and reads again on the next change', async () => {
     readPage.mockReturnValue(throwError(() => new Error('gateway')));
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(readPage).toHaveBeenCalledTimes(1);
     expect(watch.pending()).toBeNull();
 
     readPage.mockReturnValue(of(pageOf(7, 6, 5)));
-    await moveMarker('C');
+    await changeTotal();
     expect(readPage).toHaveBeenCalledTimes(2);
     expect(watch.pending()).toEqual({ count: 2, more: false });
   });
 
   it('drops the count when a newer read fails', async () => {
     await settle();
-    await moveMarker('B');
+    await changeTotal();
     expect(watch.pending()).not.toBeNull();
 
     readPage.mockReturnValue(throwError(() => new Error('gateway')));
-    await moveMarker('C');
+    await changeTotal();
 
     expect(watch.pending()).toBeNull();
   });

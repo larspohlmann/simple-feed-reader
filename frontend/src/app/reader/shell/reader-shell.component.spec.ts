@@ -52,7 +52,6 @@ import { ReaderRouteState } from './reader-route-state.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SubscriptionRows } from '../state/subscription-rows';
 import { EntriesStore } from '../state/entries.store';
-import { ContentChangeMarker } from '../state/content-change-marker';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { pickEntryState } from '../state/entry-state';
 import { ListContext } from '../state/list-context';
@@ -6094,26 +6093,20 @@ describe('ReaderShellComponent', () => {
   // them to the store, or a wired-looking banner does nothing on click. Proven
   // through the real template binding rather than a direct store call.
   describe('new posts wiring (#3295)', () => {
-    const realFetch = globalThis.fetch;
-    let markerBody: string;
-
-    beforeEach(() => {
-      markerBody = 'before';
-      globalThis.fetch = jest.fn(
-        async () => ({ ok: true, text: async () => markerBody }) as Response,
-      );
-    });
-
-    afterEach(() => {
-      globalThis.fetch = realFetch;
-    });
-
     const entriesRequests = () =>
       ctrl.match((request) => request.url === 'https://api.test/api/entries');
 
-    /** Reads the change marker as the counts poll does, then lets what follows from it settle. */
-    async function readMarker(fixture: ComponentFixture<ReaderShellComponent>): Promise<void> {
-      await fixture.debugElement.injector.get(ContentChangeMarker).read();
+    /** Brings the counts a poll would fetch once `arrived` posts were imported into the first feed. */
+    async function receiveCounts(
+      fixture: ComponentFixture<ReaderShellComponent>,
+      arrived: number,
+    ): Promise<void> {
+      TestBed.inject(SubscriptionsStore).reloadCountsQuietly();
+      const [first, ...others] = subscriptionsBody.subscriptions;
+      ctrl.expectOne('https://api.test/api/subscriptions/counts').flush({
+        ...subscriptionsBody,
+        subscriptions: [{ ...first, entryCount: first.entryCount + arrived }, ...others],
+      });
       await settle(fixture);
     }
 
@@ -6126,9 +6119,9 @@ describe('ReaderShellComponent', () => {
     /** The route's list, open while two newer posts were imported. */
     async function bootWithNewPosts() {
       const fixture = boot();
-      await readMarker(fixture);
-      markerBody = 'imported';
-      await readMarker(fixture);
+      await receiveCounts(fixture, 0);
+      expect(entriesRequests()).toHaveLength(0);
+      await receiveCounts(fixture, 2);
       const [freshPage, ...others] = entriesRequests();
       expect(others).toHaveLength(0);
       const newer = [entry.id + 2, entry.id + 1].map((id) => ({ ...entry, id }));

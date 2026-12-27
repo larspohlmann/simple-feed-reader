@@ -20,8 +20,7 @@ the list", which he "can also close without updating the list".
 
 - The pill hangs under the list header, centred in the list column, over the rows.
 - A tap on "12 new posts" reloads the list and lands at the top.
-- A tap on ✕ hides the pill and leaves the list alone. The pill comes back when more posts arrive, and then counts
-  all the posts the list lacks.
+- A tap on ✕ closes the pill for as long as the reader stays in that list, and leaves the list alone.
 - It never closes on a timer.
 
 ## Look
@@ -68,33 +67,46 @@ Not in the mockups, so shown at sign-off as proposals:
 - **Hidden while** the list loads, a refresh runs, the pull-to-refresh tray is out, the list's error banner shows,
   the tab is hidden or the reader is offline.
 - **Gone after** any reload of the list or a switch to another list.
+- **Closed means closed for the stay.** However many posts arrive, the pill stays away through a reload, a refresh, a
+  change of order or of the unread switch, and an article opened over the list; the reader reads no page meanwhile.
+  Going to another list and coming back offers again. Nothing is stored beyond the session.
 - **Accessibility:** the box is a polite status region, as the toast is. The show button's name is its text; the
   close button is named "Dismiss".
 
 ## Detection
 
-The reader already reads the static change marker every 30 seconds for the sidebar counts (#720); the refresh moves
-it on a real import. When the marker has moved since the list loaded, the reader fetches the list's first page again,
-with the request the list itself makes, and compares it with the rows on screen.
+The counts poll already fetches the totals behind the sidebar and the list header (#708). The trigger is the open
+list's total number of posts, read ones included: the unread number falls while Lars reads. When the total changes
+after the list has loaded, up or down, the reader fetches the list's first page again, with the request the list
+itself makes, and compares it with the rows on screen. The first counts to arrive are no change.
 
 The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
-minute; measured, the new posts showed up about a minute after the marker moved. So the reader reads the page when the
-marker moves, and once more when it still finds that marker 90 seconds or longer after first seeing it.
+minute; measured, the new posts showed up about a minute after the import. So the reader reads the page at once, and
+once more 90 seconds later. A further change starts both reads over; a load of the list or anything that hides the pill
+cancels them. A change seen in a hidden tab is read when the tab returns.
 
-- At most two requests per import. A list left open from the start of a session is read once too, 90 seconds in, since
-  the reader cannot tell how old the marker it first saw is. On the dev stack the marker moved once in several minutes.
+- An import that adds nothing to the open list costs no request; one that does costs at most two while the tab stays
+  in view. Until the list is loaded again, each return to the tab reads anew.
 - A first page is about 38 KB on the wire (188 KB of JSON).
 - The page read is used for counting only. A tap reloads the list through the one path every reload takes.
-- A failed read shows nothing; the second read or the next import reads again.
+- A failed read shows nothing; the next change reads again.
+
+Two limits:
+
+- A clean-up that removes exactly as many posts as arrived in the same poll leaves the total as it was, and hides that
+  change until the next one.
+- A list opened within the minute the cache lags behind an import learns of those posts at the next change.
 
 ## Approaches
 
-1. **Read the first page again (chosen).** Frontend only, the same for every list, the count capped at the page size.
-   Costs up to two page downloads per import while the list is on screen.
+1. **Read the first page again when the list's total changes (chosen).** Frontend only, the same for every list, the
+   count capped at the page size. The totals come with the counts poll, so the trigger costs no request; a change costs
+   up to two page downloads while the list is on screen.
 2. **A count endpoint.** Exact count and a tiny payload, but a new route and a query per list family (main lists,
    saved searches, Your stream) on both database engines.
-3. **The sidebar's unread counts.** No request at all, but reading lowers those counts while arrivals raise them, so
-   the pill could not carry a number.
+3. **The sidebar's unread counts alone.** No page read at all, but reading lowers those counts while arrivals raise
+   them, so the pill could not carry a number. The totals do not fall by reading, which is why 1 uses them as its
+   trigger; they still cannot tell arrivals from a clean-up, so the number comes from the page.
 
 Lars chose 1 for the small amount of code and because one rule covers every list.
 
@@ -111,12 +123,12 @@ The nouns are the ones the "All posts" switch uses in each language. The close b
 
 ## Decided by Lars
 
-Variant A; the plain rim; reading the first page again; a tap reloads and jumps to the top; all time-ordered lists.
+Variant A; the plain rim; reading the first page again; the list's total count as the trigger, not every import; a tap
+reloads and jumps to the top; closing lasts for the stay in the list; all time-ordered lists.
 
 ## My calls, to confirm at sign-off
 
-Newest-first only; rows as the unit and "100+"; the pill returns after ✕ when more arrive; what hides it; the hover
-tint and the motion; the wording.
+Newest-first only; rows as the unit and "100+"; what hides it; the hover tint and the motion; the wording.
 
 ## Non-goals
 
@@ -128,9 +140,9 @@ tint and the motion; the wording.
 ## Framework check
 
 **Installed:** using `rxResource` (`@angular/core/rxjs-interop`, public API since 22.0) for the read: it runs a
-request per change of its params and cancels the one still out, which is the whole job. Using the existing marker
-poll, `injectTabHidden`, `injectOffline`, `animate.enter`/`animate.leave`, Transloco and the `tap-target` and
-`glass-rim` mixins. The CDK overlay and the `ToastService` do not fit: the toast is one slot at the foot of the
-viewport, and this pill belongs to the list column and moves with its header.
+request per change of its params, takes the second answer of the same stream, and cancels what is still out. Using the
+existing counts poll, `injectTabHidden`, `injectOffline`, `animate.enter`/`animate.leave`, Transloco and the
+`tap-target` and `glass-rim` mixins. The CDK overlay and the `ToastService` do not fit: the toast is one slot at the
+foot of the viewport, and this pill belongs to the list column and moves with its header.
 **Not installed:** nothing applies; no package tells a list that its server copy moved, and the app has no push
 channel to hang one on.

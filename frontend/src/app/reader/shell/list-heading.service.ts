@@ -19,6 +19,7 @@ import {
   searchTermOf,
   selectedSavedSearchIdOf,
   visibleSearchTerm,
+  withUnreadPreference,
 } from '../query/query';
 import { TitleCount } from '../list/list-header/list-header.component';
 import { bySwitch, items } from '../list/list-header/title-count';
@@ -30,13 +31,14 @@ import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListContext } from '../state/list-context';
 import {
+  countNetworkPosts,
   networkFeedKindLabels,
   SocialSection,
   feedAvatarUrl,
   isSavedArticlesFeed,
 } from '../state/social-sections';
 import { LabelsStore } from '../labels/labels.store';
-import { findLabelFolder, isCollectionSelection } from '../labels/label-folder';
+import { awaitsLabelTallies, findLabelFolder, isCollectionSelection } from '../labels/label-folder';
 
 /** The title, counts and refresh times heading one host's list (#2329). */
 @Injectable()
@@ -230,14 +232,6 @@ export class ListHeading {
     );
   }
 
-  private networkCounts(
-    selection: SelectionOf<'network'>,
-  ): Pick<SocialSection, 'unreadCount' | 'entryCount'> {
-    const section = this.sectionOf(selection.network);
-    if (section === null) return { unreadCount: 0, entryCount: 0 };
-    return selection.feedKind ? section.groups[selection.feedKind] : section;
-  }
-
   private readonly countByKind: BySelectionKind<TitleCount> = {
     all: (selection) =>
       bySwitch(selection, this.subscriptions.totalUnread(), this.allItemsEntries()),
@@ -246,7 +240,7 @@ export class ListHeading {
       return bySwitch(selection, node?.unreadCount ?? 0, node?.entryCount ?? 0);
     },
     network: (selection) => {
-      const counts = this.networkCounts(selection);
+      const counts = countNetworkPosts(this.sectionOf(selection.network), selection.feedKind);
       return bySwitch(selection, counts.unreadCount, counts.entryCount);
     },
     group: (selection) => {
@@ -260,7 +254,7 @@ export class ListHeading {
     favorites: () => this.labelFolder()?.count ?? items(this.subscriptions.favoritesCount()),
     kept: () => this.labelFolder()?.count ?? items(this.subscriptions.keptCount()),
     labeled: (selection) =>
-      this.labelFolder()?.count ??
+      findLabelFolder(selection, this.labels, this.i18n)?.count ??
       bySwitch(selection, this.labels.unreadLabeledCount(), this.labels.labeledCount()),
     shared: () => items(this.subscriptions.sharedCount()),
     liked: () => items(this.subscriptions.likedCount()),
@@ -302,6 +296,13 @@ export class ListHeading {
   readonly titleCount = computed<TitleCount>(() =>
     bySelectionKind(this.countByKind, this.selection()),
   );
+
+  /** How many posts the list holds, read ones included; 0 until the counts have loaded. */
+  readonly entryTotal = computed(() => {
+    const selection = this.selection();
+    if (awaitsLabelTallies(selection, this.labels)) return 0;
+    return bySelectionKind(this.countByKind, withUnreadPreference(selection, false)).value;
+  });
 
   readonly searchTitlePrefix = computed(() => {
     this.language.lang();
