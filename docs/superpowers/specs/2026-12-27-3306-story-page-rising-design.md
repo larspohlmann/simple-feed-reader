@@ -24,13 +24,18 @@ this replaces that non-goal.
 
 ## Time of the new posts
 
-On a rising story's page every listed post published at or after `newSourcesSince` shows its time ("1 hr. ago") in
-`--warning`, the flame's and "+3 in 2 h"'s colour.
+On a rising story's page every listed post whose effective date is at or after `newSourcesSince` shows its time
+("1 hr. ago") in `--warning`, the flame's and "+3 in 2 h"'s colour.
+
+- The effective date is what the count and the list's order go by: a post published between two fetches of its feed
+  counts from the fetch. Judged by the published date, a replay of a day's rising stories left 24 % of the moments with
+  fewer coloured posts than "+N". So a coloured time can read "2 hr. ago".
+- Each row of the story page carries it as `effectiveAt`, beside `joinedAt`.
 
 - In every layout: the list row and every magazine card, whatever the sort order or the unread filter.
 - It marks every post of the 2 hours, also those of sources the story already had, so there can be more than 3.
 - Only the time takes the colour, not the source, the separator or the unread dot.
-- A post without a publication date is judged by the date its time shows, when it was fetched.
+- A copy inside "Also published as" is not listed and stays plain.
 - Colour alone is enough: the time's own text says how recent the post is, for assistive tech too.
 - On a picture card the time stays readable: the photo's text colours get a warning tone of their own.
 - "Since your last visit" and "Before your last visit" stay as they are.
