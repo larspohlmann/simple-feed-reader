@@ -9,7 +9,7 @@
       <p class="meta">
         <app-entry-source [entry]="entry()" layout="row" [size]="14" />
         ·
-        {{ when() }}
+        <span class="when" [class.rising]="isRisingPost()">{{ when() }}</span>&ngsp;
         <span class="dot" [class.on]="unreadMark()" aria-hidden="true"></span>
       </p>
       @if (snippet()) {

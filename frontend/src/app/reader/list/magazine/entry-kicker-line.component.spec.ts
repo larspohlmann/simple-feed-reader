@@ -8,6 +8,7 @@ import { anEntry, aStory, aStoryArticle } from '../../../../testing/entry-testin
 import { authorlessHomePost, holdUnrenamedHome } from '../../../../testing/unrenamed-home-testing';
 import { provideStoryContext } from '../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
+import { provideOpenStory } from '../../../../testing/open-story-testing';
 
 const entry = (over: Partial<EntryDto> = {}): EntryDto =>
   anEntry({
@@ -123,6 +124,27 @@ describe('EntryKickerLineComponent', () => {
     expect(wide.textContent).toContain('5');
     expect(narrow.textContent).toContain('5');
     expect(narrow.textContent!.length).toBeLessThan(wide.textContent!.length);
+  });
+
+  describe('the time of a post of the rise (#3306)', () => {
+    const inStory = (rising: boolean) => () =>
+      TestBed.configureTestingModule({ providers: [provideOpenStory(() => rising)] });
+    const marked = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll('.rising'), (node) => node.className);
+
+    it('is marked in both its forms, and nothing else is', () => {
+      const element = mount(entry(), {}, inStory(true));
+
+      expect(marked(element)).toEqual(['when rising']);
+      expect(element.querySelectorAll('.when.rising > :is(.when-wide, .when-narrow)')).toHaveLength(
+        2,
+      );
+    });
+
+    it('is not marked for an older post, nor outside a story page', () => {
+      expect(marked(mount(entry(), {}, inStory(false)))).toEqual([]);
+      expect(marked(mount(entry()))).toEqual([]);
+    });
   });
 
   describe('on a Trending lead (#2017)', () => {

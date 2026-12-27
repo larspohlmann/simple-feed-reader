@@ -411,7 +411,7 @@ any one component's stylesheet.
 
 `--media-scrim` / `--on-media-scrim` (`theme/tokens.scss`) are the background and text colour of a label laid over a picture, whose colours are the picture's, not the theme's: the Short badge and the reader's play glyph.
 
-`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop and Link cover, §5). The ink is a neutral near-black in every theme (#3174, #3180): a tinted one shows as a colour cast over the picture, and pure black hides too much of it. `--on-photo-ink` follows the theme at every brightness step (#3184, #3186): `--text-primary` in dark, the page background `--surface-0` in light, whose own text is near-black. It keeps 4.5:1 over a pure white picture at the default brightness and above; dimming eases it, like the text on the page (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
+`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop and Link cover, §5). The ink is a neutral near-black in every theme (#3174, #3180): a tinted one shows as a colour cast over the picture, and pure black hides too much of it. `--on-photo-ink` follows the theme at every brightness step (#3184, #3186): `--text-primary` in dark, the page background `--surface-0` in light, whose own text is near-black. It keeps 4.5:1 over a pure white picture at the default brightness and above; dimming eases it, like the text on the page (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too. `--on-photo-warning` is the amber of a rising post's time there (#3306): it keeps the lightness of `--on-photo-ink` and takes only chroma and hue of its own, so it stays about as readable as the text at every step.
 
 `--lightbox-scrim` (`rgb(0 0 0 / 92%)`) is the image lightbox's backdrop: near-black in every theme, with the page faintly visible behind it.
 
@@ -562,7 +562,9 @@ last to `--fs-title-sm`, where it wraps on, uncut ([`[appFitTitle]`](#appfittitl
 story wears a filled `--warning` flame in place of its glyph, in the list
 layout and on its own page too (#3306), with "Rising" as its tooltip (#3279),
 and says why right after its sources: "+4 in 2 h" in the flame's `--warning`,
-the sources first seen in the last 2 hours, its tooltip the full sentence (#3287). In every layout the counts and the
+the sources first seen in the last 2 hours, its tooltip the full sentence (#3287). On the story's own page every
+post published in those 2 hours shows its time in `--warning` too, in the list row and on every magazine card
+(`injectIsRisingPost`, #3306); source, separator and unread dot keep their colours. In every layout the counts and the
 actions share one line, also once a follow adds the envelope: where they do not fit,
 "Last 24 h:" shortens to "24h" (#3279), and where that is not enough, sources and
 shares keep only glyph and number, and at last "24h" goes too (#3287). "+4 in 2 h"

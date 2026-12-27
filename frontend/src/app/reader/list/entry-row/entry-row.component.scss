@@ -61,6 +61,10 @@
   color: var(--text-muted);
 }
 
+.when.rising {
+  color: var(--warning);
+}
+
 .snippet {
   margin: 0;
   font-size: var(--fs-sm);

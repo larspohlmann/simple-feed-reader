@@ -1,10 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { EntryDto } from '../../models';
-import { relativeTime, relativeTimeNarrow } from '../../format';
+import { publishedOrCreated, relativeTime, relativeTimeNarrow } from '../../format';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { EntrySourceComponent } from '../../entry/entry-source/entry-source.component';
 import { showsUnreadMark } from '../../trending/story';
 import { injectStory } from '../../trending/story-context';
+import { injectIsRisingPost } from '../../trending/rising-post';
 
 /**
  * The one-line attribution every magazine block carries: unread dot, favicon,
@@ -28,14 +29,13 @@ export class EntryKickerLineComponent {
   readonly faviconSize = input(12);
 
   private readonly language = inject(LanguageService);
-  private readonly publishedOrCreated = computed(
-    () => this.entry().publishedAt ?? this.entry().createdAt,
-  );
+  private readonly publishedOrCreated = computed(() => publishedOrCreated(this.entry()));
   readonly when = computed(() => relativeTime(this.publishedOrCreated(), this.language.lang()));
   /** The same instant, narrow ("15d ago"), for a card too tight for `when`'s
    *  full label — a CSS container query picks between the two (#769). */
   readonly whenNarrow = computed(() =>
     relativeTimeNarrow(this.publishedOrCreated(), this.language.lang()),
   );
+  protected readonly isRisingPost = injectIsRisingPost(this.entry);
   readonly unreadMark = computed(() => showsUnreadMark(this.entry(), this.story()));
 }

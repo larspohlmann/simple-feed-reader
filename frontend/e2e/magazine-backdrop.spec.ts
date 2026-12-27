@@ -99,10 +99,16 @@ test.describe('over a pure white picture', () => {
           await textAreaOf(card.locator('.body')),
         );
         const title = await contrastOverBrightest(card.locator('.title'), scrim);
-        const when = await contrastOverBrightest(card.locator('.when'), scrim);
+        const time = card.locator('.when');
+        const when = await contrastOverBrightest(time, scrim);
+        const plainColour = await time.evaluate((element) => getComputedStyle(element).color);
+        await time.evaluate((element) => element.classList.add('rising'));
+        await expect(time).not.toHaveCSS('color', plainColour);
+        const risingWhen = await contrastOverBrightest(time, scrim);
         const tick = await contrastOverBrightest(readTick.locator('app-icon'), scrim);
         expect(title, 'headline').toBeGreaterThanOrEqual(readable);
         expect(when, 'time').toBeGreaterThanOrEqual(readable);
+        expect(risingWhen, 'time of a rising post').toBeGreaterThanOrEqual(readable);
         expect(tick, 'active read tick').toBeGreaterThanOrEqual(visible);
 
         const label = card.locator('.pill .name');

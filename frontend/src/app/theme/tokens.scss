@@ -189,6 +189,10 @@
   --photo-ink: rgb(20 20 20);
   --on-media-scrim: rgb(255 255 255 / 92%);
   --on-photo-accent: color-mix(in srgb, var(--accent) 45%, var(--on-photo-ink));
+
+  /* The dark palette's amber at the photo text's own lightness: this is text, and a mix like the
+     accent's turns too dark to read once the light theme is dimmed (#3306). */
+  --on-photo-warning: oklch(from var(--on-photo-ink) l 0.11 79deg);
   --on-photo-focus-ring: 1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent);
 
   /* Row density, two named steps: every list/rail/picker row derives its
