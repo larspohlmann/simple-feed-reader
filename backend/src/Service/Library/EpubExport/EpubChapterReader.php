@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Library\EpubExport;
 
+use App\Entity\Entry;
+use App\Enum\FeedLanguage;
 use App\Repository\EntryListRow;
 use App\Service\Content\Reader\EntryArticleReader;
 use App\Service\Content\Reader\Model\ExtractionFailure;
@@ -38,14 +40,26 @@ final readonly class EpubChapterReader
             null => null,
         };
 
-        return $this->buildChapter($row, $note, $this->feedText->buildHtml($row->entry, $locale));
+        return $this->buildFeedTextChapter($row, $note, $locale);
     }
 
     public function readFeedText(EntryListRow $row, string $locale): EpubChapterModel
     {
         $note = $this->articleReader->hasPageToFetch($row->entry) ? EpubNote::Unreadable : null;
 
-        return $this->buildChapter($row, $note, $this->feedText->buildHtml($row->entry, $locale));
+        return $this->buildFeedTextChapter($row, $note, $locale);
+    }
+
+    private function buildFeedTextChapter(EntryListRow $row, ?EpubNote $note, string $locale): EpubChapterModel
+    {
+        $html = $this->feedText->buildHtml($row->entry, $locale, $this->resolveLanguage($row->entry));
+
+        return $this->buildChapter($row, $note, $html);
+    }
+
+    private function resolveLanguage(Entry $entry): ?FeedLanguage
+    {
+        return $entry->getText()->getLanguage() ?? $entry->getFeed()->getLanguage();
     }
 
     private function buildChapter(EntryListRow $row, ?EpubNote $note, string $html): EpubChapterModel
@@ -61,6 +75,7 @@ final readonly class EpubChapterReader
                 ?? AbsoluteHttpUrl::keepIfAbsolute($entry->getDiscussion()->url),
             $note,
             $html,
+            $this->resolveLanguage($entry),
         );
     }
 }

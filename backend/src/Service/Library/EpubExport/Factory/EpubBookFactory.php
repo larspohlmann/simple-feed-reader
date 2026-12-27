@@ -140,7 +140,8 @@ final readonly class EpubBookFactory
             $chapter->publishedAt,
             $chapter->url,
             $chapter->note,
-            $this->bodyConverter->convert($chapter->html, $imagePaths, $locale),
+            $this->bodyConverter->convert($chapter, $imagePaths, $locale),
+            $chapter->language,
         );
     }
 }

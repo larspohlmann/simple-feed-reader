@@ -1,0 +1,34 @@
+src/Enum/Support/BackedValues.php
+	tests/Repository/LinkCardRepositoryTest.php
+	tests/Service/Content/LinkCard/EntryLinksTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/LinkCardRepositoryTest.php
+	tests/Service/Content/LinkCard/EntryLinksTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+src/Service/Library/EpubExport/Model/EpubChapterModel.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Library/EpubExport/Support/KeptAttributes.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/CreateAdminCommandTest.php
+	tests/Command/RefreshFeedsCommandTest.php
+	tests/Entity/TrendingStoryCascadeTest.php
+	tests/Repository/ExistenceQueryTest.php
+	tests/Repository/TrendingEntryRepositoryTest.php
+	tests/Repository/TrendingStoryHistoryRepositoryTest.php
+	tests/Service/Curation/Recommendation/Scoring/ScoringPipelineTest.php
+	tests/Service/Foundation/UserChanges/UserChangesTest.php
+	tests/Service/Identity/OAuth/OAuthSignInTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Library/Label/LabelEditorTest.php
+	tests/Service/Library/ListCache/Contract/FilesystemListCacheContractTest.php
+	tests/Service/Library/Reading/EntryStateUpdaterTest.php
+	tests/Service/Library/Reading/NetworkExclusionsTest.php
+	tests/Service/Library/SavedListExport/SavedListWalkTest.php
+	tests/Service/Operations/Backup/Pass/RestoreLoadPassTest.php
+	tests/Service/Operations/Backup/RestoredEntryFinisherTest.php
+	tests/Service/Social/Social/OwnReplyDeletionTest.php

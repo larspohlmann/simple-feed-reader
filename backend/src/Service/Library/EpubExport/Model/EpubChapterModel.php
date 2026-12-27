@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\EpubExport\Model;
 
+use App\Enum\FeedLanguage;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 
 /** One article prepared for a book; its html is sanitised. */
@@ -20,6 +21,7 @@ final readonly class EpubChapterModel
         public ?string $url,
         public ?EpubNote $note,
         public string $html,
+        public ?FeedLanguage $language,
     ) {
     }
 
@@ -43,6 +45,7 @@ final readonly class EpubChapterModel
             $fields->text('url'),
             EpubNote::tryFrom($fields->text('note') ?? ''),
             $html,
+            FeedLanguage::tryFrom($fields->text('language') ?? ''),
         );
     }
 
@@ -56,6 +59,7 @@ final readonly class EpubChapterModel
             'url' => $this->url,
             'note' => $this->note?->value,
             'html' => $this->html,
+            'language' => $this->language?->value,
         ], \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

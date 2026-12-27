@@ -16,6 +16,7 @@ use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\User;
+use App\Enum\FeedLanguage;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\LinkCardRepository;
@@ -80,6 +81,7 @@ final class EpubChapterReaderTest extends DbTestCase
         $entry->getImage()->storePending(self::PICTURE, 800, 450);
         $entry->setMedia([new EntryMedium('https://example.com/second.jpg', 'image')], []);
         $this->pageHolds('<p>From the page</p>');
+        $this->feed->recordTraits($this->feed->getTraits()->withLanguage(FeedLanguage::German));
 
         $chapter = $this->chapters->read($this->findRow($entry), 'en');
 
@@ -91,6 +93,7 @@ final class EpubChapterReaderTest extends DbTestCase
         self::assertSame(self::PAGE, $chapter->url);
         self::assertEquals(new \DateTimeImmutable('2026-12-24 10:00:00'), $chapter->publishedAt);
         self::assertSame([self::PAGE], $this->extractor->calls);
+        self::assertSame(FeedLanguage::German, $chapter->language);
     }
 
     public function testAPaywalledPageGivesItsPreviewWithANote(): void
@@ -317,6 +320,48 @@ final class EpubChapterReaderTest extends DbTestCase
         yield 'Spanish' => ['es', 'Publicación citada'];
     }
 
+    public function testTheQuotationsLinkCarriesItsLanguageInAPostInAnotherOne(): void
+    {
+        $post = $this->persistPost();
+        $post->recordText(new EntryText(null, '<p>First</p>', FeedLanguage::English));
+        $post->shareQuotedPost($this->buildQuote(), null);
+
+        $html = $this->chapters->readFeedText($this->findRow($post), 'de')->html;
+
+        self::assertMatchesRegularExpression('~<p lang="de"><a [^>]+>Zitierter Beitrag</a></p></blockquote>~', $html);
+        self::assertSame(1, substr_count($html, 'lang='));
+    }
+
+    public function testTheQuotationsLinkCarriesItsLanguageInAPageThatFailedToLoad(): void
+    {
+        $this->feed->recordTraits($this->feed->getTraits()->withLanguage(FeedLanguage::English));
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::PAGE, ExtractionFailure::Fetch));
+        $entry = $this->persistArticle();
+        $entry->shareQuotedPost($this->buildQuote(), null);
+
+        self::assertStringContainsString('<p lang="de">', $this->chapters->read($this->findRow($entry), 'de')->html);
+    }
+
+    #[DataProvider('languagesWithoutADifference')]
+    public function testTheQuotationsLinkCarriesNoLanguageWithoutADifference(?FeedLanguage $language): void
+    {
+        $post = $this->persistPost();
+        $post->recordText(new EntryText(null, '<p>First</p>', $language));
+        $post->shareQuotedPost($this->buildQuote(), null);
+
+        $html = $this->chapters->readFeedText($this->findRow($post), 'de')->html;
+
+        self::assertStringContainsString('Zitierter Beitrag', $html);
+        self::assertStringNotContainsString('lang=', $html);
+    }
+
+    /** @return iterable<string, array{?FeedLanguage}> */
+    public static function languagesWithoutADifference(): iterable
+    {
+        yield 'the same' => [FeedLanguage::German];
+        yield 'unknown' => [null];
+    }
+
     public function testStylesAndScriptsDoNotReachTheChapter(): void
     {
         $post = $this->persistPost();
@@ -371,6 +416,28 @@ final class EpubChapterReaderTest extends DbTestCase
         self::assertSame($marked->requireId(), $states[0]->getEntry()->requireId());
         self::assertFalse($states[0]->isHidden());
         self::assertFalse($states[0]->isViewed());
+    }
+
+    public function testAChapterTakesItsFeedsLanguage(): void
+    {
+        $this->feed->recordTraits($this->feed->getTraits()->withLanguage(FeedLanguage::German));
+        $entry = $this->persistArticle();
+
+        self::assertSame(FeedLanguage::German, $this->chapters->readFeedText($this->findRow($entry), 'en')->language);
+    }
+
+    public function testAPostsOwnLanguageComesBeforeItsFeeds(): void
+    {
+        $this->feed->recordTraits($this->feed->getTraits()->withLanguage(FeedLanguage::German));
+        $post = $this->persistPost();
+        $post->recordText(new EntryText(null, '<p>First</p>', FeedLanguage::English));
+
+        self::assertSame(FeedLanguage::English, $this->chapters->readFeedText($this->findRow($post), 'de')->language);
+    }
+
+    public function testAChapterWithoutAKnownLanguageNamesNone(): void
+    {
+        self::assertNull($this->chapters->readFeedText($this->findRow($this->persistArticle()), 'en')->language);
     }
 
     private function assertFeedText(string $expected, Entry $entry): void

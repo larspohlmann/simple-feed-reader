@@ -96,6 +96,7 @@ final class EpubExportFilesTest extends TestCase
             null,
             null,
             '<p>Text</p>',
+            null,
         );
         self::assertNull($this->files->findChapter($export, 5));
 

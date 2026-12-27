@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\EpubExport;
 
+use App\Enum\FeedLanguage;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Media\Model\EmbedTargetModel;
 use App\Service\Library\EpubExport\EpubBodyConverter;
+use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -64,10 +66,10 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testOnlyTheKeptAttributesSurvive(): void
     {
         self::assertSame(
-            '<p lang="ar" dir="rtl" title="t">a</p><ol start="3"><li>b</li></ol>'
+            '<p xml:lang="ar" lang="ar" dir="rtl" title="t">a</p><ol start="3"><li>b</li></ol>'
             . '<table><tbody><tr><td colspan="2" rowspan="3">c</td></tr></tbody></table>',
             $this->convert(
-                '<p lang="ar" dir="rtl" title="t" class="x" id="y" style="z">a</p>'
+                '<p xml:lang="fr" lang="ar" dir="rtl" title="t" class="x" id="y" style="z">a</p>'
                 . '<ol start="3" type="a"><li>b</li></ol>'
                 . '<table width="1"><tr><td colspan="2" rowspan="3" start="1">c</td></tr></table>',
             ),
@@ -83,6 +85,44 @@ final class EpubBodyConverterTest extends KernelTestCase
                 . ' data-srcset="x 1w"></p>',
                 [self::PHOTO => 'images/1.jpg'],
             ),
+        );
+    }
+
+    public function testAnImageWithoutADescriptionHasAnEmptyOne(): void
+    {
+        self::assertSame(
+            '<p><img src="images/1.jpg" alt=""/></p>',
+            $this->convert('<p><img src="' . self::PHOTO . '"></p>', [self::PHOTO => 'images/1.jpg']),
+        );
+    }
+
+    public function testAPosterWithoutADescriptionLeavesTheLinkItsWord(): void
+    {
+        $xhtml = $this->convert(
+            '<a href="' . self::WATCH . '"><img src="' . self::POSTER . '"></a>',
+            [self::POSTER => 'images/2.jpg'],
+        );
+
+        self::assertStringContainsString('<img src="images/2.jpg" alt=""/><br/>Video</a>', $xhtml);
+    }
+
+    public function testAHeaderCellKeepsAKnownScope(): void
+    {
+        self::assertSame(
+            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th title="t">c</th><td>d</td>'
+            . '<th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></tbody></table>',
+            $this->convert(
+                '<table><tr><th scope="COL">a</th><th scope=" row ">b</th><th scope="banana" title="t">c</th>'
+                . '<td scope="row">d</td><th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></table>',
+            ),
+        );
+    }
+
+    public function testAHeaderCellThatIsRenamedLosesItsScope(): void
+    {
+        self::assertSame(
+            '<h3>' . str_repeat('<span class="line">', 4) . 'a' . str_repeat('</span>', 4) . '</h3>',
+            $this->convert('<h3><table><tr><th scope="col">a</th></tr></table></h3>'),
         );
     }
 
@@ -119,7 +159,7 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testAHolderWithAnotherImageStays(): void
     {
         self::assertSame(
-            '<figure><img src="images/1.jpg"/></figure>',
+            '<figure><img src="images/1.jpg" alt=""/></figure>',
             $this->convert(
                 '<figure><img src="' . self::PHOTO . '"><img src="/relative.jpg"></figure>',
                 [self::PHOTO => 'images/1.jpg'],
@@ -200,7 +240,7 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testTheMediaWordIsInTheGivenLanguage(string $locale, string $video, string $audio): void
     {
         $xhtml = $this->converter()->convert(
-            '<video src="https://v.example/a"></video><audio src="https://v.example/b"></audio>',
+            $this->buildChapter('<video src="https://v.example/a"></video><audio src="https://v.example/b"></audio>'),
             [],
             $locale,
         );
@@ -219,6 +259,30 @@ final class EpubBodyConverterTest extends KernelTestCase
         yield 'de' => ['de', 'Video', 'Audio'];
         yield 'fr' => ['fr', 'Vidéo', 'Audio'];
         yield 'es' => ['es', 'Vídeo', 'Audio'];
+    }
+
+    public function testTheMediaWordCarriesItsLanguageInAnArticleInAnotherOne(): void
+    {
+        $embed = '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>'
+            . '<span xml:lang="fr" lang="fr">Vidéo</span></a></p>';
+
+        self::assertSame(
+            '<p><a href="https://v.example/a"><span xml:lang="fr" lang="fr">Vidéo</span></a></p>'
+            . '<p>b<span class="line"><a href="https://v.example/b"><span xml:lang="fr" lang="fr">Audio</span></a>'
+            . '</span></p>' . $embed . $embed,
+            $this->convertMediaForAFrenchAccount(FeedLanguage::English),
+        );
+    }
+
+    public function testTheMediaWordCarriesNoLanguageInAnArticleInTheAccountLanguage(): void
+    {
+        $embed = '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>Vidéo</a></p>';
+
+        self::assertSame(
+            '<p><a href="https://v.example/a">Vidéo</a></p>'
+            . '<p>b<span class="line"><a href="https://v.example/b">Audio</a></span></p>' . $embed . $embed,
+            $this->convertMediaForAFrenchAccount(FeedLanguage::French),
+        );
     }
 
     public function testAnEmbeddedVideoLinksItsPageBelowItsPoster(): void
@@ -299,7 +363,7 @@ final class EpubBodyConverterTest extends KernelTestCase
     public static function captions(): iterable
     {
         $image = '<img src="' . self::PHOTO . '">';
-        $kept = '<img src="images/1.jpg"/>';
+        $kept = '<img src="images/1.jpg" alt=""/>';
 
         yield 'last' => [
             '<figure>' . $image . "<figcaption>C</figcaption>\n</figure>",
@@ -327,7 +391,7 @@ final class EpubBodyConverterTest extends KernelTestCase
         ];
         yield 'deeper in the figure' => [
             '<figure><div>' . $image . '<figcaption lang="en">C</figcaption></div></figure>',
-            '<figure><div>' . $kept . '<div lang="en" class="caption">C</div></div></figure>',
+            '<figure><div>' . $kept . '<div xml:lang="en" lang="en" class="caption">C</div></div></figure>',
         ];
         yield 'in an inline element that goes' => [
             '<figure><span><p>a</p><figcaption>C</figcaption>d</span></figure>',
@@ -378,7 +442,7 @@ final class EpubBodyConverterTest extends KernelTestCase
         ];
         yield 'an image' => [
             '<ul><img src="' . self::PHOTO . '"></ul>',
-            '<ul><li><img src="images/1.jpg"/></li></ul>',
+            '<ul><li><img src="images/1.jpg" alt=""/></li></ul>',
         ];
         yield 'nothing to read' => [
             "<ul><p></p>\n<li>a</li><p>&nbsp;</p><br><p><img src=\"/gone.jpg\"></p></ul>",
@@ -499,7 +563,7 @@ final class EpubBodyConverterTest extends KernelTestCase
         ];
         yield 'a table in a paragraph' => [
             'a <p lang="en">b<table><tr><td>c</td></tr></table>d</p>e',
-            'a <div lang="en">b<table><tbody><tr><td>c</td></tr></tbody></table>d</div>e',
+            'a <div xml:lang="en" lang="en">b<table><tbody><tr><td>c</td></tr></tbody></table>d</div>e',
         ];
         yield 'a table in a line of a paragraph' => [
             '<p>a<span>b<table><tr><td>c</td></tr></table></span></p>d',
@@ -524,8 +588,8 @@ final class EpubBodyConverterTest extends KernelTestCase
         ];
         yield 'a table in preformatted text' => [
             '<pre lang="en"><b><table><tr><td><pre>1</pre></td><td><pre>a  b</pre></td></tr></table></b></pre>',
-            '<div lang="en" class="pre"><table><tbody><tr><td><pre>1</pre></td><td><pre>a  b</pre></td></tr></tbody>'
-            . '</table></div>',
+            '<div xml:lang="en" lang="en" class="pre"><table><tbody><tr><td><pre>1</pre></td><td><pre>a  b</pre></td>'
+            . '</tr></tbody></table></div>',
         ];
     }
 
@@ -589,10 +653,35 @@ final class EpubBodyConverterTest extends KernelTestCase
     /** @param array<string, string> $imagePaths */
     private function convert(string $html, array $imagePaths = []): string
     {
-        $xhtml = $this->converter()->convert($html, $imagePaths, 'en');
+        $xhtml = $this->converter()->convert($this->buildChapter($html), $imagePaths, 'en');
         \Dom\XMLDocument::createFromString('<body xmlns="http://www.w3.org/1999/xhtml">' . $xhtml . '</body>');
 
         return $xhtml;
+    }
+
+    private function buildChapter(string $html, ?FeedLanguage $language = null): EpubChapterModel
+    {
+        return new EpubChapterModel(
+            'Title',
+            'Feed',
+            null,
+            new \DateTimeImmutable('2026-12-24'),
+            null,
+            null,
+            $html,
+            $language,
+        );
+    }
+
+    private function convertMediaForAFrenchAccount(FeedLanguage $articleLanguage): string
+    {
+        $chapter = $this->buildChapter(
+            '<video src="https://v.example/a"></video><p>b<audio src="https://v.example/b"></audio></p>'
+            . $this->buildEmbed(self::WATCH) . $this->buildEmbed(self::WATCH),
+            $articleLanguage,
+        );
+
+        return $this->converter()->convert($chapter, [self::POSTER => 'images/1.jpg'], 'fr');
     }
 
     private function buildEmbed(string $url, ?string $posterUrl = null): string

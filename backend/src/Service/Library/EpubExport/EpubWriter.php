@@ -65,10 +65,12 @@ final readonly class EpubWriter
     private function renderTexts(EpubBookModel $book): iterable
     {
         $sections = $this->buildContents($book);
+        $locale = XmlText::clean($book->locale);
         $context = [
             'identifier' => XmlText::clean($book->identifier),
             'title' => XmlText::clean($book->title),
-            'locale' => XmlText::clean($book->locale),
+            'locale' => $locale,
+            'languages' => $this->collectLanguages($locale, $sections),
             'modified' => $book->modifiedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'sections' => $sections,
             'images' => $book->images,
@@ -101,16 +103,22 @@ final readonly class EpubWriter
         $sections = [];
         $articleNumber = 0;
         foreach ($book->sections as $section) {
-            $feedTitle = $this->buildFeedTitle($section, $book->locale);
+            $givenFeedTitle = $this->findFeedTitle($section);
+            $feedTitle = $givenFeedTitle
+                ?? $this->translator->trans('untitled_feed', domain: 'epub', locale: $book->locale);
             $articles = [];
             foreach ($section->articles as $article) {
                 $id = sprintf('article-%03d', ++$articleNumber);
-                $articles[] = [
+                $language = $article->language->value ?? $book->locale;
+                $articles[] = $this->nameUntitledArticle([
                     'id' => $id,
                     'file' => $id . '.xhtml',
                     'playOrder' => (string) $articleNumber,
+                    'language' => $language,
+                    'titleLanguage' => $language,
+                    'feedLanguage' => $givenFeedTitle === null ? $book->locale : $language,
                     ...$this->buildArticle($article, $feedTitle, $dateFormatter),
-                ];
+                ], $book->locale);
             }
             $sections[] = [
                 'file' => $articles[0]['file'],
@@ -123,11 +131,42 @@ final readonly class EpubWriter
         return $sections;
     }
 
-    private function buildFeedTitle(EpubSectionModel $section, string $locale): string
+    /**
+     * @param list<array{articles: list<array<string, string>>}> $sections
+     *
+     * @return list<string>
+     */
+    private function collectLanguages(string $locale, array $sections): array
+    {
+        $languages = [$locale];
+        foreach ($sections as $section) {
+            $languages = [...$languages, ...array_column($section['articles'], 'language')];
+        }
+
+        return array_values(array_unique($languages));
+    }
+
+    private function findFeedTitle(EpubSectionModel $section): ?string
     {
         $title = trim(XmlText::clean($section->feedTitle));
 
-        return $title !== '' ? $title : $this->translator->trans('untitled_feed', domain: 'epub', locale: $locale);
+        return $title === '' ? null : $title;
+    }
+
+    /**
+     * @param array<string, string> $article
+     *
+     * @return array<string, string>
+     */
+    private function nameUntitledArticle(array $article, string $locale): array
+    {
+        if ($article['title'] !== '') {
+            return $article;
+        }
+
+        $name = $article['author'] !== '' ? $article['author'] : $article['feed'];
+
+        return [...$article, 'title' => $name . ' – ' . $article['date'], 'titleLanguage' => $locale];
     }
 
     /** @return array<string, string> */
@@ -136,16 +175,13 @@ final readonly class EpubWriter
         string $feedTitle,
         \IntlDateFormatter $dateFormatter,
     ): array {
-        $title = trim(XmlText::clean($article->title));
-        $author = trim(XmlText::clean($article->author ?? ''));
-        $date = (string) $dateFormatter->format($article->publishedAt);
         $url = AbsoluteHttpUrl::keepIfAbsolute(XmlText::clean($article->url ?? ''));
 
         return [
-            'title' => $title !== '' ? $title : ($author !== '' ? $author : $feedTitle) . ' – ' . $date,
+            'title' => trim(XmlText::clean($article->title)),
             'feed' => $feedTitle,
-            'author' => $author,
-            'date' => $date,
+            'author' => trim(XmlText::clean($article->author ?? '')),
+            'date' => (string) $dateFormatter->format($article->publishedAt),
             'url' => $url === null ? '' : (AddressAttribute::buildUri($url) ?? ''),
             'note' => $article->note->value ?? '',
             'body' => $article->bodyXhtml,

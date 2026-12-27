@@ -9,6 +9,7 @@ use App\Entity\EntryMedium;
 use App\Entity\EntryText;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
+use App\Enum\FeedLanguage;
 use App\Repository\LinkCardRepository;
 use App\Repository\ThreadChainRepository;
 use App\Service\Content\Reader\OriginalHeroResolver;
@@ -32,7 +33,7 @@ final readonly class EpubFeedTextComposer
     ) {
     }
 
-    public function buildHtml(Entry $entry, string $locale): string
+    public function buildHtml(Entry $entry, string $locale, ?FeedLanguage $language): string
     {
         $html = $this->buildHero($entry) . $this->buildBody($entry->getText());
         if ($entry->isTitleDerived()) {
@@ -40,7 +41,7 @@ final readonly class EpubFeedTextComposer
         }
         $quote = $entry->getQuotedPost();
         if ($quote !== null) {
-            $html .= $this->buildQuotation($quote, $locale);
+            $html .= $this->buildQuotation($quote, $locale, $language);
         }
         $entryId = $entry->requireId();
         foreach ($this->linkCards->contentsByEntryIds([$entryId])[$entryId] ?? [] as $card) {
@@ -72,13 +73,15 @@ final readonly class EpubFeedTextComposer
         return $html;
     }
 
-    private function buildQuotation(QuotedPostContent $quote, string $locale): string
+    private function buildQuotation(QuotedPostContent $quote, string $locale, ?FeedLanguage $language): string
     {
         $text = $this->buildParagraph($quote->authorName) . $this->buildParagraph($quote->text);
         $post = $this->appendLinkCard($this->appendMedia($text, $quote->media), $quote->linkCard);
         $words = $this->translator->trans('quoted_post', domain: 'epub', locale: $locale);
+        $isForeign = $language !== null && $language->value !== $locale;
+        $paragraph = $isForeign ? sprintf('<p lang="%s">', HtmlEscape::text($locale)) : '<p>';
 
-        return '<blockquote>' . $post . $this->buildLink($quote->url, $words) . '</blockquote>';
+        return '<blockquote>' . $post . $paragraph . HtmlAnchor::to($quote->url, $words) . '</p></blockquote>';
     }
 
     private function appendLinkCard(string $html, ?LinkCardContent $card): string
@@ -87,12 +90,9 @@ final readonly class EpubFeedTextComposer
             return $html;
         }
 
-        return $html . $this->buildLink($card->url, trim($card->title) === '' ? $card->url : $card->title);
-    }
+        $words = trim($card->title) === '' ? $card->url : $card->title;
 
-    private function buildLink(string $address, string $text): string
-    {
-        return '<p>' . HtmlAnchor::to($address, $text) . '</p>';
+        return $html . '<p>' . HtmlAnchor::to($card->url, $words) . '</p>';
     }
 
     private function buildParagraph(string $text): string

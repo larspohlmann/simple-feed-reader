@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\EpubExport\Pass;
 
+use App\Service\Library\EpubExport\Support\KeptAttributes;
 use Dom\Element;
 use Dom\Node;
 use Dom\XMLDocument;
@@ -113,7 +114,7 @@ final readonly class EpubPlacementPass
 
     private function rename(Element $element, string $name): void
     {
-        foreach (EpubBodyPass::KEPT_ATTRIBUTES[$element->localName] ?? [] as $attribute) {
+        foreach (KeptAttributes::listOwnAttributes($element->localName) as $attribute) {
             $element->removeAttribute($attribute);
         }
         $element->rename(null, $name);
