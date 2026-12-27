@@ -86,6 +86,35 @@ final class EpubBodyConverterTest extends KernelTestCase
         );
     }
 
+    public function testAnImageWithoutADescriptionHasAnEmptyOne(): void
+    {
+        self::assertSame(
+            '<p><img src="images/1.jpg" alt=""/></p>',
+            $this->convert('<p><img src="' . self::PHOTO . '"></p>', [self::PHOTO => 'images/1.jpg']),
+        );
+    }
+
+    public function testAPosterWithoutADescriptionLeavesTheLinkItsWord(): void
+    {
+        $xhtml = $this->convert(
+            '<a href="' . self::WATCH . '"><img src="' . self::POSTER . '"></a>',
+            [self::POSTER => 'images/2.jpg'],
+        );
+
+        self::assertStringContainsString('<img src="images/2.jpg" alt=""/><br/>Video</a>', $xhtml);
+    }
+
+    public function testAHeaderCellKeepsAKnownScope(): void
+    {
+        self::assertSame(
+            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th>c</th><td>d</td></tr></tbody></table>',
+            $this->convert(
+                '<table><tr><th scope="COL">a</th><th scope=" row ">b</th><th scope="banana">c</th>'
+                . '<td scope="row">d</td></tr></table>',
+            ),
+        );
+    }
+
     #[DataProvider('emptiedByADroppedImage')]
     public function testWhatAnImageLeavesEmptyGoesWithIt(string $html, string $expected): void
     {
@@ -119,7 +148,7 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testAHolderWithAnotherImageStays(): void
     {
         self::assertSame(
-            '<figure><img src="images/1.jpg"/></figure>',
+            '<figure><img src="images/1.jpg" alt=""/></figure>',
             $this->convert(
                 '<figure><img src="' . self::PHOTO . '"><img src="/relative.jpg"></figure>',
                 [self::PHOTO => 'images/1.jpg'],
@@ -299,7 +328,7 @@ final class EpubBodyConverterTest extends KernelTestCase
     public static function captions(): iterable
     {
         $image = '<img src="' . self::PHOTO . '">';
-        $kept = '<img src="images/1.jpg"/>';
+        $kept = '<img src="images/1.jpg" alt=""/>';
 
         yield 'last' => [
             '<figure>' . $image . "<figcaption>C</figcaption>\n</figure>",
@@ -378,7 +407,7 @@ final class EpubBodyConverterTest extends KernelTestCase
         ];
         yield 'an image' => [
             '<ul><img src="' . self::PHOTO . '"></ul>',
-            '<ul><li><img src="images/1.jpg"/></li></ul>',
+            '<ul><li><img src="images/1.jpg" alt=""/></li></ul>',
         ];
         yield 'nothing to read' => [
             "<ul><p></p>\n<li>a</li><p>&nbsp;</p><br><p><img src=\"/gone.jpg\"></p></ul>",

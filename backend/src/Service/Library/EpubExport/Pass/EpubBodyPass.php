@@ -6,6 +6,7 @@ namespace App\Service\Library\EpubExport\Pass;
 
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Library\EpubExport\Support\AddressAttribute;
+use App\Service\Library\EpubExport\Support\KeptAttributes;
 use App\Service\Library\EpubExport\Support\XmlText;
 use Dom\Element;
 use Dom\Node;
@@ -24,17 +25,6 @@ final class EpubBodyPass
         'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'span', 'div', 'q', 'cite', 'abbr', 'del',
         'ins', 'kbd', 'samp', 'var',
     ];
-
-    private const array CELL_ATTRIBUTES = ['colspan', 'rowspan'];
-
-    public const array KEPT_ATTRIBUTES = [
-        'img' => ['alt'],
-        'ol' => ['start'],
-        'th' => self::CELL_ATTRIBUTES,
-        'td' => self::CELL_ATTRIBUTES,
-    ];
-
-    private const array GLOBAL_ATTRIBUTES = ['lang', 'dir', 'title'];
 
     private const array REMOVED_WHEN_EMPTIED = ['figure', 'a', 'p', 'div', 'span'];
 
@@ -147,12 +137,8 @@ final class EpubBodyPass
 
     private function copyAttributes(Element $source, Element $copy): void
     {
-        $ownAttributes = self::KEPT_ATTRIBUTES[$copy->localName] ?? [];
-        foreach ([...$ownAttributes, ...self::GLOBAL_ATTRIBUTES] as $attribute) {
-            $value = $source->getAttribute($attribute);
-            if ($value !== null) {
-                $copy->setAttribute($attribute, XmlText::clean($value));
-            }
+        foreach (KeptAttributes::read($source, $copy->localName) as $attribute => $value) {
+            $copy->setAttribute($attribute, $value);
         }
     }
 
@@ -177,6 +163,7 @@ final class EpubBodyPass
 
         $image = $this->appendElement($target, 'img');
         $image->setAttribute('src', $path);
+        $image->setAttribute('alt', '');
         $this->copyAttributes($source, $image);
     }
 
