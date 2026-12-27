@@ -421,6 +421,9 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
                 'synopsis' => 'The dockers have stopped work.',
                 'outletCount' => $this->page($story)['outletCount'],
                 'shareCount' => $this->page($story)['shareCount'],
+                'rising' => false,
+                'newSourceCount' => 2,
+                'newSourcesSince' => '2031-05-14T08:00:00+00:00',
                 'memberCount' => $this->page($story)['memberCount'],
                 'followed' => true,
                 'createdAt' => '2031-05-13T08:00:00+00:00',
@@ -538,6 +541,58 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         $page = $this->page($story);
 
         self::assertSame([3, 1], [$page['outletCount'], $page['shareCount']]);
+    }
+
+    public function testThePageOfARisingStoryCountsItsNewSources(): void
+    {
+        $reader = $this->signInAsOwner('story-list-rising@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
+            [$this->fixtures->entry($alpha, 'At the rise', '2031-05-14 08:00:00'), 'alpha.example'],
+            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
+            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
+        ]);
+
+        self::assertSame(
+            ['rising' => true, 'newSourceCount' => 3, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
+            self::riseOf($this->page($story)['story']),
+        );
+    }
+
+    public function testAStoryWithoutThreeNewSourcesIsNotRising(): void
+    {
+        $reader = $this->signInAsOwner('story-list-not-rising@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
+            [$this->fixtures->entry($alpha, 'Before the rise', '2031-05-14 07:59:00'), 'alpha.example'],
+            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
+            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
+        ]);
+
+        self::assertSame(
+            ['rising' => false, 'newSourceCount' => 2, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
+            self::riseOf($this->page($story)['story']),
+        );
+    }
+
+    public function testTheStoryPageAndTheTrendingListAgreeOnTheRise(): void
+    {
+        $reader = $this->signInAsOwner('story-list-rise-agrees@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $story = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $this->fixtures->entry($alpha, 'Back again', '2031-05-14 09:00:00'),
+            $this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'),
+            $this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'),
+        );
+        $outOfTheDayWindow = $this->fixtures->entry($alpha, 'Two days ago', '2031-05-12 08:00:00');
+        $this->fixtures->join($story, '2031-05-12 09:00:00', $outOfTheDayWindow);
+
+        $rise = self::riseOf($this->page($story)['story']);
+
+        self::assertSame(3, $rise['newSourceCount']);
+        self::assertSame(self::riseOf($this->onlyTrendingStoryOfTheDay()), $rise);
     }
 
     public function testACollapsedArticleCountsOnce(): void
@@ -748,6 +803,32 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return $this->payload($this->client);
+    }
+
+    private function onlyTrendingStoryOfTheDay(): mixed
+    {
+        $this->client->request('GET', '/api/trending?window=day');
+        self::assertResponseIsSuccessful();
+        $stories = $this->payload($this->client)['stories'];
+        self::assertIsArray($stories);
+        self::assertCount(1, $stories);
+
+        return $stories[0];
+    }
+
+    /** @return array{rising: mixed, newSourceCount: mixed, newSourcesSince: mixed} */
+    private static function riseOf(mixed $card): array
+    {
+        self::assertIsArray($card);
+        self::assertArrayHasKey('rising', $card);
+        self::assertArrayHasKey('newSourceCount', $card);
+        self::assertArrayHasKey('newSourcesSince', $card);
+
+        return [
+            'rising' => $card['rising'],
+            'newSourceCount' => $card['newSourceCount'],
+            'newSourcesSince' => $card['newSourcesSince'],
+        ];
     }
 
     /**

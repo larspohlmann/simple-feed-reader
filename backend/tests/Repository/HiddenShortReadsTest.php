@@ -256,7 +256,8 @@ final class HiddenShortReadsTest extends DbTestCase
             static fn (User $user): array => self::collectRowIds($members->listMembers($buildQuery($user))),
         );
         $this->assertOnlyTheHidingReaderCountsOneLess(
-            static fn (User $user): int => $members->countSourcesAndShares($buildQuery($user))->outletCount,
+            static fn (User $user): int => $members
+                ->countSourcesAndShares($buildQuery($user), new \DateTimeImmutable(self::AT))->outletCount,
         );
     }
 

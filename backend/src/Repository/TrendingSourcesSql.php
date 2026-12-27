@@ -43,6 +43,12 @@ final class TrendingSourcesSql
         return self::buildSources(self::BEFORE_THE_RISE);
     }
 
+    /** The sources with no member older than `:risingSince`. */
+    public static function newSources(): string
+    {
+        return '(' . self::sources() . ' - ' . self::settledSources() . ')';
+    }
+
     public static function articleSites(): string
     {
         return self::buildArticleSites('');

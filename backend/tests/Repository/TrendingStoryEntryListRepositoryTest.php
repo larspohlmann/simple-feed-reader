@@ -19,7 +19,9 @@ use App\Repository\EntryListRow;
 use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
+use App\Service\Curation\Trending\Model\StorySourcesModel;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
@@ -33,6 +35,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
     private const string ARTICLE = 'https://news.example/article';
     private const string POST = 'https://social.example/@poster/1';
     private const string OTHER_POST = 'https://social.example/@other/1';
+    private const string RISING_SINCE = '2031-05-14 08:30:00';
 
     private TrendingFixtures $fixtures;
     private TrendingStoryEntryListRepository $entries;
@@ -435,9 +438,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
             $fixtures->entry($fixtures->feed('gamma'), 'Joined late', '2031-05-14 10:30:00'),
         );
 
-        $sources = $this->entries->countSourcesAndShares(
-            new TrendingStoryListQuery($reader->requireId(), $story->requireId()),
-        );
+        $sources = $this->countSources($reader, $story);
 
         self::assertSame([5, 2], [$sources->outletCount, $sources->shareCount]);
     }
@@ -452,14 +453,12 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
             [$fixtures->entry($fixtures->feed('paper'), 'Article', '2031-05-14 08:00:00'), 'other-paper.de'],
         ]);
 
-        $sources = $this->entries->countSourcesAndShares(
-            new TrendingStoryListQuery($reader->requireId(), $story->requireId()),
-        );
+        $sources = $this->countSources($reader, $story);
 
         self::assertSame([2, 0], [$sources->outletCount, $sources->shareCount]);
     }
 
-    public function testAnUnplacedEarlierCopyOfAnArticleLeavesTheLaterCopyUncounted(): void
+    public function testAnUnplacedEarlierCopyOfAnArticleHidesTheLaterCopyFromTheSourcesOnly(): void
     {
         $reader = $this->fixtures->reader('story-entry-list-sources-copy@example.com');
         $fixtures = $this->fixtures->ownedBy($reader);
@@ -473,11 +472,56 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         );
         $fixtures->join($story, '2031-05-14 11:00:00', $earlier);
 
-        $sources = $this->entries->countSourcesAndShares(
-            new TrendingStoryListQuery($reader->requireId(), $story->requireId()),
-        );
+        $sources = $this->countSources($reader, $story);
 
         self::assertSame([2, 0], [$sources->outletCount, $sources->shareCount]);
+        self::assertSame(2, $sources->newSources->count);
+    }
+
+    public function testAStorysNewSourcesAreThoseFirstPlacedInTheDayWindowSinceTheRise(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-new-sources@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $settled = $fixtures->feed('settled');
+        $story = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $fixtures->entry($fixtures->feed('at-the-rise'), 'New', self::RISING_SINCE),
+            $fixtures->entry($fixtures->feed('after-the-rise'), 'New', '2031-05-14 09:00:00'),
+            $fixtures->entry($settled, 'Before', '2031-05-14 08:29:59'),
+            $fixtures->entry($settled, 'Again', '2031-05-14 09:00:00'),
+        );
+        $unplaced = $fixtures->entry($fixtures->feed('unplaced'), 'Unplaced', '2031-05-14 09:30:00');
+        $inTheWeekOnly = $fixtures->entry($fixtures->feed('week'), 'Week', '2031-05-14 09:30:00');
+        $fixtures->join($story, '2031-05-14 10:00:00', $unplaced, $inTheWeekOnly);
+        $fixtures->place(TrendingWindow::Week, $story, $inTheWeekOnly);
+
+        self::assertEquals(
+            new NewSourcesModel(2, new \DateTimeImmutable(self::RISING_SINCE)),
+            $this->countSources($reader, $story)->newSources,
+        );
+    }
+
+    public function testCopiesOfOneArticleAreOneNewSource(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-new-sources-copies@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $story = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $fixtures->article($fixtures->feed('alpha'), 'Copy', '2031-05-14 09:00:00', self::ARTICLE),
+            $fixtures->article($fixtures->feed('beta'), 'Copy', '2031-05-14 09:00:00', self::ARTICLE),
+        );
+
+        self::assertSame(1, $this->countSources($reader, $story)->newSources->count);
+    }
+
+    private function countSources(User $reader, TrendingStory $story): StorySourcesModel
+    {
+        return $this->entries->countSourcesAndShares(
+            new TrendingStoryListQuery($reader->requireId(), $story->requireId()),
+            new \DateTimeImmutable(self::RISING_SINCE),
+        );
     }
 
     private function storyIn(TrendingFixtures $fixtures, Feed $feed): TrendingStory

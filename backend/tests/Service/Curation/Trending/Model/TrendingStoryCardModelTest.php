@@ -12,6 +12,7 @@ use App\Repository\EntryListRow;
 use App\Repository\EntryListRowEnrichment;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
@@ -134,8 +135,7 @@ final class TrendingStoryCardModelTest extends DbTestCase
     {
         $article = $this->outletRow('outlet', '2031-05-14 08:00:00', self::ARTICLE);
         $post = $this->linkShare('ann', '2031-05-14 10:00:00', null, self::ARTICLE);
-        $lifespan = self::lifespan();
-        $ranked = (new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), $lifespan))
+        $ranked = self::rankedStory(7, outletCount: 3)
             ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'))
             ->withMemberCount(24);
 
@@ -148,23 +148,14 @@ final class TrendingStoryCardModelTest extends DbTestCase
         self::assertSame(1, $face->sources->shareCount);
         self::assertSame(24, $face->memberCount);
         self::assertTrue($face->followed);
-        self::assertSame($lifespan, $face->lifespan);
+        self::assertSame($ranked->newSources, $face->sources->newSources);
+        self::assertSame($ranked->lifespan, $face->lifespan);
     }
 
     /** @param non-empty-list<ShownRowModel> $rows */
     private static function cardOf(array $rows): TrendingStoryCardModel
     {
-        return TrendingStoryCardModel::fromRows(
-            $rows,
-            new RankedStoryModel(
-                1,
-                \count($rows),
-                new \DateTimeImmutable('2031-05-14 10:00:00'),
-                self::lifespan(),
-            ),
-            false,
-            false,
-        );
+        return TrendingStoryCardModel::fromRows($rows, self::rankedStory(1, \count($rows)), false, false);
     }
 
     private function outletRow(string $outlet, string $effectiveDate, string $articleKey): ShownRowModel
@@ -262,11 +253,17 @@ final class TrendingStoryCardModelTest extends DbTestCase
         );
     }
 
-    private static function lifespan(): StoryLifespanModel
+    private static function rankedStory(int $storyId, int $outletCount): RankedStoryModel
     {
-        return new StoryLifespanModel(
-            new \DateTimeImmutable('2031-05-14 08:00:00'),
+        return new RankedStoryModel(
+            $storyId,
+            $outletCount,
             new \DateTimeImmutable('2031-05-14 10:00:00'),
+            new StoryLifespanModel(
+                new \DateTimeImmutable('2031-05-14 08:00:00'),
+                new \DateTimeImmutable('2031-05-14 10:00:00'),
+            ),
+            new NewSourcesModel(3, new \DateTimeImmutable('2031-05-14 08:00:00')),
         );
     }
 }

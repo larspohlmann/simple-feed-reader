@@ -35,6 +35,8 @@ final class ContinuationTrendingReadsTest extends DbTestCase
 {
     private const string AT = '2031-05-14 12:00:00';
 
+    private const string RISING_SINCE = '2031-05-14 08:30:00';
+
     private const string SHARED_ARTICLE = 'https://hafen.example.com/streik';
 
     private TrendingFixtures $fixtures;
@@ -90,7 +92,9 @@ final class ContinuationTrendingReadsTest extends DbTestCase
             [$query->storyId => 2],
             $this->entries()->countMembersByStory($query->userId, [$query->storyId]),
         );
-        self::assertSame(2, $this->entries()->countSourcesAndShares($query)->outletCount);
+        $sources = $this->entries()->countSourcesAndShares($query, new \DateTimeImmutable(self::RISING_SINCE));
+        self::assertSame(2, $sources->outletCount);
+        self::assertSame(2, $sources->newSources->count);
         self::assertSame($expected, $unread);
         self::assertSame(
             [$query->storyId => $expected],
@@ -202,7 +206,10 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         $query = $this->queryFor($story);
 
         self::assertSame($this->sortedIds([$this->alpha, $delta]), $this->listedIds($query));
-        self::assertSame(2, $this->entries()->countSourcesAndShares($query)->outletCount);
+        self::assertSame(
+            2,
+            $this->entries()->countSourcesAndShares($query, new \DateTimeImmutable(self::RISING_SINCE))->outletCount,
+        );
         self::assertEquals(
             [$delta->requireId() => new \DateTimeImmutable('2031-05-14 10:00:00')],
             $this->entries()->joinedAtByEntry($query, [$delta->requireId()]),

@@ -8,6 +8,7 @@ use App\Entity\TrendingStory;
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\ShownEntriesModel;
@@ -90,7 +91,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
-                (int) $row['new_sources'],
+                new NewSourcesModel((int) $row['new_sources'], $reader->risingSince),
             ),
             $rows,
         );

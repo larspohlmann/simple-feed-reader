@@ -21,6 +21,7 @@ use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\ShorterWindowStoriesModel;
@@ -145,7 +146,10 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         ]);
 
         self::assertTrue($this->ranked()[0]->isRising());
-        self::assertSame(3, $this->ranked()[0]->newSourceCount);
+        self::assertEquals(
+            new NewSourcesModel(3, new \DateTimeImmutable(self::RISING_SINCE)),
+            $this->ranked()[0]->newSources,
+        );
     }
 
     public function testAMemberAtTheCutoffIsNew(): void
@@ -185,7 +189,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$beta, 'beta.example', self::SINCE_THE_RISE],
         ]);
 
-        self::assertSame(0, $this->ranked()[0]->newSourceCount);
+        self::assertSame(0, $this->ranked()[0]->newSources->count);
     }
 
     public function testTimelineCopiesOfOnePostAreOneNewSource(): void
@@ -216,7 +220,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             ...$this->copiesAt(self::SINCE_THE_RISE, self::SAME_POSTERS_OTHER_POST, 'shared.example', 'discover'),
         ]);
 
-        self::assertSame(2, $this->ranked()[0]->newSourceCount);
+        self::assertSame(2, $this->ranked()[0]->newSources->count);
         self::assertFalse($this->ranked()[0]->isRising());
     }
 

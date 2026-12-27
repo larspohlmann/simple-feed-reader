@@ -23,6 +23,7 @@ use App\Service\Curation\Trending\Model\FollowedStoryModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
+use App\Service\Curation\Trending\Model\StorySourcesModel;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
@@ -41,6 +42,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     use NamesLabels;
 
     private const string AT = '2031-05-14 12:00:00';
+    private const string RISING_SINCE = '2031-05-14 08:30:00';
 
     private TrendingFixtures $fixtures;
 
@@ -155,7 +157,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         $this->muteEntry($other, $this->members[2], $this->persistRule($other, RuleConditionKind::Words, 'hamburg'));
 
         self::assertSame([[$story->requireId(), 3]], $this->ranked());
-        self::assertSame(3, $this->entries()->countSourcesAndShares($this->queryFor($story))->outletCount);
+        self::assertSame(3, $this->countSources($story)->outletCount);
     }
 
     public function testTheStoryListAndTallyHideMutedMembers(): void
@@ -186,7 +188,9 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->rule);
 
-        self::assertSame(2, $this->entries()->countSourcesAndShares($this->queryFor($story))->outletCount);
+        $sources = $this->countSources($story);
+        self::assertSame(2, $sources->outletCount);
+        self::assertSame(2, $sources->newSources->count);
     }
 
     public function testMarkingTheStoryReadLeavesAMutedMemberUnread(): void
@@ -314,6 +318,14 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         return array_map(
             static fn (StoryHeadlineModel $headline): string => $headline->headline,
             $stories->findMemberHeadlines($story->requireId(), 12),
+        );
+    }
+
+    private function countSources(TrendingStory $story): StorySourcesModel
+    {
+        return $this->entries()->countSourcesAndShares(
+            $this->queryFor($story),
+            new \DateTimeImmutable(self::RISING_SINCE),
         );
     }
 

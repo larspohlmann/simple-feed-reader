@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending\Model;
 
-use App\Enum\TrendingWindow;
-
 final readonly class RankedStoryModel
 {
     /** @param int $outletCount article sites plus sharing accounts */
@@ -14,7 +12,7 @@ final readonly class RankedStoryModel
         public int $outletCount,
         public \DateTimeImmutable $lastSeen,
         public StoryLifespanModel $lifespan,
-        public int $newSourceCount = 0,
+        public NewSourcesModel $newSources,
         public ?StoryHeadingModel $heading = null,
         public int $memberCount = 0,
     ) {
@@ -22,7 +20,7 @@ final readonly class RankedStoryModel
 
     public function isRising(): bool
     {
-        return $this->newSourceCount >= TrendingWindow::RISING_SOURCES;
+        return $this->newSources->isRising();
     }
 
     #[\NoDiscard]
