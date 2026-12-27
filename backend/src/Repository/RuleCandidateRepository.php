@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
 use App\Entity\Rule;
@@ -32,14 +34,15 @@ final readonly class RuleCandidateRepository
     /** The id of the span-th entry above the given one, of whatever feed; null when fewer exist. */
     public function findSpanEndEntryId(int $afterEntryId, int $span): ?int
     {
-        /** @var list<array{id: int|string}> $rows */
-        $rows = $this->entityManager->createQuery(
-            sprintf('SELECT entry.id AS id FROM %s entry WHERE entry.id > :after ORDER BY entry.id', Entry::class),
+        $query = $this->entityManager->createQuery(
+            sprintf('SELECT e.id AS id FROM %s e WHERE e.id > :after ORDER BY e.id', Entry::class),
         )
             ->setParameter('after', $afterEntryId)
             ->setFirstResult($span - 1)
-            ->setMaxResults(1)
-            ->getScalarResult();
+            ->setMaxResults(1);
+        EntryPlanHintWalker::apply($query, EntryPlanHint::IdWalk);
+        /** @var list<array{id: int|string}> $rows */
+        $rows = $query->getScalarResult();
 
         return isset($rows[0]) ? (int) $rows[0]['id'] : null;
     }

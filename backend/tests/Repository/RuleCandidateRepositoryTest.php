@@ -67,6 +67,17 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         self::assertNull($this->candidates->findSpanEndEntryId($second->requireId(), 1));
     }
 
+    public function testTheSpanEndIsReadOffThePrimaryKey(): void
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->candidates->findSpanEndEntryId(0, 2);
+
+        self::assertCount(1, $recorder->queriesMatching('PRIMARY) */'));
+    }
+
     public function testMutingSubscribersAreKeyedByFeedAndLeaveOutSubscribersWithoutRules(): void
     {
         $first = $this->persistFeed('https://example.com/a.xml');

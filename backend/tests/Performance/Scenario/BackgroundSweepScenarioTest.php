@@ -21,6 +21,7 @@ use App\Repository\EntryRepository;
 use App\Repository\EpubExportArticleRepository;
 use App\Repository\EpubExportRepository;
 use App\Repository\RecommendationCandidateRepository;
+use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleDigestRepository;
 use App\Repository\ShareEnrichmentRepository;
 use App\Repository\TrendingStoryRepository;
@@ -35,6 +36,7 @@ use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
 use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Library\Label\DigestSource\LabelDigestSource;
+use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
@@ -174,6 +176,17 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
             ScenarioKind::Background,
             static fn () => $source->findSections($userId, $since),
             new PlanPin('RuleDigestRepository::findUnreadIdsForLabel', 'entry', 'idx_entry_fold_keys'),
+        );
+    }
+
+    public function testRuleWalkStep(): void
+    {
+        $candidates = $this->service(RuleCandidateRepository::class);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertNotNull($candidates->findSpanEndEntryId(0, RuleBackfill::ENTRY_SPAN)),
+            new PlanPin('RuleCandidateRepository::findSpanEndEntryId', 'entry', 'PRIMARY'),
         );
     }
 

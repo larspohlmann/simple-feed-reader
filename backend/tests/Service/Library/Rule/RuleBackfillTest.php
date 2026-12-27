@@ -264,9 +264,9 @@ final class RuleBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $deleted = $this->persistEntry($feed, 'quiet');
+        $gapBeforeTheSpan = $this->persistEntry($feed, 'quiet');
         $entries = $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN + 1, $feed);
-        $this->entityManager->remove($deleted);
+        $this->entityManager->remove($gapBeforeTheSpan);
         $this->entityManager->flush();
         $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
 
@@ -365,6 +365,43 @@ final class RuleBackfillTest extends DbTestCase
 
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
         self::assertFalse($this->reloadRule($rule)->isBackfilling());
+    }
+
+    public function testARuleOnMoreFeedsStopsAtTheLastEntryOfItsSpan(): void
+    {
+        $alice = $this->user('alice@example.com');
+        $feeds = [];
+        while (\count($feeds) <= RuleBackfill::WHOLE_RANGE_MAX_FEEDS) {
+            $feeds[] = $feed = $this->persistFeed(sprintf('https://example.com/%d.xml', \count($feeds)));
+            $this->subscribe($alice, $feed);
+        }
+        $entries = $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN + 1, ...$feeds);
+        $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+
+        $this->backfill->sweep($this->deadlineIn(-1));
+
+        self::assertSame(
+            $entries[RuleBackfill::ENTRY_SPAN - 1]->requireId(),
+            $this->reloadRule($rule)->getMatchedUpToEntryId(),
+        );
+    }
+
+    public function testASpanThatReachesPastTheCeilingEndsThere(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $atCeiling = $this->persistEntry($feed, '(g+) old');
+        $this->persistEntry($feed, '(g+) newer');
+        $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN, $feed);
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($atCeiling->requireId());
+        $this->entityManager->flush();
+
+        $this->backfill->sweep($this->deadlineIn(-1));
+
+        self::assertSame($atCeiling->requireId(), $this->reloadRule($rule)->getMatchedUpToEntryId());
+        self::assertSame([$atCeiling->requireId()], $this->findMutedEntryIds());
     }
 
     public function testMatchingNowFinishesARuleThatWalksEntrySpans(): void
@@ -573,13 +610,12 @@ final class RuleBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfill();
-        $rule->fixBackfillCeiling(5000);
-        $this->entityManager->flush();
+        $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
+        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
         $this->backfill->sweep($this->deadlineIn(-1));
-        $this->entityManager->remove($this->reloadRule($rule));
+        $stopped = $this->reloadRule($rule);
+        self::assertTrue($stopped->isBackfilling());
+        $this->entityManager->remove($stopped);
         $this->entityManager->flush();
 
         $report = $this->backfill->sweep($this->deadlineIn(60));
@@ -1125,12 +1161,13 @@ final class RuleBackfillTest extends DbTestCase
         return $entries;
     }
 
-    /** @return list<Entry> lowest id first, none matching '(g+)' */
-    private function persistQuietEntries(int $count, Feed $feed): array
+    /** @return list<Entry> lowest id first, taking the feeds in turn, none matching '(g+)' */
+    private function persistQuietEntries(int $count, Feed ...$feeds): array
     {
         $published = new \DateTimeImmutable('2026-11-29 09:00:00');
         $entries = [];
         for ($index = 0; $index < $count; ++$index) {
+            $feed = $feeds[$index % \count($feeds)];
             $entry = new Entry($feed, 'quiet-' . $index, null, 'quiet', $published, $published);
             $this->entityManager->persist($entry);
             $entries[] = $entry;
