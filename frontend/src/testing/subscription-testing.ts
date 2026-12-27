@@ -26,6 +26,7 @@ export function aSubscription(overrides: Partial<SubscriptionDto> = {}): Subscri
     tags: [],
     unreadCount: 0,
     entryCount: 0,
+    newestEntryId: null,
     includeInAllItems: true,
     includeInForYou: true,
     includeInYourStream: true,

@@ -11,6 +11,7 @@ use App\Enum\InclusionSurface;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
 use App\Repository\SubscriptionDisplayTitle;
+use App\Repository\SubscriptionEntryTally;
 use App\Service\Foundation\Text\Support\PlainText;
 use App\Service\Foundation\Url\Support\FeedWebsite;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
@@ -47,7 +48,7 @@ final class SubscriptionJson
                 static fn (Subscription $subscription): array => self::one(
                     $subscription,
                     $tallies->unreadCounts[$subscription->requireId()] ?? 0,
-                    $tallies->entryCounts[$subscription->requireId()] ?? 0,
+                    $tallies->entryTallies[$subscription->requireId()] ?? null,
                 ),
                 $subscriptions,
             ),
@@ -75,13 +76,16 @@ final class SubscriptionJson
      *     includeInAllItems: bool, includeInForYou: bool, includeInSavedSearches: bool, includeInTrending: bool,
      *     includeInYourStream: bool
      *   }>,
-     *   unreadCount: int, entryCount: int, includeInAllItems: bool, includeInForYou: bool,
+     *   unreadCount: int, entryCount: int, newestEntryId: int|null, includeInAllItems: bool, includeInForYou: bool,
      *   includeInSavedSearches: bool, includeInTrending: bool, includeInYourStream: bool,
      *   social: array{network: string, accountId: int|null, kind: string, query?: string}|null
      * }
      */
-    public static function one(Subscription $subscription, int $unreadCount = 0, int $entryCount = 0): array
-    {
+    public static function one(
+        Subscription $subscription,
+        int $unreadCount = 0,
+        ?SubscriptionEntryTally $entries = null,
+    ): array {
         $feed = $subscription->getFeed();
         $title = SubscriptionDisplayTitle::fromSubscription($subscription);
 
@@ -115,7 +119,8 @@ final class SubscriptionJson
             'position' => $subscription->getPosition(),
             'tags' => $tags,
             'unreadCount' => $unreadCount,
-            'entryCount' => $entryCount,
+            'entryCount' => $entries->count ?? 0,
+            'newestEntryId' => $entries?->newestEntryId,
             'includeInAllItems' => $subscription->isIncludedIn(InclusionSurface::AllItems),
             'includeInForYou' => $subscription->isIncludedIn(InclusionSurface::ForYou),
             'includeInSavedSearches' => $subscription->isIncludedIn(InclusionSurface::SavedSearches),

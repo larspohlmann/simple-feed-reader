@@ -38,6 +38,8 @@ import {
 } from './unread-totals';
 import { MARK_NAMES, Mark, buildMarkCounts, toCountField } from './marks';
 
+const NO_ENTRIES = { unreadCount: 0, entryCount: 0, newestEntryId: null };
+
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsStore {
   private readonly api = inject(ReaderApi);
@@ -250,11 +252,16 @@ export class SubscriptionsStore {
     const countsById = new Map(response.subscriptions.map((counts) => [counts.id, counts]));
     let moved = false;
     const next = this.storedSubscriptions().map((sub) => {
-      const unreadCount = countsById.get(sub.id)?.unreadCount ?? 0;
-      const entryCount = countsById.get(sub.id)?.entryCount ?? 0;
-      if (unreadCount === sub.unreadCount && entryCount === sub.entryCount) return sub;
+      const { unreadCount, entryCount, newestEntryId } = countsById.get(sub.id) ?? NO_ENTRIES;
+      if (
+        unreadCount === sub.unreadCount &&
+        entryCount === sub.entryCount &&
+        newestEntryId === sub.newestEntryId
+      ) {
+        return sub;
+      }
       moved = true;
-      return { ...sub, unreadCount, entryCount };
+      return { ...sub, unreadCount, entryCount, newestEntryId };
     });
     if (moved) this.storedSubscriptions.set(next);
 

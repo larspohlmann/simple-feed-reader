@@ -11,15 +11,15 @@ import { ListContext } from '../state/list-context';
 import { ListPage } from '../state/list-page';
 import { NewPosts, findNewPosts, newestPostId } from '../state/new-posts';
 import { RefreshService } from '../state/refresh.service';
-import { ListHeading } from './list-heading.service';
+import { ListArrivals } from './list-arrivals.service';
 
 /** The server rebuilds its list cache each minute (docs/list-cache.md), so a page read sooner may still be the old one. */
 export const LIST_CACHE_CATCH_UP_MS = 90_000;
 
-interface ListTotal {
+interface ListState {
   readonly selection: Selection;
   readonly loading: boolean;
-  readonly entries: number;
+  readonly arrivalMark: number;
 }
 
 interface PageRead {
@@ -28,30 +28,30 @@ interface PageRead {
   readonly page: ListPage | null;
 }
 
-/** Reads the open list's first page again once its total count has changed, and counts the rows the list lacks (#3295). */
+/** Reads the open list's first page again once its arrival mark has moved, and counts the rows the list lacks (#3295). */
 @Injectable()
 export class NewPostsWatch {
   private readonly api = inject(ReaderApi);
   private readonly list = inject(ListContext);
-  private readonly heading = inject(ListHeading);
+  private readonly arrivals = inject(ListArrivals);
   private readonly zone = inject(NgZone);
   private readonly refresh = inject(RefreshService);
   private readonly preferences = inject(ListPreferences);
   private readonly tabHidden = injectTabHidden();
   private readonly offline = injectOffline();
 
-  /** How often the list's total has changed since the list loaded; the first counts to arrive are no change. */
-  private readonly totalChanges = linkedSignal<ListTotal, number>({
+  /** How often the arrival mark has moved since the list loaded; the first counts to arrive are no move. */
+  private readonly arrivalsSeen = linkedSignal<ListState, number>({
     source: () => ({
       selection: this.list.selection(),
       loading: this.list.entries.loading(),
-      entries: this.heading.entryTotal(),
+      arrivalMark: this.arrivals.mark(),
     }),
-    computation: ({ selection, loading, entries }, previous) => {
+    computation: ({ selection, loading, arrivalMark }, previous) => {
       if (loading || previous?.source.selection !== selection) return 0;
-      const lastSeen = previous.source.entries;
-      const changed = lastSeen !== 0 && lastSeen !== entries;
-      return changed ? previous.value + 1 : previous.value;
+      const lastMark = previous.source.arrivalMark;
+      const moved = lastMark !== 0 && lastMark !== arrivalMark;
+      return moved ? previous.value + 1 : previous.value;
     },
   });
 
@@ -73,9 +73,9 @@ export class NewPostsWatch {
   private readonly firstPage = rxResource({
     params: () => {
       // Both are read ahead of the rest: unread, they miss a change taken back, or a list left and returned to.
-      const changes = this.totalChanges();
+      const arrivals = this.arrivalsSeen();
       const closed = this.closed();
-      return changes > 0 && !closed && this.mayRead() ? changes : undefined;
+      return arrivals > 0 && !closed && this.mayRead() ? arrivals : undefined;
     },
     stream: () => this.readNowAndOnceCacheCaughtUp(),
   });

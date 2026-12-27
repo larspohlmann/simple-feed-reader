@@ -290,7 +290,7 @@ final class HiddenShortReadsTest extends DbTestCase
         $this->assertOnlyTheHidingReaderCountsOneLess(
             fn (User $user): int => $counts->forUser(
                 $user->requireId(),
-            )[$this->findSubscription($user)->requireId()],
+            )[$this->findSubscription($user)->requireId()]->count,
         );
     }
 

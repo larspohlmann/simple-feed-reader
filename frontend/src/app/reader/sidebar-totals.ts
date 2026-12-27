@@ -10,11 +10,18 @@ export interface SidebarTotalsDto {
   unreadTotals: UnreadTotalsDto;
 }
 
+export interface SubscriptionCountsDto {
+  id: number;
+  unreadCount: number;
+  entryCount: number;
+  newestEntryId: number;
+}
+
 /** The sidebar poll's cheap payload (#720): unread and entry counts per feed
  *  plus the totals, without the feeds, tags or descriptions the
  *  full list carries. A feed absent from `subscriptions` has no entries. */
 export interface SubscriptionCountsResponse extends SidebarTotalsDto {
-  subscriptions: { id: number; unreadCount: number; entryCount: number }[];
+  subscriptions: SubscriptionCountsDto[];
 }
 
 /** Unread per scope, each article counted once within its scope (#1679). */

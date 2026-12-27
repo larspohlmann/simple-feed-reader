@@ -29,6 +29,7 @@ export function makeSubscription(partial: Partial<SubscriptionDto> = {}): Subscr
     tags: [],
     unreadCount: 0,
     entryCount: 0,
+    newestEntryId: null,
     includeInAllItems: true,
     includeInForYou: true,
     includeInYourStream: true,

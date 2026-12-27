@@ -14,7 +14,7 @@ final class SubscriptionCountsJson
 {
     /**
      * @return array{
-     *   subscriptions: list<array{id: int, unreadCount: int, entryCount: int}>,
+     *   subscriptions: list<array{id: int, unreadCount: int, entryCount: int, newestEntryId: int}>,
      *   favoritesCount: int, keptCount: int, sharedCount: int, likedCount: int, viewedCount: int,
      *   unreadTotals: array{
      *     allItems: int,
@@ -27,11 +27,12 @@ final class SubscriptionCountsJson
     public static function from(SubscriptionTalliesModel $tallies): array
     {
         $subscriptions = [];
-        foreach ($tallies->entryCounts as $id => $entryCount) {
+        foreach ($tallies->entryTallies as $id => $entries) {
             $subscriptions[] = [
                 'id' => $id,
                 'unreadCount' => $tallies->unreadCounts[$id] ?? 0,
-                'entryCount' => $entryCount,
+                'entryCount' => $entries->count,
+                'newestEntryId' => $entries->newestEntryId,
             ];
         }
 

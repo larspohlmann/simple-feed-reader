@@ -11,6 +11,7 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\SourceFormat;
+use App\Repository\SubscriptionEntryTally;
 use App\Service\Library\Subscription\SubscriptionTallyReader;
 use App\Tests\DbTestCase;
 use App\Tests\Support\StateMarks;
@@ -27,7 +28,7 @@ final class SubscriptionTallyReaderTest extends DbTestCase
         $subscription = new Subscription($user, $feed, $when);
         $this->entityManager->persist($subscription);
         $read = $this->entry($feed, 'read');
-        $this->entry($feed, 'unread');
+        $unread = $this->entry($feed, 'unread');
         $state = new EntryState($user, $read);
         $state->hide($when);
         StateMarks::markFavorite($state);
@@ -40,12 +41,14 @@ final class SubscriptionTallyReaderTest extends DbTestCase
 
         self::assertSame([$subscription->requireId() => 1], $tallies->unreadCounts);
         self::assertSame(1, $tallies->unreadTotals->allItems);
-        self::assertSame([$subscription->requireId() => 2], $tallies->entryCounts);
+        self::assertEquals(
+            [$subscription->requireId() => new SubscriptionEntryTally(2, $unread->requireId())],
+            $tallies->entryTallies,
+        );
         self::assertSame(
             ['favorites' => 1, 'kept' => 0, 'viewed' => 0, 'shared' => 0, 'liked' => 0],
             $tallies->flagCounts,
         );
-        self::assertNotSame($tallies->entryCounts, $tallies->unreadCounts);
     }
 
     public function testCarriesTheTagAndNetworkTotalsFromTheirOwnScopes(): void

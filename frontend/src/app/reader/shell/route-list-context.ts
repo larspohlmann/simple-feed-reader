@@ -2,6 +2,7 @@ import { Injectable, Provider, inject } from '@angular/core';
 import { EntriesStore } from '../state/entries.store';
 import { ListContext } from '../state/list-context';
 import { OpenStory } from '../state/open-story';
+import { ListArrivals } from './list-arrivals.service';
 import { ListCover } from './list-cover';
 import { ListHeading } from './list-heading.service';
 import { ListReload } from './list-reload.service';
@@ -23,6 +24,7 @@ export function provideRouteList(): Provider[] {
     { provide: ListContext, useClass: RouteListContext },
     OpenStory,
     ListHeading,
+    ListArrivals,
     ListReload,
     NewPostsWatch,
   ];

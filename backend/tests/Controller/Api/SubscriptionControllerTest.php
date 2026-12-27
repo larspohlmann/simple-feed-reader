@@ -164,7 +164,14 @@ final class SubscriptionControllerTest extends ApiTestCase
 
         $counts = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($counts);
-        self::assertSame([['id' => $subscriptionId, 'unreadCount' => 2, 'entryCount' => 2]], $counts['subscriptions']);
+        self::assertIsArray($counts['subscriptions']);
+        self::assertIsArray($counts['subscriptions'][0]);
+        $newestEntryId = $counts['subscriptions'][0]['newestEntryId'];
+        self::assertIsInt($newestEntryId);
+        self::assertSame(
+            [['id' => $subscriptionId, 'unreadCount' => 2, 'entryCount' => 2, 'newestEntryId' => $newestEntryId]],
+            $counts['subscriptions'],
+        );
         self::assertSame(0, $counts['favoritesCount']);
         self::assertSame(0, $counts['keptCount']);
         self::assertArrayNotHasKey('trending', $counts);
