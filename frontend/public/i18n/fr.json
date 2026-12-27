@@ -2379,6 +2379,9 @@
     "retry": "Réessayer",
     "showError": "Afficher l'erreur",
     "dismiss": "Fermer",
+    "newPosts": "{{count}} nouveaux articles",
+    "newPostsOne": "1 nouvel article",
+    "newPostsMore": "{{count}}+ nouveaux articles",
     "errorOffline": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
     "offline": "Hors ligne",
     "offlineCheck": {
