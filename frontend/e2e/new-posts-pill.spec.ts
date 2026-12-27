@@ -19,7 +19,6 @@ const SHOWN_ENTRIES = 30;
 const PAGE_SIZE = 100;
 const POLL_TICK_MS = 31_000;
 const CACHE_CATCH_UP_MS = 90_000;
-const HIDDEN_POLL_MS = 5 * 60_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
@@ -256,7 +255,7 @@ test('dots the icon of a hidden tab until the posts are loaded (#3299)', async (
 
   await setTabVisibility(page, 'hidden');
   list.arrive(2);
-  await page.clock.runFor(HIDDEN_POLL_MS + 1_000);
+  await tick(page);
   await expect(icon).toHaveAttribute('href', /^favicon-new-posts\.svg/);
   expect((await page.request.get('/favicon-new-posts.svg')).ok()).toBe(true);
   expect((await page.request.get('/favicon-new-posts-32.png')).ok()).toBe(true);

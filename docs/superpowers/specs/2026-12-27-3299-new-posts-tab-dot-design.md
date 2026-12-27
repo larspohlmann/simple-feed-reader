@@ -13,8 +13,12 @@ we see for new network notifications, but in a different color".
 - **In the background:** a hidden tab looks for new posts too, but only until it has found some. What arrives after that
   is read when the reader is back. That is one or two page reads per absence, and none when nothing arrived in the list.
   Only while the reads find nothing (they fail, or the posts are dated too old for the first page) does each further
-  arrival cost two more, at most every five minutes.
-- **Delay:** a hidden tab fetches its counts every five minutes, so the dot can come that much later than the posts.
+  arrival cost two more.
+- **Delay:** for its first 30 minutes a hidden tab keeps the rhythm of an open one (#3302): it reads the change marker
+  every 30 seconds and fetches the counts when it moved, or after five minutes at the latest. From then on it fetches
+  the counts every five minutes, so the dot can come that much later than the posts. A browser may slow the timers of a
+  hidden tab further; Chrome runs them once a minute, after five hidden
+  minutes at the latest.
 - A home-screen app has no tab and shows nothing.
 
 ## Look

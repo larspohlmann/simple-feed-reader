@@ -17,8 +17,11 @@ import { NotificationCountStore } from '../notifications/notification-count.stor
  *  Two hours outlasts a lunch break. */
 export const SIDEBAR_POLL_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;
 
-/** How often a hidden tab fetches counts. The favicon dot (#2515) has to stay
- *  current in a background tab, and nothing else wakes it. */
+/** How long a hidden tab keeps the rhythm of an open one (#3302). */
+export const SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS = 30 * 60 * 1000;
+
+/** How often a tab hidden for longer fetches counts. The favicon dot (#2515) has
+ *  to stay current in a background tab, and nothing else wakes it. */
 export const SIDEBAR_HIDDEN_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 /** The floor under the change marker (#720). Every tenth tick fetches counts
@@ -49,12 +52,13 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
  * Reloads every store that holds a count (badges, list heading and tab title
  * all read them, #709), so one tick moves every surface at once.
  *
- * Three rules stop it from being a background tax: a hidden tab ticks only every
- * `SIDEBAR_HIDDEN_POLL_INTERVAL_MS`, fetches counts without reading the marker (it
- * tracks shared feed content, not one user's notifications) and is never dropped
- * as idle, so the favicon dot stays current (#2515); an untouched visible page is
- * dropped after `SIDEBAR_POLL_IDLE_LIMIT_MS` until the next touch; each store
- * refuses a tick inside its freshness window or on top of one already out.
+ * Three rules stop it from being a background tax: a tab hidden for longer than
+ * `SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS` ticks only every `SIDEBAR_HIDDEN_POLL_INTERVAL_MS`
+ * and fetches counts without reading the marker (it tracks shared feed content, not
+ * one user's notifications); an untouched visible page is dropped after
+ * `SIDEBAR_POLL_IDLE_LIMIT_MS` until the next touch, a hidden one never, so the
+ * favicon dot stays current (#2515); each store refuses a tick inside its freshness
+ * window or on top of one already out.
  *
  * Reader-provided, so it can't outlive the reader; a logout ends it too.
  */
@@ -74,6 +78,7 @@ export class SidebarCountsPoll {
   private timerId: ReturnType<typeof setInterval> | null = null;
   private timerIntervalMs: number | null = null;
   private lastActivityAt = Date.now();
+  private hiddenSince: number | null = null;
 
   /** The marker value the last tick saw. A tick fetches only when the live
    *  marker differs from this — or when the floor forces it. */
@@ -140,7 +145,7 @@ export class SidebarCountsPoll {
     // `visibilitychange` does not fire on every path, and nothing fires when a
     // page goes quiet. Re-arming keeps the cadence in step with a missed event.
     this.startTicking();
-    if (isTabHidden()) {
+    if (this.isHiddenForLong()) {
       this.refreshCounts();
       return;
     }
@@ -149,9 +154,7 @@ export class SidebarCountsPoll {
       return;
     }
     const token = await this.readMarker();
-    // The marker read is a round trip; the tab may have been hidden or gone
-    // idle while it was out.
-    if (isTabHidden()) return;
+    // The marker read is a round trip; the page may have gone idle while it was out.
     if (this.isIdle()) {
       this.stopTicking();
       return;
@@ -218,12 +221,22 @@ export class SidebarCountsPoll {
     }
   }
 
+  /** Only a visible page counts as idle: nobody can touch a hidden one. */
   private isIdle(): boolean {
-    return Date.now() - this.lastActivityAt >= SIDEBAR_POLL_IDLE_LIMIT_MS;
+    return !isTabHidden() && Date.now() - this.lastActivityAt >= SIDEBAR_POLL_IDLE_LIMIT_MS;
+  }
+
+  private isHiddenForLong(): boolean {
+    return (
+      this.hiddenSince !== null && Date.now() - this.hiddenSince >= SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS
+    );
   }
 
   private startTicking(): void {
-    const interval = isTabHidden() ? SIDEBAR_HIDDEN_POLL_INTERVAL_MS : SIDEBAR_RELOAD_INTERVAL_MS;
+    this.hiddenSince = isTabHidden() ? (this.hiddenSince ?? Date.now()) : null;
+    const interval = this.isHiddenForLong()
+      ? SIDEBAR_HIDDEN_POLL_INTERVAL_MS
+      : SIDEBAR_RELOAD_INTERVAL_MS;
     if (this.timerIntervalMs === interval) return;
     this.stopTicking();
     this.timerIntervalMs = interval;
