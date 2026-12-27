@@ -5,12 +5,14 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import {
   SIDEBAR_HIDDEN_POLL_INTERVAL_MS,
+  SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS,
   SIDEBAR_POLL_IDLE_LIMIT_MS,
   SIDEBAR_POLL_MARKER_FLOOR_TICKS,
   SidebarCountsPoll,
 } from './sidebar-counts-poll.service';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { setVisibility } from '../../../testing/visibility-testing';
 import {
   provideTrendingCountStub,
   stubTrendingCount,
@@ -39,13 +41,6 @@ describe('SidebarCountsPoll', () => {
 
   const realFetch = globalThis.fetch;
 
-  /** jsdom reports 'visible' and has no way to set it; both halves of the
-   *  visibility rule need it writable. */
-  function setVisibility(state: DocumentVisibilityState): void {
-    setVisibilityWithoutEvent(state);
-    document.dispatchEvent(new Event('visibilitychange'));
-  }
-
   function setVisibilityWithoutEvent(state: DocumentVisibilityState): void {
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -73,6 +68,14 @@ describe('SidebarCountsPoll', () => {
     markerToken = token;
     TestBed.inject(SidebarCountsPoll);
     await jest.advanceTimersByTimeAsync(0);
+  }
+
+  /** Only the 30-second rhythm notices a moved marker within one interval. */
+  async function expectSteadyRhythm(): Promise<void> {
+    const beforeTheMove = refreshes();
+    markerToken = 'b';
+    await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+    expect(refreshes()).toBe(beforeTheMove + 1);
   }
 
   beforeEach(() => {
@@ -261,90 +264,101 @@ describe('SidebarCountsPoll', () => {
     expect(refreshes()).toBe(0);
   });
 
-  it('keeps a slow counts fetch while the tab is hidden', async () => {
-    await start('a');
-    setVisibility('hidden');
+  describe('in a hidden tab', () => {
+    it('keeps the rhythm of an open one at first (#3302)', async () => {
+      await start('a');
+      setVisibility('hidden');
 
-    await elapse(SIDEBAR_RELOAD_INTERVAL_MS * 9);
-    expect(refreshes()).toBe(0);
+      await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+      expect(refreshes()).toBe(0);
 
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS - SIDEBAR_RELOAD_INTERVAL_MS * 9);
-    expect(reloadCounts).toHaveBeenCalledTimes(1);
-    expect(reloadFull).not.toHaveBeenCalled();
-  });
+      markerToken = 'b';
+      await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+      expect(reloadCounts).toHaveBeenCalledTimes(1);
+      expect(reloadFull).not.toHaveBeenCalled();
+    });
 
-  it('a hidden tick fetches counts without reading the marker', async () => {
-    await start('a');
-    const markerReads = fetchMock.mock.calls.length;
-    setVisibility('hidden');
+    it('slows down once it has been hidden for a while, and reads no marker then', async () => {
+      await start('a');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
+      const markerReads = fetchMock.mock.calls.length;
+      const beforeSlowTicks = refreshes();
+      markerToken = 'b';
 
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS * 2);
+      await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS - 1);
+      expect(refreshes()).toBe(beforeSlowTicks);
 
-    expect(reloadCounts).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenCalledTimes(markerReads);
-  });
+      await elapse(1);
+      expect(refreshes()).toBe(beforeSlowTicks + 1);
+      expect(reloadFull).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(markerReads);
+    });
 
-  it('the idle limit never stops a hidden tab', async () => {
-    await start('a');
-    setVisibility('hidden');
-    await elapse(SIDEBAR_POLL_IDLE_LIMIT_MS);
-    const beforeNextTick = reloadCounts.mock.calls.length;
+    it('starts its time over each time it is hidden', async () => {
+      await start('a');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS - SIDEBAR_RELOAD_INTERVAL_MS);
+      setVisibility('visible');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_RELOAD_INTERVAL_MS * 2);
 
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
+      await expectSteadyRhythm();
+    });
 
-    expect(reloadCounts).toHaveBeenCalledTimes(beforeNextTick + 1);
-  });
+    it('is never stopped by the idle limit', async () => {
+      await start('a');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_POLL_IDLE_LIMIT_MS);
+      const beforeNextTick = refreshes();
 
-  it('hiding a page the idle limit wrote off starts the slow fetch', async () => {
-    await start('a');
-    await elapse(SIDEBAR_POLL_IDLE_LIMIT_MS);
-    const beforeHiding = refreshes();
-    setVisibility('hidden');
+      await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
 
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
+      expect(refreshes()).toBe(beforeNextTick + 1);
+    });
 
-    expect(refreshes()).toBe(beforeHiding + 1);
-  });
+    it('polls again after the idle limit wrote off the open page', async () => {
+      await start('a');
+      await elapse(SIDEBAR_POLL_IDLE_LIMIT_MS);
+      setVisibility('hidden');
 
-  it('hide, show, hide leaves exactly one interval, at the hidden cadence', async () => {
-    await start('a');
-    setVisibility('hidden');
-    const timersWhenHidden = jest.getTimerCount();
-    setVisibility('visible');
-    setVisibility('hidden');
-    await elapse(0);
+      await expectSteadyRhythm();
+    });
 
-    expect(jest.getTimerCount()).toBe(timersWhenHidden);
-    await elapse(SIDEBAR_RELOAD_INTERVAL_MS * 9);
-    const beforeHiddenTick = refreshes();
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS - SIDEBAR_RELOAD_INTERVAL_MS * 9);
-    expect(refreshes()).toBe(beforeHiddenTick + 1);
-  });
+    it('runs one interval, however often it was hidden and shown', async () => {
+      await start('a');
+      const timersWhenOpen = jest.getTimerCount();
+      setVisibility('hidden');
+      setVisibility('visible');
+      setVisibility('hidden');
 
-  it('a visible tick on the hidden timer goes back to the steady cadence', async () => {
-    await start('a');
-    setVisibility('hidden');
-    setVisibilityWithoutEvent('visible');
+      await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
+      expect(jest.getTimerCount()).toBe(timersWhenOpen);
+    });
 
-    await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
-    expect(refreshes()).toBe(0);
+    it('goes back to the steady rhythm at the next slow tick when no event told of the return', async () => {
+      await start('a');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
+      setVisibilityWithoutEvent('visible');
+      await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
 
-    markerToken = 'b';
-    await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
-    expect(reloadCounts).toHaveBeenCalledTimes(1);
+      await expectSteadyRhythm();
+    });
   });
 
   it('does a full reload the moment a hidden tab is shown again', async () => {
     await start(null);
     setVisibility('hidden');
     await elapse(SIDEBAR_RELOAD_INTERVAL_MS * 5);
+    const whileHidden = refreshes();
 
     setVisibility('visible');
 
     // A structural change made elsewhere is most likely waiting on regain, so
     // the tab takes the whole list, not the counts-only path.
     expect(reloadFull).toHaveBeenCalledTimes(1);
-    expect(refreshes()).toBe(1);
+    expect(refreshes()).toBe(whileHidden + 1);
   });
 
   it('resumes cheap ticking after the tab is shown again', async () => {
