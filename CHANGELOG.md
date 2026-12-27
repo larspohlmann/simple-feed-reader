@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.1] - 2026-12-27
+
 ### Highlights
 
 This release adds a switch to hide YouTube Shorts, improvements to the email digest, and clearer stories in Trending.
@@ -19,6 +21,26 @@ This release adds a switch to hide YouTube Shorts, improvements to the email dig
 **Email digest.** Images can load from your server instead of being sent inside the mail. Each article appears only once.
 
 **Trending.** Stories are easier to read: you see why a story is rising, and long headlines take less room.
+
+## What's Changed
+* docs(#3261): the v1.17.0 changelog no longer says labels stop the clean-up by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3262
+* docs(#3264): the homepage says what Favorites, Kept, labels and Export do by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3265
+* Digest mail: named parts, each article once, up to 60 articles by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3267
+* Rule dialog: include the rule in the digest, shown in the rules overview by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3268
+* Rules: a filter switch and a sort menu in place of the chips (#3270) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3271
+* fix(#3272): hovering a card's own links no longer underlines its title by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3273
+* Email digest: load images from the server instead of embedding them (#3269) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3274
+* Story header: switch a followed story in and out of the digest by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3276
+* Story header: the digest envelope appears with the bell by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3278
+* Story header: following keeps the icons on their line, and a rising story wears a flame by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3280
+* A new search keeps its placeholders until its first result, however it is typed by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3282
+* Hide YouTube Shorts in every list, with a switch in Preferences by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3284
+* Entry traits: one general column behind "hide this" preferences by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3286
+* Trending keeps its order, says why a story is rising, and long titles shrink by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3288
+* docs(#3289): highlights for v1.18.1 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3290
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.0...v1.18.1
 
 ## [v1.18.0] - 2026-12-26
 
