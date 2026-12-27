@@ -109,10 +109,10 @@ final class EpubBodyConverterTest extends KernelTestCase
     public function testAHeaderCellKeepsAKnownScope(): void
     {
         self::assertSame(
-            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th>c</th><td>d</td>'
+            '<table><tbody><tr><th scope="col">a</th><th scope="row">b</th><th title="t">c</th><td>d</td>'
             . '<th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></tbody></table>',
             $this->convert(
-                '<table><tr><th scope="COL">a</th><th scope=" row ">b</th><th scope="banana">c</th>'
+                '<table><tr><th scope="COL">a</th><th scope=" row ">b</th><th scope="banana" title="t">c</th>'
                 . '<td scope="row">d</td><th scope="rowgroup">e</th><th scope="colgroup">f</th></tr></table>',
             ),
         );
