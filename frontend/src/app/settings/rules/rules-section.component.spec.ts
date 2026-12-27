@@ -367,6 +367,17 @@ describe('RulesSectionComponent', () => {
       expect(save.request.body).toEqual({ includeInDigest: true });
     });
 
+    it('switches an included rule off', () => {
+      mount([aLabelRule({ id: 1, includeInDigest: true })]);
+
+      find<HTMLButtonElement>('rule-digest', rows()[0])!.click();
+      fixture.detectChanges();
+
+      expect(pressed()).toEqual(['false']);
+      const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
+      expect(save.request.body).toEqual({ includeInDigest: false });
+    });
+
     it('still switches while the label is not known', () => {
       labels.labels.set([]);
       mount([aLabelRule({ id: 1 })]);

@@ -1,5 +1,6 @@
 @use '../../theme/explanation';
 @use '../../theme/breakpoints' as bp;
+@use '../../theme/tap-target';
 
 .bar {
   display: flex;
@@ -70,6 +71,17 @@
 
 .digest-slot {
   width: var(--ib-size, var(--icon-lg));
+}
+
+/* Wider only by the row-pill's gap, so it stops short of the label link. */
+.digest-switch {
+  @include tap-target.coarse-hit-area;
+
+  position: relative;
+
+  &::after {
+    inset-inline: calc(-1 * var(--space-2));
+  }
 }
 
 .explanation {
