@@ -10,6 +10,15 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.2] - 2026-12-27
+
+## What's Changed
+* EPUB export: articles carry their own language, every image has an alt, and the book declares its accessibility by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3293
+* Rules: a rule on all feeds matches within seconds and shows its progress by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3294
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.1...v1.18.2
+
 ## [v1.18.1] - 2026-12-27
 
 ### Highlights
