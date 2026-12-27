@@ -10,6 +10,7 @@ final readonly class StorySourcesModel
     public function __construct(
         public int $outletCount,
         public int $shareCount,
+        public NewSourcesModel $newSources,
     ) {
     }
 }

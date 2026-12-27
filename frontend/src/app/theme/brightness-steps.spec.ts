@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { BRIGHTNESS_MAX, BRIGHTNESS_MIN } from './brightness';
-import { compileScssFile, cssRules, declarationsMatching } from './sass-testing';
+import { compileScssFile, compileScssSource, cssRules, declarationsMatching } from './sass-testing';
 
 type Palette = Record<string, string>;
 type Rgb = [number, number, number];
@@ -450,6 +450,35 @@ describe('text on the photo ink', () => {
       const pill = mix(label, pillFillShare, ink);
 
       expect(contrastBetween(label, pill)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+    },
+  );
+
+  /** `label` with the chroma and hue of the photo's warning tone, as a browser clips it to sRGB. */
+  const warningTone = (label: Rgb): Rgb => {
+    const tone = /^oklch\(from var\(--on-photo-ink\) l ([\d.]+) ([\d.]+)deg\)$/.exec(
+      invariantToken(':root', 'on-photo-warning'),
+    );
+    if (!tone) throw new Error('--on-photo-warning does not keep the lightness of the photo text');
+    const [, chroma, hue] = tone;
+    const compiled = compileScssSource(
+      `@use 'sass:color';
+      @use 'brightness';
+      $label: rgb(${label.join(', ')});
+      $tone: color.change($label, $chroma: ${chroma}, $hue: ${hue}deg, $space: oklch);
+      a { color: #{brightness.rounded($tone)}; }`,
+      [__dirname],
+    );
+    return rgb(declarationsMatching(compiled, 'a')[0]['color']);
+  };
+
+  it.each(undimmed)(
+    'keeps the time of a rising post readable in $name $mode step $step',
+    (testCase) => {
+      const { blocks, mode, step } = testCase;
+      const backdrop = overWhitePicture(testCase, firstLineStop.opacity);
+      const tone = warningTone(labelAt(blocks, mode, step));
+
+      expect(contrastBetween(tone, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
     },
   );
 

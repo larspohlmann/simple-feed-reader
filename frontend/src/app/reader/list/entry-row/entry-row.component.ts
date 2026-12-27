@@ -29,6 +29,7 @@ import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.c
 import { showsUnreadMark } from '../../trending/story';
 import { StorySharersComponent } from '../../trending/story-sharers/story-sharers.component';
 import { injectStory } from '../../trending/story-context';
+import { injectIsRisingPost } from '../../trending/rising-post';
 import { SocialTextComponent } from '../../social-text/social-text.component';
 
 @Component({
@@ -85,6 +86,7 @@ export class EntryRowComponent {
   readonly unreadMark = computed(() => showsUnreadMark(this.entry(), this.story()));
   private readonly language = inject(LanguageService);
   readonly when = computed(() => entryRelativeTime(this.entry(), this.language.lang()));
+  protected readonly isRisingPost = injectIsRisingPost(this.entry);
 
   // Reset the failed-image flag whenever the row is reused for a different entry.
   private readonly _resetOnEntryChange = effect(() => {

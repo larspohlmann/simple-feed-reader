@@ -39,6 +39,7 @@ const TRENDING: TrendingResponseDto = {
       memberCount: 1,
       rising: false,
       newSourceCount: 0,
+      newSourcesSince: '2026-11-04T05:00:00Z',
       createdAt: '2026-11-03T08:00:00Z',
       lastAddedAt: '2026-11-04T07:00:00Z',
       leadEntryId: 9001,

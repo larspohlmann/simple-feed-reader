@@ -1,4 +1,5 @@
 import { AudioTrack, AudioTrackEntry } from '../audio-player.service';
+import { publishedOrCreated } from '../format';
 import { ChapterDto, EntryAttachmentDto, EntryDto } from '../models';
 import { entryDisplayTitle } from '../entry/entry-text';
 
@@ -34,7 +35,7 @@ export function audioTrackEntry(entry: EntryDto): AudioTrackEntry {
     id: entry.id,
     title: entry.title,
     feedTitle: entry.poster?.name ?? entry.source,
-    publishedAt: entry.publishedAt ?? entry.createdAt,
+    publishedAt: publishedOrCreated(entry),
     excerpt: entry.excerpt,
   };
 }

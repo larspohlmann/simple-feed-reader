@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { EntryQuery } from '../models';
 import { EntriesStore } from './entries.store';
-import { aStoryCard } from '../../../testing/entry-testing';
+import { aStoryCard, anEntry } from '../../../testing/entry-testing';
 import { TestListContext } from '../../../testing/list-context-testing';
 import { ListContext } from './list-context';
 import { LandedList } from './landed-list';
@@ -85,5 +85,49 @@ describe('OpenStory (#2329)', () => {
     listLanded.next({ query: storyList(42), page: storyPage(null) });
     listLanded.next({ query: storyList(42), page: null });
     expect(open.cardOf(42)).toBeNull();
+  });
+
+  describe('the posts of the rise (#3306)', () => {
+    const risingCard = aStoryCard({
+      id: 7,
+      rising: true,
+      newSourcesSince: '2026-11-21T08:00:00+00:00',
+    });
+    const land = (story: StoryCard) =>
+      listLanded.next({ query: storyList(7), page: { ...storyPage(null), story } });
+    const effectiveAt = (time: string) => anEntry({ effectiveAt: time });
+
+    it.each([
+      ['2026-11-21T07:59:00+00:00', false],
+      ['2026-11-21T08:00:00+00:00', true],
+      ['2026-11-21T09:00:00+00:00', true],
+      ['2026-11-21T09:30:00+02:00', false],
+    ])('judges a post whose effective date is %s as %s', (time, expected) => {
+      land(risingCard);
+
+      expect(open.isOfTheRise(effectiveAt(time))).toBe(expected);
+    });
+
+    it('leaves out a row that carries no effective date', () => {
+      land(risingCard);
+
+      expect(open.isOfTheRise(anEntry({ publishedAt: '2026-11-21T09:00:00+00:00' }))).toBe(false);
+    });
+
+    it('has none in a story that is not rising', () => {
+      land({ ...risingCard, rising: false });
+
+      expect(open.isOfTheRise(effectiveAt('2026-11-21T09:00:00+00:00'))).toBe(false);
+    });
+
+    it('has none before a story landed and once another list did', () => {
+      const post = effectiveAt('2026-11-21T09:00:00+00:00');
+      expect(open.isOfTheRise(post)).toBe(false);
+
+      land(risingCard);
+      listLanded.next({ query: { view: 'all' }, page: { items: [], nextCursor: null } });
+
+      expect(open.isOfTheRise(post)).toBe(false);
+    });
   });
 });

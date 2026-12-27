@@ -9,6 +9,7 @@ use App\Entity\Subscription;
 use App\Entity\TrendingStoryEntry;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\StorySourcesModel;
@@ -16,6 +17,7 @@ use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -188,24 +190,46 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         return $membersByStory;
     }
 
-    /** The story's sources and shares over all its members, as its page lists them, counted as Trending counts a window's. */
-    public function countSourcesAndShares(TrendingStoryListQuery $query): StorySourcesModel
-    {
+    /**
+     * The story's sources and shares over all its members, as its page lists them, counted as Trending counts a
+     * window's; its new sources over the day window's placed members, as the Trending list counts them (#3306).
+     */
+    public function countSourcesAndShares(
+        TrendingStoryListQuery $query,
+        \DateTimeImmutable $risingSince,
+    ): StorySourcesModel {
         /** @var array{outlet_count: int|string, share_count: int|string} $row */
         $row = $this->getEntityManager()->getConnection()->fetchAssociative(
             'SELECT ' . TrendingSourcesSql::sources() . ' AS outlet_count, '
-            . TrendingSourcesSql::SHARES . ' AS share_count' . TrendingSourcesSql::MEMBERS
-            . ' WHERE ' . implode(' AND ', [
-                'story.id = ?',
-                MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
-                ThreadRootSql::buildRootOnly('member_entry'),
-                ...TrendingSourcesSql::noEarlierCopies(null),
-            ]),
-            [$query->storyId],
-            [ParameterType::INTEGER],
+            . TrendingSourcesSql::SHARES . ' AS share_count'
+            . self::buildCountedMembers(null),
+            ['story' => $query->storyId],
+            ['story' => ParameterType::INTEGER],
         );
 
-        return new StorySourcesModel((int) $row['outlet_count'], (int) $row['share_count']);
+        return new StorySourcesModel(
+            (int) $row['outlet_count'],
+            (int) $row['share_count'],
+            new NewSourcesModel($this->countNewSources($query, $risingSince), $risingSince),
+        );
+    }
+
+    private function countNewSources(TrendingStoryListQuery $query, \DateTimeImmutable $risingSince): int
+    {
+        /** @var int|string $newSourceCount */
+        $newSourceCount = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT ' . TrendingSourcesSql::newSources() . self::buildCountedMembers(TrendingWindow::Day),
+            ['story' => $query->storyId, 'risingSince' => $risingSince],
+            ['story' => ParameterType::INTEGER, 'risingSince' => Types::DATETIME_IMMUTABLE],
+        );
+
+        return (int) $newSourceCount;
+    }
+
+    private static function buildCountedMembers(?TrendingWindow $window): string
+    {
+        return TrendingSourcesSql::MEMBERS . ' WHERE '
+            . implode(' AND ', ['story.id = :story', ...TrendingSourcesSql::countedMembers($window)]);
     }
 
     /** @return list<int> the story's members the reader has not read, no newer than $until */

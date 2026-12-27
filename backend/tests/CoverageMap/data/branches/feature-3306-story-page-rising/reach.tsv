@@ -1,0 +1,90 @@
+src/Controller/Api/TrendingController.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
+src/Enum/TrendingWindow.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Http/TrendingJson.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Repository/ReadingSettingsRepository.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Repository/TrendingPlacementSql.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Repository/HiddenShortReadsTest.php
+src/Repository/TrendingSnapshotRepository.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Repository/TrendingStoryHideRepository.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/NewSourcesModel.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/TrendingControllerTest.php
+	tests/Controller/Api/TrendingCountControllerTest.php
+	tests/Controller/Api/TrendingHiddenControllerTest.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Http/StoryCardJsonTest.php
+	tests/Http/TrendingJsonTest.php
+	tests/Repository/ContinuationTrendingReadsTest.php
+	tests/Repository/HiddenShortReadsTest.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
+	tests/Repository/TrendingStoryEntryListRepositoryTest.php
+	tests/Repository/TrendingStoryRepositoryTest.php
+	tests/Service/Curation/Trending/Model/NewSourcesModelTest.php
+	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php
+	tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php
+	tests/Service/Curation/Trending/ReaderWindowsTest.php
+	tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php
+	tests/Service/Curation/Trending/StoryTitleTaskTest.php
+	tests/Service/Curation/Trending/TrendingInclusionTest.php
+	tests/Service/Curation/Trending/TrendingStoriesTest.php
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php
+src/Service/Curation/Trending/Model/RankedStoryModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/ReaderWindowModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/ShownEntriesModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/ShownRowModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/StoryArticleModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/StoryArticlesModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/TrendingLastBuildsModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/TrendingPageModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Model/TrendingStoryCardModel.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/Pass/StoryCardSource.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/ReaderWindows.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/TrendingStories.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/TrendingStoryHiding.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Curation/Trending/TrendingStoryUnread.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Doctrine/SqlitePragmaTest.php
+	tests/Repository/MutedEntryPredicateParityTest.php
+	tests/Repository/StateCountsTest.php
+	tests/Repository/SubscriptionEntryCountRepositoryTest.php
+	tests/Repository/TrendingStoryRepositoryTest.php
+	tests/Repository/UserRepositoryTest.php
+	tests/Service/Content/Reader/Media/PageMediaScannerWiringTest.php
+	tests/Service/Curation/Trending/FeatureUse/TrendingInUseTest.php
+	tests/Service/Curation/Trending/TrendingInclusionTest.php
+	tests/Service/Curation/Trending/TrendingStoryUnreadTest.php
+	tests/Service/Identity/OAuth/OAuthCallbackTest.php
+	tests/Service/Library/Search/Membership/SavedSearchMembershipSweepTest.php
+	tests/Service/Library/SubscriptionHistory/LiveDayCounterTest.php
+	tests/Service/Operations/Backup/AccountBackupExporterTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/PurgeFailedMessagesTest.php
+	tests/Service/Operations/Worker/VerifyPendingImagesTest.php
+	tests/Service/Outbound/Mail/MailCapabilityWiringTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Curation/Trending/Model/NewSourcesModelTest.php

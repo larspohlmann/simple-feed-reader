@@ -1,3 +1,4 @@
+import { publishedOrCreated } from '../../format';
 import { EntryDto } from '../../models';
 import { ListItem, leadOf, storyOf } from '../../state/list-item';
 import {
@@ -195,16 +196,14 @@ function emitOrdinaryPage(pass: PlanPass, index: number): number | null {
 }
 
 function distinctSources(entries: EntryDto[]): number {
-  const sources = new Set<number>();
-  for (const entry of entries) sources.add(entry.subscriptionId);
-  return sources.size;
+  return new Set(entries.map((entry) => entry.subscriptionId)).size;
 }
 
-/** An entry's effective instant, matching the API's ordering key: its published
+/** An entry's effective instant, near the API's ordering key: its published
  *  time, or its fetch time when the feed supplied none. NaN when unparseable,
  *  which the window comparison below treats as "outside every window". */
 function effectiveTime(entry: EntryDto): number {
-  return Date.parse(entry.publishedAt ?? entry.createdAt);
+  return Date.parse(publishedOrCreated(entry));
 }
 
 /** Distinct sources active within ACTIVE_WINDOW_MS of the first entry in display

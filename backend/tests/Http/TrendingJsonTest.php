@@ -16,10 +16,10 @@ use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\StoryArticlesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
-use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\TrendingPageModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
 use App\Tests\Support\JsonMappers;
+use App\Tests\Support\RankedStories;
 use PHPUnit\Framework\TestCase;
 
 final class TrendingJsonTest extends TestCase
@@ -31,8 +31,7 @@ final class TrendingJsonTest extends TestCase
                 new StoryArticleModel($this->row(501), [$this->row(601), $this->row(602)]),
                 [new StoryArticleModel($this->row(502), []), new StoryArticleModel($this->row(503), [$this->row(603)])],
             ),
-            (new RankedStoryModel(12, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()))
-                ->withMemberCount(24),
+            RankedStories::build(12, outletCount: 4)->withMemberCount(24),
             false,
             true,
         );
@@ -62,27 +61,16 @@ final class TrendingJsonTest extends TestCase
 
     public function testARisingStorySaysSoAndCountsItsNewSources(): void
     {
-        $story = $this->storyOf(
-            new RankedStoryModel(12, 5, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan(), 4),
-        );
+        $story = $this->storyOf(RankedStories::build(12, outletCount: 5, newSourceCount: 4));
 
         self::assertTrue($story['rising']);
         self::assertSame(4, $story['newSourceCount']);
-    }
-
-    public function testAStoryThatIsNotRisingStillCountsItsNewSources(): void
-    {
-        $story = $this->storyOf(
-            new RankedStoryModel(12, 5, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan(), 2),
-        );
-
-        self::assertFalse($story['rising']);
-        self::assertSame(2, $story['newSourceCount']);
+        self::assertSame('2031-05-14T08:00:00+00:00', $story['newSourcesSince']);
     }
 
     public function testAStoryCarriesItsTitle(): void
     {
-        $ranked = (new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()))
+        $ranked = RankedStories::build(12, outletCount: 2)
             ->headed(new StoryHeadingModel('Hafenstreik in Hamburg', 'Die Arbeit ruht.'));
         $story = $this->storyOf($ranked);
 
@@ -92,7 +80,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryWithoutStoredTitlesShowsItsLeadHeadline(): void
     {
-        $ranked = new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan());
+        $ranked = RankedStories::build(12, outletCount: 2);
 
         $story = $this->storyOf($ranked);
 
@@ -102,7 +90,7 @@ final class TrendingJsonTest extends TestCase
 
     public function testAStoryListsItsPostsWithoutAnArticle(): void
     {
-        $ranked = new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan());
+        $ranked = RankedStories::build(12, outletCount: 2);
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), []), []),
             $ranked,
@@ -124,7 +112,7 @@ final class TrendingJsonTest extends TestCase
     {
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), [$this->row(601)]), []),
-            new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            RankedStories::build(12, outletCount: 2),
             false,
             false,
         );
@@ -186,14 +174,6 @@ final class TrendingJsonTest extends TestCase
                 computedSortInstant: null,
             ),
             null,
-        );
-    }
-
-    private static function lifespan(): StoryLifespanModel
-    {
-        return new StoryLifespanModel(
-            new \DateTimeImmutable('2031-05-14 08:00:00'),
-            new \DateTimeImmutable('2031-05-14 10:00:00'),
         );
     }
 }

@@ -144,6 +144,7 @@ describe('EntryBackdropComponent', () => {
   it.each([
     ['--focus-ring', 'var(--on-photo-focus-ring)'],
     ['--accent', 'var(--on-photo-accent)'],
+    ['--warning', 'var(--on-photo-warning)'],
   ])('gives its controls the %s made for a picture', (token, value) => {
     expect(declarationsMatching(compiledScss, '.body')[0][token]).toBe(value);
   });

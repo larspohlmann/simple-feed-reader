@@ -8,6 +8,7 @@ use App\Entity\TrendingStory;
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
+use App\Service\Curation\Trending\Model\NewSourcesModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\ShownEntriesModel;
@@ -90,7 +91,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
-                (int) $row['new_sources'],
+                new NewSourcesModel((int) $row['new_sources'], $reader->risingSince),
             ),
             $rows,
         );
@@ -378,9 +379,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' WHERE ' . implode(' AND ', [
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
-                ...self::visibleMember('member_entry'),
-                TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
-                ...TrendingSourcesSql::noEarlierCopies($reader->window),
+                ...TrendingSourcesSql::countedMembers($reader->window),
                 ...self::notShownInAShorterWindow($reader),
             ]);
     }
@@ -401,7 +400,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' JOIN entry earlier_entry ON earlier_entry.id = earlier.entry_id'
             . \sprintf(' WHERE earlier.story_id = story.id AND earlier.time_window = \'%s\'', $reader->window->value)
             . ' AND earlier_entry.effective_date < :shorterWindowStart'
-            . ' AND ' . implode(' AND ', self::visibleMember('earlier_entry')) . '))'];
+            . ' AND ' . implode(' AND ', TrendingSourcesSql::visibleMember('earlier_entry')) . '))'];
     }
 
     /**
@@ -416,17 +415,6 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         return [
             'shorterWindowStoryIds' => $reader->shorterWindowStories->storyIds,
             'shorterWindowStart' => $reader->shorterWindowStories->windowStart,
-        ];
-    }
-
-    /**
-     * @return list<string> what lets an entry of a story count for its reader
-     */
-    private static function visibleMember(string $entryAlias): array
-    {
-        return [
-            MutedEntrySql::buildNotMuted($entryAlias, 'story.user_id'),
-            ThreadRootSql::buildRootOnly($entryAlias),
         ];
     }
 

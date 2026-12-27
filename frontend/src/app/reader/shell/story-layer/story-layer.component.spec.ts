@@ -26,7 +26,7 @@ import { StoryUnreadStore } from '../../state/story-unread.store';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { TrendingHideAction } from '../../trending/trending-hide-action';
 import { StoryDigest } from '../../trending/story-digest';
-import { StoryRef, StorySources } from '../../trending/trending.models';
+import { StoryCard, StoryRef } from '../../trending/trending.models';
 import { TestListContext } from '../../../../testing/list-context-testing';
 import { ListCover } from '../list-cover';
 import { ListHeading } from '../list-heading.service';
@@ -121,7 +121,7 @@ describe('StoryLayerComponent (#2329)', () => {
   const magazineStyle = signal<'boxed' | 'airy'>('boxed');
   const title = signal<string | null>(null);
   const synopsis = signal<string | null>(null);
-  const sources = signal<StorySources | null>(null);
+  const counts = signal<Partial<StoryCard>>({});
   const heading = {
     title: signal('Harbour strike'),
     titleCount: signal<TitleCount>({ value: 31, counts: 'items' }),
@@ -190,8 +190,7 @@ describe('StoryLayerComponent (#2329)', () => {
                       id,
                       title: title() ?? undefined,
                       synopsis: synopsis(),
-                      outletCount: sources()?.outletCount ?? 0,
-                      shareCount: sources()?.shareCount ?? 0,
+                      ...counts(),
                     })
                   : null,
               followedOnServer: () => false,
@@ -213,7 +212,7 @@ describe('StoryLayerComponent (#2329)', () => {
   afterEach(() => {
     title.set(null);
     synopsis.set(null);
-    sources.set(null);
+    counts.set({});
     following.set(false);
     inclusion.set(null);
     TestBed.resetTestingModule();
@@ -360,11 +359,11 @@ describe('StoryLayerComponent (#2329)', () => {
   });
 
   describe("the story's title card (#2442)", () => {
-    function mountCard(): HTMLElement {
+    function mountCard(rise: Partial<StoryCard> = {}): HTMLElement {
       const fixture = mountFixture();
       title.set('Dockers strike at the harbour');
       synopsis.set('Dockers walked out at dawn.');
-      sources.set({ outletCount: 14, shareCount: 8 });
+      counts.set({ outletCount: 14, shareCount: 8, ...rise });
       fixture.detectChanges();
       return (fixture.nativeElement as HTMLElement).querySelector('.top app-story-title')!;
     }
@@ -395,11 +394,14 @@ describe('StoryLayerComponent (#2329)', () => {
       expect(unread()).toBe('1');
     });
 
-    it('wears no flame and names no new sources, as its page does not say whether it is rising (#3287)', () => {
-      const card = mountCard();
+    it('wears the flame and names its new sources while it is rising (#3306)', () => {
+      const card = mountCard({ rising: true, newSourceCount: 3 });
 
-      expect(card.querySelector('.lead app-icon')?.textContent?.trim()).toBe('trending_up');
-      expect(card.querySelector('.rising')).toBeNull();
+      expect(card.querySelector('.lead app-icon.rising')?.textContent?.trim()).toBe(
+        'local_fire_department',
+      );
+      expect(card.querySelector('.rising .new-sources')?.textContent?.trim()).toBe('+3 in 2 h');
+      expect(card.querySelector('app-story-source-count .window')).toBeNull();
     });
 
     it('ends with Hide and Follow, and the bar above it holds no Follow', () => {

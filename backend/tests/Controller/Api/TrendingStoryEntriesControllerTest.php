@@ -421,6 +421,9 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
                 'synopsis' => 'The dockers have stopped work.',
                 'outletCount' => $this->page($story)['outletCount'],
                 'shareCount' => $this->page($story)['shareCount'],
+                'rising' => false,
+                'newSourceCount' => 2,
+                'newSourcesSince' => '2031-05-14T08:00:00+00:00',
                 'memberCount' => $this->page($story)['memberCount'],
                 'followed' => true,
                 'createdAt' => '2031-05-13T08:00:00+00:00',
@@ -538,6 +541,52 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         $page = $this->page($story);
 
         self::assertSame([3, 1], [$page['outletCount'], $page['shareCount']]);
+    }
+
+    public function testARowCarriesTheDateTheNewSourcesAreCountedBy(): void
+    {
+        $reader = $this->signInAsOwner('story-list-effective-at@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $fetchedLate = $this->fixtures->entry($alpha, 'Published before the rise', '2031-05-14 08:10:00');
+        $fetchedLate->setPublishedAt(new \DateTimeImmutable('2031-05-14 07:50:00'));
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 09:00:00', [
+            [$fetchedLate, 'alpha.example'],
+            [$this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'), 'beta.example'],
+            [$this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'), 'gamma.example'],
+        ]);
+
+        $page = $this->page($story);
+        $entries = $this->entries($page);
+
+        self::assertSame(3, self::riseOf($page['story'])['newSourceCount']);
+        self::assertSame(
+            ['2031-05-14T09:00:00+00:00', '2031-05-14T08:30:00+00:00', '2031-05-14T08:10:00+00:00'],
+            array_column($entries, 'effectiveAt'),
+        );
+        self::assertSame('2031-05-14T07:50:00+00:00', $entries[2]['publishedAt']);
+    }
+
+    public function testTheStoryPageAndTheTrendingListAgreeOnTheRise(): void
+    {
+        $reader = $this->signInAsOwner('story-list-rise-agrees@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $story = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $this->fixtures->entry($alpha, 'Back again', '2031-05-14 09:00:00'),
+            $this->fixtures->entry($beta, 'Second', '2031-05-14 08:30:00'),
+            $this->fixtures->entry($gamma, 'Third', '2031-05-14 09:00:00'),
+        );
+        $outOfTheDayWindow = $this->fixtures->entry($alpha, 'Two days ago', '2031-05-12 08:00:00');
+        $this->fixtures->join($story, '2031-05-12 09:00:00', $outOfTheDayWindow);
+
+        $rise = self::riseOf($this->page($story)['story']);
+
+        self::assertSame(
+            ['rising' => true, 'newSourceCount' => 3, 'newSourcesSince' => '2031-05-14T08:00:00+00:00'],
+            $rise,
+        );
+        self::assertSame(self::riseOf($this->onlyTrendingStoryOfTheDay()), $rise);
     }
 
     public function testACollapsedArticleCountsOnce(): void
@@ -748,6 +797,25 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return $this->payload($this->client);
+    }
+
+    private function onlyTrendingStoryOfTheDay(): mixed
+    {
+        $this->client->request('GET', '/api/trending?window=day');
+        self::assertResponseIsSuccessful();
+        $stories = $this->payload($this->client)['stories'];
+        self::assertIsArray($stories);
+        self::assertCount(1, $stories);
+
+        return $stories[0];
+    }
+
+    /** @return array<mixed> */
+    private static function riseOf(mixed $card): array
+    {
+        self::assertIsArray($card);
+
+        return array_intersect_key($card, ['rising' => true, 'newSourceCount' => true, 'newSourcesSince' => true]);
     }
 
     /**

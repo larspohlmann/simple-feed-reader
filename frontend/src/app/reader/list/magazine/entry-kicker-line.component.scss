@@ -43,6 +43,10 @@
   flex: none;
 }
 
+.when.rising {
+  color: var(--warning);
+}
+
 /* Below the split card's text-column width (#769), the short form swaps to
    the narrow one ("15 days ago" -> "15d ago") so `.source` keeps more space.
    `display: none`, not a visual clip, so it isn't also announced. */

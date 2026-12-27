@@ -1,4 +1,4 @@
-import { anEntry, aStory, aStoryArticle, aStoryCard } from '../../../testing/entry-testing';
+import { anEntry, aStory, aStoryArticle } from '../../../testing/entry-testing';
 import { isStoryViewed, risingSourcesOf, showsUnreadMark } from './story';
 
 describe('isStoryViewed', () => {
@@ -36,10 +36,6 @@ describe('risingSourcesOf (#3287)', () => {
 
   it('is null for a story that is not rising, whatever new sources it has', () => {
     expect(risingSourcesOf(aStory({ rising: false, newSourceCount: 2 }))).toBeNull();
-  });
-
-  it("is null for the card of a story's own page, which does not say", () => {
-    expect(risingSourcesOf(aStoryCard())).toBeNull();
   });
 });
 

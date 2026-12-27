@@ -21,6 +21,7 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
 import { provideStoryContext } from '../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
+import { provideOpenStory } from '../../../../testing/open-story-testing';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -125,6 +126,32 @@ describe('EntryRowComponent', () => {
         provideRouter([]),
       ],
     });
+  });
+
+  describe('the time of a post of the rise (#3306)', () => {
+    const marked = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll('.rising'), (node) => node.className);
+    const mountInStory = (rising: boolean): HTMLElement => {
+      TestBed.configureTestingModule({ providers: [provideOpenStory(() => rising)] });
+      return mount(entry()).nativeElement;
+    };
+
+    it('is marked, and nothing else is', () => {
+      expect(marked(mountInStory(true))).toEqual(['when rising']);
+    });
+
+    it('is not marked for an older post', () => {
+      expect(marked(mountInStory(false))).toEqual([]);
+    });
+  });
+
+  it('keeps one space on either side of the time', () => {
+    const meta: HTMLElement = mount(entry()).nativeElement.querySelector('.meta');
+    const when = meta.querySelector('.when')!;
+
+    expect(when.textContent).toBe(when.textContent!.trim());
+    expect(when.previousSibling!.textContent).toBe(' · ');
+    expect(when.nextSibling!.textContent).toBe(' ');
   });
 
   it('renders no story pieces without a story context', () => {

@@ -106,6 +106,9 @@ export function aStoryCard(overrides: Partial<StoryCard> = {}): StoryCard {
     memberCount: 2,
     createdAt: '2026-11-20T08:00:00+00:00',
     lastAddedAt: '2026-11-21T08:00:00+00:00',
+    rising: false,
+    newSourceCount: 0,
+    newSourcesSince: '2026-11-21T08:00:00+00:00',
     ...overrides,
   };
 }
@@ -116,8 +119,6 @@ export function aStory(overrides: Partial<TrendingStoryDto> = {}): TrendingStory
   return {
     ...aStoryCard(),
     viewed: false,
-    rising: false,
-    newSourceCount: 0,
     leadEntryId: articles[0].id,
     articles,
     posts: [],

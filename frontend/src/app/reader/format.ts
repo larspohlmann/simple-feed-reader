@@ -1,3 +1,5 @@
+import type { EntryDto } from './models';
+
 /** Seconds between `iso` and `now`, positive when `iso` is in the past. Null
  *  for an unparseable input, which every caller renders as an empty label. */
 function elapsedSeconds(iso: string, now: Date): number | null {
@@ -58,12 +60,14 @@ export function relativeTime(iso: string, locale = 'en', now: Date = new Date())
   return relativeFormatter(locale, 'short').format(magnitude.value, magnitude.unit);
 }
 
-/** How long ago an entry appeared: its published time, else when it was fetched. */
-export function entryRelativeTime(
-  entry: { publishedAt: string | null; createdAt: string },
-  locale = 'en',
-): string {
-  return relativeTime(entry.publishedAt ?? entry.createdAt, locale);
+type EntryDates = Pick<EntryDto, 'publishedAt' | 'createdAt'>;
+
+export function publishedOrCreated(entry: EntryDates): string {
+  return entry.publishedAt ?? entry.createdAt;
+}
+
+export function entryRelativeTime(entry: EntryDates, locale = 'en'): string {
+  return relativeTime(publishedOrCreated(entry), locale);
 }
 
 /**

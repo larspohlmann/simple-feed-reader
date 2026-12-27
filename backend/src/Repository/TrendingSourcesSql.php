@@ -43,6 +43,11 @@ final class TrendingSourcesSql
         return self::buildSources(self::BEFORE_THE_RISE);
     }
 
+    public static function newSources(): string
+    {
+        return '(' . self::sources() . ' - ' . self::settledSources() . ')';
+    }
+
     public static function articleSites(): string
     {
         return self::buildArticleSites('');
@@ -54,16 +59,27 @@ final class TrendingSourcesSql
     }
 
     /**
-     * Each copy counts once, among the window's placed members or, without a window, all the story's members.
+     * The members that count, each copy once: those placed in the window or, without one, all the story's.
      *
      * @return list<string>
      */
-    public static function noEarlierCopies(?TrendingWindow $window): array
+    public static function countedMembers(?TrendingWindow $window): array
     {
         return [
+            ...self::visibleMember('member_entry'),
+            ...($window === null ? [] : [TrendingPlacementSql::buildPlacedCondition($window, 'story_member')]),
             self::buildNoEarlierArticleCopy($window),
             self::buildNoEarlierItemCopy($window),
             self::buildNoEarlierCrossPost($window),
+        ];
+    }
+
+    /** @return list<string> what lets an entry of a story count for its reader */
+    public static function visibleMember(string $entryAlias): array
+    {
+        return [
+            MutedEntrySql::buildNotMuted($entryAlias, 'story.user_id'),
+            ThreadRootSql::buildRootOnly($entryAlias),
         ];
     }
 

@@ -27,6 +27,9 @@ final readonly class TrendingStoryPage
      *     synopsis: string|null,
      *     outletCount: int,
      *     shareCount: int,
+     *     rising: bool,
+     *     newSourceCount: int,
+     *     newSourcesSince: string,
      *     memberCount: int,
      *     followed: bool,
      *     createdAt: string,
@@ -49,6 +52,7 @@ final readonly class TrendingStoryPage
         $page['entries'] = array_map(
             static fn (array $entry, EntryListRow $row): array => $entry + [
                 'joinedAt' => $result->joinedAtByEntry[$row->entry->requireId()]->format(\DateTimeInterface::ATOM),
+                'effectiveAt' => $row->entry->getEffectiveDate()->format(\DateTimeInterface::ATOM),
             ],
             $page['entries'],
             $result->rows,

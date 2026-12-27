@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending;
 
+use App\Enum\TrendingWindow;
 use App\Repository\EntryListRow;
 use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
@@ -11,6 +12,7 @@ use App\Repository\TrendingStoryListQuery;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\TrendingStoryEntriesModel;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 
 /** Lists the entries of a story the reader owns, followed or not. */
 final readonly class TrendingStoryEntries
@@ -18,6 +20,7 @@ final readonly class TrendingStoryEntries
     public function __construct(
         private TrendingStoryFollowRepository $follows,
         private TrendingStoryEntryListRepository $entries,
+        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -38,7 +41,7 @@ final readonly class TrendingStoryEntries
             UnreadMemberModel::collectEntryIds(
                 $this->entries->findUnreadMembersByStory($query->userId, [$query->storyId])[$query->storyId] ?? [],
             ),
-            $this->entries->countSourcesAndShares($query),
+            $this->entries->countSourcesAndShares($query, TrendingWindow::risingSince($this->clock->now())),
             $lastOpenedAt,
             $this->entries->joinedAtByEntry($query, $rowIds),
             $lifespan,
