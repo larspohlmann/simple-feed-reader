@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, NgZone, inject } from '@angular/core';
+import { ElementRef, Injectable, NgZone, Signal, computed, inject } from '@angular/core';
 import { ElementScrollHost, ScrollHost } from './scroll-host';
 import { PageScrollHost } from './page-scroll-host';
-import type { PageLayer } from './page-layer';
+import { PageLayer } from './page-layer';
 
 @Injectable({ providedIn: 'root' })
 export class ScrollHosts {
@@ -34,4 +34,16 @@ export class ScrollHosts {
     this.pageWriteListeners.add(listener);
     return () => this.pageWriteListeners.delete(listener);
   }
+}
+
+/** The page as the scroller of a list's `rows`, in the page layer around the caller; undefined while there are none. */
+export function injectPageScrollHost(
+  rows: Signal<ElementRef<HTMLElement> | undefined>,
+): Signal<ScrollHost | undefined> {
+  const scrollHosts = inject(ScrollHosts);
+  const pageLayer = inject(PageLayer, { optional: true });
+  return computed(() => {
+    const content = rows()?.nativeElement;
+    return content ? scrollHosts.forPage(content, pageLayer) : undefined;
+  });
 }

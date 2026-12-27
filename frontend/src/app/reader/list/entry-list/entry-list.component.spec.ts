@@ -8,6 +8,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { provideRouter } from '@angular/router';
 import { EntryListComponent } from './entry-list.component';
 import { Selection } from '../../query/query';
+import { NewPostsPillComponent } from '../new-posts-pill/new-posts-pill.component';
 import { REFRESH_REVEAL } from './pull-to-refresh';
 import { ListScrollMemory } from '../../scroll/list-scroll-memory';
 import { CatalogAvailability } from '../../feeds/catalog/catalog-availability';
@@ -206,6 +207,24 @@ function fireRowsResize(fixture: ComponentFixture<EntryListComponent>): void {
   const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows')!;
   const obs = MockResizeObserver.instances.find((observer) => observer.targets.has(rows));
   obs?.fire();
+}
+
+// jsdom has no TouchEvent constructor; a plain Event with a touches list is
+// what the handlers actually read.
+function touch(type: string, y: number): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'touches', { value: [{ clientX: 0, clientY: y }] });
+  return event;
+}
+
+/** Drag `distance` px down from the top of the list and let go. */
+function pullBy(fixture: ReturnType<typeof mount>, distance: number, release = true) {
+  const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows') as HTMLElement;
+  rows.dispatchEvent(touch('touchstart', 100));
+  rows.dispatchEvent(touch('touchmove', 100 + distance));
+  fixture.detectChanges();
+  if (release) rows.dispatchEvent(touch('touchend', 100 + distance));
+  return rows;
 }
 
 describe('EntryListComponent', () => {
@@ -1664,24 +1683,6 @@ describe('EntryListComponent', () => {
   // needed ~400px of finger travel shipped. Drive the real listeners on the
   // scroller rather than the handler methods — the wiring is half the feature.
   describe('pull-to-refresh (mobile)', () => {
-    // jsdom has no TouchEvent constructor; a plain Event with a touches list is
-    // what the handlers actually read.
-    function touch(type: string, y: number): Event {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'touches', { value: [{ clientX: 0, clientY: y }] });
-      return event;
-    }
-
-    /** Drag `distance` px down from the top of the list and let go. */
-    function pullBy(fixture: ReturnType<typeof mount>, distance: number, release = true) {
-      const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows') as HTMLElement;
-      rows.dispatchEvent(touch('touchstart', 100));
-      rows.dispatchEvent(touch('touchmove', 100 + distance));
-      fixture.detectChanges();
-      if (release) rows.dispatchEvent(touch('touchend', 100 + distance));
-      return rows;
-    }
-
     it('refreshes on a pull a thumb can actually make', () => {
       const fixture = mount();
       let hits = 0;
@@ -2596,6 +2597,79 @@ describe('EntryListComponent', () => {
     });
   });
 
+  describe('the new posts pill (#3295)', () => {
+    const newPosts = { count: 2, more: false };
+
+    const pill = (fixture: ReturnType<typeof mount>) =>
+      fixture.debugElement.query(By.directive(NewPostsPillComponent));
+
+    it.each(['list', 'magazine'])('shows the pill over a %s with rows', (layout) => {
+      const element = mount({ newPosts, layout }).nativeElement as HTMLElement;
+      expect(element.querySelectorAll('.list-frame.lead app-new-posts-pill')).toHaveLength(1);
+    });
+
+    it('shows none without new posts', () => {
+      expect(pill(mount({ newPosts: null }))).toBeNull();
+    });
+
+    it('hides it while the list loads', () => {
+      expect(pill(mount({ newPosts, loading: true }))).toBeNull();
+    });
+
+    it('hides it while a refresh runs', () => {
+      expect(pill(mount({ newPosts, refreshing: true }))).toBeNull();
+    });
+
+    it('hides it while the error banner shows', () => {
+      const error = { type: 'about:blank', title: 'x', status: 500 };
+      expect(pill(mount({ newPosts, error }))).toBeNull();
+    });
+
+    it('hides it while the pull tray is out', () => {
+      const fixture = mount({ newPosts });
+      expect(pill(fixture)).not.toBeNull();
+
+      pullBy(fixture, 40, false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pull.revealOffset()).toBeGreaterThan(0);
+      expect(pill(fixture)).toBeNull();
+    });
+
+    it('lands at the top before it asks for the posts', async () => {
+      const springJump = spyOnSpringJump();
+      const fixture = mount({ newPosts });
+      const rows = fakeScroller(fixture, 600);
+      fixture.componentInstance.collapsed.set(true);
+      memory.save.mockClear();
+      const savesWhenAsked: unknown[][] = [];
+      fixture.componentInstance.showNewPosts.subscribe(() =>
+        savesWhenAsked.push([...memory.save.mock.calls]),
+      );
+
+      pill(fixture).triggerEventHandler('show');
+      await frames();
+
+      expect(savesWhenAsked).toEqual([[[{ kind: 'all', unread: true }, 0]]]);
+      expect(rows.scrollTop).toBe(0);
+      expect(fixture.componentInstance.collapsed()).toBe(false);
+      expect(springJump).not.toHaveBeenCalled();
+      springJump.mockRestore();
+    });
+
+    it('passes a close on', () => {
+      const fixture = mount({ newPosts });
+      memory.save.mockClear();
+      let dismissed = 0;
+      fixture.componentInstance.dismissNewPosts.subscribe(() => dismissed++);
+
+      pill(fixture).triggerEventHandler('dismiss');
+
+      expect(dismissed).toBe(1);
+      expect(memory.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('refresh reveal under prefers-reduced-motion', () => {
     const realMatchMedia = window.matchMedia;
 
@@ -2623,6 +2697,16 @@ describe('EntryListComponent', () => {
       const fixture = mount({ refreshing: true });
       expect(fixture.componentInstance.pull.revealOffset()).toBe(0);
       expect((fixture.nativeElement as HTMLElement).querySelector('.pull-indicator')).toBeNull();
+    });
+
+    it('hides the new posts pill all the same (#3295)', () => {
+      const fixture = mount({ newPosts: { count: 2, more: false } });
+      const pill = () => fixture.debugElement.query(By.directive(NewPostsPillComponent));
+      expect(pill()).not.toBeNull();
+
+      fixture.componentRef.setInput('refreshing', true);
+      fixture.detectChanges();
+      expect(pill()).toBeNull();
     });
   });
 

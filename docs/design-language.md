@@ -1239,6 +1239,32 @@ finished, a bulk action applied) that the user does not have to act on.
 
 ---
 
+### `<app-new-posts-pill>` (#3295)
+
+The offer over an open list to show the posts that arrived since it loaded: one round-ended box with two buttons,
+"12 new posts" and ✕. It lives in `reader/list/new-posts-pill/`, takes `newPosts` (`{ count, more }`; `more` reads
+"100+ new posts") and reports `show` and `dismiss`. It holds no state and never closes on a timer.
+
+| Property | Value |
+|---|---|
+| Box | `--radius-pill`, `--surface-2`, the rim `glass-rim.filled(var(--surface-2), var(--border), control)`, shadow `0 4px 16px rgb(0 0 0 / 16%)` |
+| Text | `--fs-sm`, `--lh-normal`, `--text-primary` |
+| Show button | `arrow_upward` at `--icon-sm` in `--accent`, `--space-2` before the text |
+| Close button | `close` at `--icon-sm` in `--text-muted` at 75 % opacity, behind a 1px `--border` divider |
+| Hover | each button tints with 7 % of `--text-primary` |
+
+**Placement is the list's.** The pill's host has no box. `<app-entry-list>` hangs it in its `.new-posts` strip:
+centred in the list column, `--space-3` below the header's current lower edge, over the rows and under the header,
+moving with the header as the bars retract. Only the pill takes taps. It drops in from under the header on `--spring`
+and leaves on a 0.15 s fade.
+
+The list hides it while it loads, while a refresh runs, while the pull-to-refresh tray is out and under an error
+banner. Only the route's list has one; a story's list passes no `newPosts`.
+
+**Accessibility.** The box is a polite status region. The show button is named by its text, the close button "Dismiss".
+
+---
+
 ### `<app-reader-panel>`
 
 The article's collapsible panel: the header's Contents, Chapters and Transcript,
@@ -2121,7 +2147,7 @@ larger hit area.
 
 **Not for:** the unread discs on icons (`_count-badge`), labels on pictures (`_media-badge`), the vote pill and a
 post's actions (boxes with the `--radius` corner, `theme/_action-button.scss`), a thread's `n/N` box
-(`<app-thread-count>`), and square buttons beside controls.
+(`<app-thread-count>`), the offer of new posts (`<app-new-posts-pill>`), and square buttons beside controls.
 
 ---
 
@@ -3160,6 +3186,10 @@ drops the icons onto a second line without any error.
 `--media-scrim` and `--on-media-scrim` over its `plain` tone. The tag picker's suggestions keep a dashed
 `--border-strong` border, which says "not chosen yet"; they are `outline` pills that drop the ring, since a
 gradient rim cannot show a dash. Add-feed's format fact is upper case with `0.03em` letter spacing.
+
+**`<app-new-posts-pill>` is not an `[appPill]`.** An `[appPill]` is one word or one action on one element; this box
+holds two buttons with a divider between them, and floats over the rows, so it needs a shadow and an opaque fill. It
+takes the neutral pill's rim to look like one of the family.
 
 **A `chip` with a leading icon has `--space-1` more room at its start than after the icon.** Everywhere else an
 icon has the same space on both sides, but the round end makes an even inset look cramped.

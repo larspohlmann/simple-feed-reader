@@ -77,11 +77,15 @@ The reader already reads the static change marker every 30 seconds for the sideb
 it on a real import. When the marker has moved since the list loaded, the reader fetches the list's first page again,
 with the request the list itself makes, and compares it with the rows on screen.
 
-- No request while nothing was imported. On the dev stack the marker moved once in several minutes.
-- A first page is about 38 KB on the wire (188 KB of JSON). The main lists come from the list cache, which the worker
-  rebuilds within a minute of an import.
+The main lists' first page comes from the list cache, which an import does not invalidate and the worker rebuilds each
+minute; measured, the new posts showed up about a minute after the marker moved. So the reader reads the page when the
+marker moves, and once more when it still finds that marker 90 seconds or longer after first seeing it.
+
+- At most two requests per import. A list left open from the start of a session is read once too, 90 seconds in, since
+  the reader cannot tell how old the marker it first saw is. On the dev stack the marker moved once in several minutes.
+- A first page is about 38 KB on the wire (188 KB of JSON).
 - The page read is used for counting only. A tap reloads the list through the one path every reload takes.
-- A failed read shows nothing; the next move of the marker reads again.
+- A failed read shows nothing; the second read or the next import reads again.
 
 ## Approaches
 

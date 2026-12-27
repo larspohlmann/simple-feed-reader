@@ -54,6 +54,21 @@
     </div>
   }
 
+  @if (newPostsShown() && newPosts(); as posts) {
+    <div
+      frameLead
+      class="new-posts"
+      animate.enter="new-posts-enter"
+      animate.leave="new-posts-leave"
+    >
+      <app-new-posts-pill
+        [newPosts]="posts"
+        (show)="onShowNewPosts()"
+        (dismiss)="dismissNewPosts.emit()"
+      />
+    </div>
+  }
+
   @if (selection().kind === 'search') {
     <!-- Announces the count, not the rows: speaking every row would drown a
          screen-reader user in noise. It re-announces on Load more too — a

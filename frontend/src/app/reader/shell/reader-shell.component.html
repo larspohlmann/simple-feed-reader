@@ -225,6 +225,7 @@
           [headerLeading]="sidebarShow"
           [titleLead]="routeState.searchedFromArticle() ? searchBack : null"
           [cornerTrailing]="sidebarCorner"
+          [newPosts]="newPosts.pending()"
           (loadMore)="routeList.entries.loadMore()"
           (retry)="routeList.entries.retry()"
           (dismiss)="routeList.entries.dismissError()"
@@ -233,6 +234,8 @@
           (orderChange)="listOrder.set(current, $event)"
           (markAboveRead)="onMarkAboveRead($event)"
           (refresh)="refresh.refreshScoped()"
+          (showNewPosts)="routeList.entries.reload()"
+          (dismissNewPosts)="newPosts.dismiss()"
         />
       }
     </section>

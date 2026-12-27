@@ -18,9 +18,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
-import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
+import { injectPageScrollHost } from '../../../shared/scroll-host/scroll-hosts.service';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { WarningBoxComponent } from '../../../shared/warning-box/warning-box.component';
 import { ListHeaderComponent } from '../../list/list-header/list-header.component';
@@ -60,8 +58,6 @@ export class NotificationListComponent {
 
   protected readonly store = inject(NotificationsStore);
   private readonly subscriptions = inject(SubscriptionsStore);
-  private readonly scrollHosts = inject(ScrollHosts);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
   protected readonly leftHanded = inject(HandednessService).leftHanded;
 
   private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');
@@ -77,10 +73,7 @@ export class NotificationListComponent {
     ...(this.store.needsReconnect().length > 0 ? ['reader.notifications.needsReconnect'] : []),
   ]);
 
-  private readonly scrollHost = computed((): ScrollHost | undefined => {
-    const rows = this.rows()?.nativeElement;
-    return rows ? this.scrollHosts.forPage(rows, this.pageLayer) : undefined;
-  });
+  private readonly scrollHost = injectPageScrollHost(this.rows);
 
   private readonly _open = effect(() => {
     const network = this.network();

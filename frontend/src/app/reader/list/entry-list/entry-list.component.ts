@@ -51,20 +51,18 @@ import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
 import { closeLeavingGaps } from './gap-close';
 import { ListReadingFocus } from './list-reading-focus';
-import { EstimatedListBottom } from './estimated-list-bottom';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { buildListProgressRail } from './list-progress-rail';
 import { SpringJump } from '../../../shared/scroll-host/spring-jump.service';
-import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
-import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
-import { PageScrollbar } from '../../../shared/page-scrollbar/page-scrollbar';
+import { injectPageScrollHost } from '../../../shared/scroll-host/scroll-hosts.service';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { FeedLanguage } from '../../feed-language';
 import { StoryContextDirective } from '../../trending/story-context';
 import { ListItem, leadOf, storyOf } from '../../state/list-item';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
 import { ListSourceLineComponent } from '../list-source-line/list-source-line.component';
+import { NewPostsPillComponent } from '../new-posts-pill/new-posts-pill.component';
 import { ListDebug } from '../../state/list-debug';
+import { NewPosts } from '../../state/new-posts';
 import { injectOffline } from '../../../offline/connectivity.service';
 
 @Component({
@@ -91,6 +89,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
     ToTopButtonComponent,
     ProgressRailComponent,
     ListSourceLineComponent,
+    NewPostsPillComponent,
   ],
   templateUrl: './entry-list.component.html',
   styleUrl: './entry-list.component.scss',
@@ -190,6 +189,8 @@ export class EntryListComponent {
    *  `EntriesStore.matchedWords`. Empty outside a search, and also empty when
    *  the LIKE fallback (no engine installed) answered instead. */
   readonly matchedWords = input<string[]>([]);
+  /** The posts that arrived since this list loaded; null for none, or for a list that offers none. */
+  readonly newPosts = input<NewPosts | null>(null);
 
   readonly loadMore = output<void>();
   /** The error banner's retry: replays whichever request failed (the shell wires
@@ -204,6 +205,8 @@ export class EntryListComponent {
    *  background refresh while the confirm dialog is open cannot change the set. */
   readonly markAboveRead = output<number[]>();
   readonly refresh = output<void>();
+  readonly showNewPosts = output<void>();
+  readonly dismissNewPosts = output<void>();
 
   /** The refresh pull gesture is off in the cross-feed saved views. */
   private readonly canRefresh = computed(() => isFeedList(this.selection()));
@@ -239,12 +242,7 @@ export class EntryListComponent {
   private readonly frame = viewChild(ListFrameComponent);
   private readonly listHdr = computed(() => this.frame()?.header());
   private readonly header = viewChild(ListHeaderComponent);
-  private readonly scrollHosts = inject(ScrollHosts);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
-  private readonly scrollHost = computed((): ScrollHost | undefined => {
-    const rows = this.rows()?.nativeElement;
-    return rows ? this.scrollHosts.forPage(rows, this.pageLayer) : undefined;
-  });
+  private readonly scrollHost = injectPageScrollHost(this.rows);
   private readonly _nearViewportRoot = effect(() => {
     const scroller = this.scrollHost();
     if (scroller) this.nearViewport.scrollWithin(scroller.intersectionRoot);
@@ -341,24 +339,14 @@ export class EntryListComponent {
     onReloaded: () => this.content.clearHidden(),
   });
 
-  private readonly listBottom = new EstimatedListBottom({
+  protected readonly progressRail = buildListProgressRail({
+    scroller: this.scrollHost,
     content: this.content,
     items: this.items,
     hasMore: this.hasMore,
     titleCount: this.titleCount,
     isSearch: this.isSearch,
     loading: this.loading,
-  });
-
-  protected readonly progressRail = new ScrollProgressRail({
-    scroller: this.scrollHost,
-    contentBottom: this.listBottom.measure,
-    layout: this.listBottom.layout,
-  });
-
-  private readonly pageScrollbar = inject(PageScrollbar);
-  private readonly _hidePageScrollbar = effect((onCleanup) => {
-    if (this.progressRail.replacesScrollbar()) onCleanup(this.pageScrollbar.hide());
   });
 
   /** The list header's collapsed state; the shell's app bar mirrors it (#630). */
@@ -369,6 +357,15 @@ export class EntryListComponent {
    *  not paint the tray over them. */
   readonly revealVisible = computed(
     () => this.pull.revealOffset() > 0 && !this.loading() && this.items().length > 0,
+  );
+
+  protected readonly newPostsShown = computed(
+    () =>
+      this.newPosts() !== null &&
+      !this.loading() &&
+      !this.refreshing() &&
+      this.error() === null &&
+      this.pull.revealOffset() === 0,
   );
 
   /** Gates the empty state's airy sheet, which has no entries to wait for. */
@@ -403,9 +400,14 @@ export class EntryListComponent {
    *  re-planning, and land the boundary at the top. items() is untouched, so
    *  the planner does not re-run and the blocks below keep their positions. */
   hideAboveMarked(ids: number[]): void {
-    this.scrolling.cancelSettle();
     this.content.hide(ids);
     this.scrolling.landAtTop();
+  }
+
+  /** A reload lands at the remembered offset, so the list forgets its own first. */
+  onShowNewPosts(): void {
+    this.scrolling.landAtTop();
+    this.showNewPosts.emit();
   }
 
   tagsFor(subscriptionId: number): SubscriptionTagDto[] {

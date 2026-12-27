@@ -294,6 +294,21 @@ describe('NewPostsWatch (#3295)', () => {
     expect(watch.pending()).toBeNull();
   });
 
+  it('drops a read when the list loads again within the same second', async () => {
+    const answer = new Subject<ListPage>();
+    readPage.mockReturnValue(answer);
+    await settle();
+    await moveMarker('B');
+    expect(answer.observed).toBe(true);
+
+    loading.set(true);
+    await settle();
+    answer.next(pageOf(7, 6, 5));
+    await settle();
+
+    expect(watch.pending()).toBeNull();
+  });
+
   it('shows nothing for a failed read, and reads again on the next move', async () => {
     readPage.mockReturnValue(throwError(() => new Error('gateway')));
     await settle();
