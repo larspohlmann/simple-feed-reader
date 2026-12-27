@@ -59,17 +59,13 @@
 }
 
 .matching-ring {
-  color: inherit;
   vertical-align: middle;
 }
 
-/* The icon button's box, kept empty on a mute rule; a long label never squeezes either. */
-.digest-switch,
+/* The icon button's box, empty on a mute rule so the pills line up; a long label never squeezes it. */
 .digest-slot {
+  display: flex;
   flex: none;
-}
-
-.digest-slot {
   width: var(--ib-size, var(--icon-lg));
 }
 

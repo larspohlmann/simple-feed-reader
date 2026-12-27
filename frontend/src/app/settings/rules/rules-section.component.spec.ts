@@ -317,7 +317,7 @@ describe('RulesSectionComponent', () => {
 
   describe('the digest envelope', () => {
     const pressed = (): (string | null)[] =>
-      rows().map((row) => find('rule-digest', row)?.getAttribute('aria-pressed') ?? null);
+      rows().map((row) => find('rule-digest-switch', row)?.getAttribute('aria-pressed') ?? null);
 
     it('is a switch on every label rule, pressed while the rule is included', () => {
       mount([
@@ -340,42 +340,34 @@ describe('RulesSectionComponent', () => {
     it('stands after the label pill, in its slot', () => {
       mount([aLabelRule({ includeInDigest: true })]);
       const pill = find('rule-result', rows()[0])!;
+      const slot = find('rule-digest-slot', rows()[0])!;
 
       expect(pill.parentElement!.classList).toContain('row-pill');
-      const next = find('rule-digest', rows()[0]);
-      expect(next).not.toBeNull();
-      expect(pill.nextElementSibling).toBe(next);
+      expect(pill.nextElementSibling).toBe(slot);
+      expect(find('rule-digest-switch', slot)).not.toBeNull();
     });
 
     it('keeps its slot empty on a mute rule, so the pills line up', () => {
       mount([aRule({ id: 3 })]);
       const pill = find('rule-result', rows()[0])!;
+      const slot = find('rule-digest-slot', rows()[0])!;
 
-      const next = find('rule-digest-slot', rows()[0]);
-      expect(next).not.toBeNull();
-      expect(pill.nextElementSibling).toBe(next);
+      expect(pill.nextElementSibling).toBe(slot);
+      expect(slot.childElementCount).toBe(0);
     });
 
-    it('flips the rule at once and saves the choice', () => {
-      mount([aLabelRule({ id: 1 })]);
+    it.each([
+      [false, true],
+      [true, false],
+    ])('flips included=%s to %s at once and saves the choice', (included, flipped) => {
+      mount([aLabelRule({ id: 1, includeInDigest: included })]);
 
-      find<HTMLButtonElement>('rule-digest', rows()[0])!.click();
+      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
       fixture.detectChanges();
 
-      expect(pressed()).toEqual(['true']);
+      expect(pressed()).toEqual([String(flipped)]);
       const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
-      expect(save.request.body).toEqual({ includeInDigest: true });
-    });
-
-    it('switches an included rule off', () => {
-      mount([aLabelRule({ id: 1, includeInDigest: true })]);
-
-      find<HTMLButtonElement>('rule-digest', rows()[0])!.click();
-      fixture.detectChanges();
-
-      expect(pressed()).toEqual(['false']);
-      const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
-      expect(save.request.body).toEqual({ includeInDigest: false });
+      expect(save.request.body).toEqual({ includeInDigest: flipped });
     });
 
     it('still switches while the label is not known', () => {
@@ -391,7 +383,7 @@ describe('RulesSectionComponent', () => {
         aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
         aLabelRule({ id: 2, term: 'b' }),
       ]);
-      const switches = rows().map((row) => find('rule-digest', row)!);
+      const switches = rows().map((row) => find('rule-digest-switch', row)!);
 
       expect(switches.map((button) => button.getAttribute('aria-label'))).toEqual([
         'Include in digest',
@@ -401,6 +393,12 @@ describe('RulesSectionComponent', () => {
         'In the digest',
         'Include in digest',
       ]);
+      expect(
+        switches.map(
+          (button) =>
+            root().querySelector(`#${button.getAttribute('aria-describedby')}`)?.textContent,
+        ),
+      ).toEqual(['a', 'b']);
     });
   });
 
