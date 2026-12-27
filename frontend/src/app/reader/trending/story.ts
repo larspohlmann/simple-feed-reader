@@ -6,6 +6,9 @@ import { StoryCard, TrendingStoryDto } from './trending.models';
 /** The glyph that marks a Trending story wherever a card names one. */
 export const STORY_ICON = 'trending_up';
 
+/** The glyph a rising story wears in place of it (#3279). */
+export const RISING_ICON = 'local_fire_department';
+
 export function storyTitleId(storyId: number): string {
   return `story-title-${storyId}`;
 }
@@ -53,9 +56,9 @@ export function isStoryViewed(story: TrendingStoryDto): boolean {
   return story.viewed || entriesOf(story).some((entry) => entry.isViewed);
 }
 
-/** The new sources that make a story rising; null when it is not, and for a card that does not say (#3287). */
-export function risingSourcesOf(story: StoryCard | TrendingStoryDto): number | null {
-  return 'rising' in story && story.rising ? story.newSourceCount : null;
+/** The new sources that make a story rising; null when it is not (#3287). */
+export function risingSourcesOf(story: StoryCard): number | null {
+  return story.rising ? story.newSourceCount : null;
 }
 
 /** Whether a card shows the unread dot: an ordinary row by its read state, a Trending lead by its story. */

@@ -30,7 +30,7 @@ import {
   storySynopsisId,
   storyTitleId,
 } from '../story';
-import { StoryCard, TrendingStoryDto } from '../trending.models';
+import { StoryCard } from '../trending.models';
 import { injectShownTrendingWindow } from '../shown-trending-window';
 
 /** A story's event headline, counts, dates and actions: one card on the Trending list, the magazine and the story page, linking to the story's list unless it is on that page (#2329, #2447). */
@@ -52,7 +52,7 @@ import { injectShownTrendingWindow } from '../shown-trending-window';
 export class StoryTitleComponent {
   private readonly zone = inject(NgZone);
 
-  readonly story = input.required<StoryCard | TrendingStoryDto>();
+  readonly story = input.required<StoryCard>();
   readonly linked = input(true);
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */

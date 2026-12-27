@@ -27,6 +27,12 @@ export interface StoryCard {
   followed: boolean;
   createdAt: string;
   lastAddedAt: string;
+  /** Gaining sources fast (#2906); the list orders it first. */
+  rising: boolean;
+  /** Its sources first seen in the last 2 hours (#3287), sent for every story. */
+  newSourceCount: number;
+  /** The instant those 2 hours began (#3306). */
+  newSourcesSince: string;
 }
 
 /** A Trending story (#2017, #2328): its card and its articles, the lead first. */
@@ -34,10 +40,6 @@ export interface TrendingStoryDto extends StoryCard {
   /** The server's verdict: some entry of the story, a social one included, was opened. */
   viewed: boolean;
   leadEntryId: number;
-  /** Gaining sources fast (#2906); the list orders it first. */
-  rising: boolean;
-  /** Its sources first seen in the last 2 hours (#3287), sent for every story. */
-  newSourceCount: number;
   articles: StoryArticleDto[];
   /** The window's posts without an article, newest first. */
   posts: EntryDto[];
