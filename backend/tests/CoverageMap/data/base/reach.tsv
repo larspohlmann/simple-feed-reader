@@ -90481,14 +90481,12 @@ src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
 	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestEnablementTest.php
 	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 	tests/Service/Outbound/Mail/Digest/DigestLinkBuilderTest.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/MailGatedDigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestScheduleTest.php
 	tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/FeatureUse/DigestsInUseTest.php
 	tests/Service/Outbound/Mail/Digest/Model/DigestSweepReportModelTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
@@ -95585,7 +95583,6 @@ src/Service/Outbound/Image/Model/DownloadedImageModel.php
 	tests/Service/Outbound/Image/GuardedImageDownloader/GuardedImageDownloaderTest.php
 	tests/Service/Outbound/Image/ImageVerificationSweepTest.php
 	tests/Service/Outbound/Image/ImageVerifierTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 	tests/Service/Social/Bluesky/BlueskyExternalEmbedsTest.php
 	tests/Service/Social/Media/MediaStagingTest.php
 src/Service/Outbound/Image/Model/ImageCapsModel.php
@@ -96099,17 +96096,6 @@ src/Service/Outbound/Mail/Digest/DigestHtmlRenderer.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
-src/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedder.php
-	tests/Controller/Api/MeControllerTest.php
-	tests/Controller/Api/MeDigestControllerTest.php
-	tests/Controller/Api/MeDigestTestControllerTest.php
-	tests/Controller/MaintenanceControllerTest.php
-	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
-	tests/Service/Operations/Maintenance/MaintenanceSweep/DigestsTickSweepTest.php
-	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
-	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
-	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 src/Service/Outbound/Mail/Digest/DigestLinkBuilder.php
 	tests/Controller/Api/MeControllerTest.php
 	tests/Controller/Api/MeDigestControllerTest.php
@@ -96192,12 +96178,6 @@ src/Service/Outbound/Mail/Digest/Factory/DigestMailFactory.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
-src/Service/Outbound/Mail/Digest/Factory/DigestPageFactory.php
-	tests/Controller/Api/MeDigestTestControllerTest.php
-	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
 src/Service/Outbound/Mail/Digest/FeatureUse/DigestsInUse.php
 	tests/Controller/Admin/AdminTaskControllerTest.php
 	tests/Controller/MaintenanceControllerTest.php
@@ -96217,11 +96197,9 @@ src/Service/Outbound/Mail/Digest/Model/DigestEntryModel.php
 	tests/Service/Operations/Worker/SendDueDigestsTest.php
 	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
@@ -96232,16 +96210,12 @@ src/Service/Outbound/Mail/Digest/Model/DigestGroupModel.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
-src/Service/Outbound/Mail/Digest/Model/DigestImageKind.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 src/Service/Outbound/Mail/Digest/Model/DigestImageSetModel.php
 	tests/Controller/Api/MeDigestTestControllerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
@@ -96253,25 +96227,8 @@ src/Service/Outbound/Mail/Digest/Model/DigestModel.php
 	tests/Service/Outbound/Mail/Digest/DigestMailer/MailGatedDigestMailerTest.php
 	tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
-	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
-src/Service/Outbound/Mail/Digest/Model/DigestPageGroupModel.php
-	tests/Controller/Api/MeDigestTestControllerTest.php
-	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
-	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
-src/Service/Outbound/Mail/Digest/Model/DigestPageModel.php
-	tests/Controller/Api/MeDigestTestControllerTest.php
-	tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
-	tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
-	tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php
 	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
 src/Service/Outbound/Mail/Digest/Model/DigestRenderedMailModel.php
 	tests/Controller/Api/MeDigestTestControllerTest.php
@@ -96300,7 +96257,6 @@ src/Service/Outbound/Mail/Digest/Model/DigestSweepReportModel.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
 	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
 src/Service/Outbound/Mail/Digest/Model/EmbeddedImageModel.php
-	tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php
 	tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php
 src/Service/Outbound/Mail/Digest/SendDueDigests.php
 	tests/Controller/MaintenanceControllerTest.php

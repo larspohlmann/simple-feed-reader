@@ -1719,14 +1719,12 @@ tests/Service/Outbound/Mail/Digest/DigestBrandLogoTest.php	ca8c63b834fa7f0f7ca6c
 tests/Service/Outbound/Mail/Digest/DigestComposerTest.php	532d593ead493b33e3b68791e9653086de22e0de	2.2
 tests/Service/Outbound/Mail/Digest/DigestEnablementTest.php	1c16e3059d3b282509c6ceea824dcc3fcde3d5e5	0.0
 tests/Service/Outbound/Mail/Digest/DigestHtmlRendererTest.php	62cec71e94d5272e37d7811660c20a59f78ff8f2	0.1
-tests/Service/Outbound/Mail/Digest/DigestImageEmbedder/DigestImageEmbedderTest.php	ba3254dfb44ed0ea195e1226daf722b066e84a89	0.1
 tests/Service/Outbound/Mail/Digest/DigestLinkBuilderTest.php	c10414449a2f59dcc850c3c09c2c099c908aaa16	0.0
 tests/Service/Outbound/Mail/Digest/DigestMailer/DigestMailerTest.php	9631a54c2cac613e3796d2c01ad0e6656cd52fe0	0.1
 tests/Service/Outbound/Mail/Digest/DigestMailer/MailGatedDigestMailerTest.php	c4c19e3edd5557d0b860c12ff74174b7279dbd1a	0.0
 tests/Service/Outbound/Mail/Digest/DigestScheduleTest.php	f471c4180ef87a2865ef77562b1df4346c47369f	0.0
 tests/Service/Outbound/Mail/Digest/DigestTextRendererTest.php	762d8152ad029a06e1a9e90cc8a4585e2d1c2cfe	0.1
 tests/Service/Outbound/Mail/Digest/Factory/DigestMailFactoryTest.php	11a9ed06f04d002454b9e368b3575d229e2d3c43	0.1
-tests/Service/Outbound/Mail/Digest/Factory/DigestPageFactoryTest.php	cd5fd1bc69dd0386399525822e3ab2c98aae3bd4	0.0
 tests/Service/Outbound/Mail/Digest/FeatureUse/DigestsInUseTest.php	eedeb0a84161b9029c8cb95ff862a692f8e486b3	0.2
 tests/Service/Outbound/Mail/Digest/Model/DigestSweepReportModelTest.php	63c553f96f727f59da9a3042f20046cae827873f	0.0
 tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php	bb7a1ff0cb3710b71f8e1313ee32f1b041854737	0.2
