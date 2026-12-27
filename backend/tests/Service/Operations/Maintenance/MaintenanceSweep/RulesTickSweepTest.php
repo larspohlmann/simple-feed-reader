@@ -39,7 +39,7 @@ final class RulesTickSweepTest extends DbTestCase
 
     public function testBackfillsWithinTheDeadline(): void
     {
-        $this->seedRuleWithCeiling(1);
+        $this->seedRuleWithOneCandidate();
 
         $report = $this->sweep($this->clock)->run($this->clock->now()->modify('+1 minute'));
 
@@ -49,22 +49,22 @@ final class RulesTickSweepTest extends DbTestCase
 
     public function testAPastDeadlineStillRunsOneSlice(): void
     {
-        $rule = $this->seedRuleWithCeiling(5000);
+        $rule = $this->seedRuleNeedingTwoSlices();
 
         $report = $this->sweep($this->clock)->run($this->clock->now()->modify('-1 second'));
 
         self::assertSame(1, $report->rulesSwept);
         self::assertFalse($report->caughtUp);
-        self::assertSame(RuleBackfill::ID_SPAN, $this->reloadMark($rule));
+        $this->assertStoppedPartWay($rule);
     }
 
     public function testTheTickCapsTheBackfillAtTenSecondsOfItsOwnBudget(): void
     {
-        $rule = $this->seedRuleWithCeiling(5000);
+        $rule = $this->seedRuleNeedingTwoSlices();
 
         $this->sweep(new TickingClock($this->clock->now(), 11))->run($this->clock->now()->modify('+1 minute'));
 
-        self::assertSame(RuleBackfill::ID_SPAN, $this->reloadMark($rule));
+        $this->assertStoppedPartWay($rule);
     }
 
     public function testAnIdleTickReportsNoSweep(): void
@@ -72,19 +72,35 @@ final class RulesTickSweepTest extends DbTestCase
         self::assertEquals(RuleBackfillReportModel::none(), $this->sweep($this->clock)->idleReport());
     }
 
-    private function seedRuleWithCeiling(int $ceiling): Rule
+    private function seedRuleWithOneCandidate(): Rule
+    {
+        return $this->seedRule(1);
+    }
+
+    private function seedRuleNeedingTwoSlices(): Rule
+    {
+        return $this->seedRule(RuleBackfill::BATCH_SIZE + 1);
+    }
+
+    private function seedRule(int $candidateCount): Rule
     {
         $feed = $this->persistFeed();
         $user = $this->user('tick-muted@example.com');
         $this->entityManager->persist(new Subscription($user, $feed, $this->clock->now()));
-        $this->persistEntry($feed, '(g+) x');
+        $this->persistEntriesInTurn($candidateCount, '(g+) x', $feed);
         $rule = $this->persistRule($user, RuleConditionKind::Words, '(g+)');
-        $newestEntryId = (new RuleCandidateRepository($this->entityManager))->findNewestEntryId();
         $rule->startBackfill();
-        $rule->fixBackfillCeiling(max($ceiling, $newestEntryId));
+        $rule->fixBackfillCeiling((new RuleCandidateRepository($this->entityManager))->findNewestEntryId());
         $this->entityManager->flush();
 
         return $rule;
+    }
+
+    private function assertStoppedPartWay(Rule $rule): void
+    {
+        $mark = $this->reloadMark($rule);
+        self::assertGreaterThan(0, $mark);
+        self::assertLessThan($rule->getBackfillCeilingEntryId(), $mark);
     }
 
     private function reloadMark(Rule $rule): int

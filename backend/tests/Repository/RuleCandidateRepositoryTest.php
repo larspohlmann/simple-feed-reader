@@ -15,12 +15,13 @@ use App\Service\Library\Rule\Model\RuleSliceModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
-use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\SeedsUsers;
 
 final class RuleCandidateRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use RecordsQueries;
     use SeedsUsers;
 
     private RuleCandidateRepository $candidates;
@@ -44,6 +45,76 @@ final class RuleCandidateRepositoryTest extends DbTestCase
         $newest = $this->persistEntry($feed, 'newest');
 
         self::assertSame($newest->requireId(), $this->candidates->findNewestEntryId());
+    }
+
+    public function testTheSpanEndIsTheIdOfTheLastEntryOfTheSpan(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $first = $this->persistEntry($feed, 'one');
+        $second = $this->persistEntry($feed, 'two');
+        $third = $this->persistEntry($feed, 'three');
+
+        self::assertSame($second->requireId(), $this->candidates->findSpanEndEntryId(0, 2));
+        self::assertSame($third->requireId(), $this->candidates->findSpanEndEntryId($first->requireId(), 2));
+    }
+
+    public function testASpanWithFewerEntriesLeftHasNoEnd(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $this->persistEntry($feed, 'one');
+        $second = $this->persistEntry($feed, 'two');
+
+        self::assertNull($this->candidates->findSpanEndEntryId(0, 3));
+        self::assertNull($this->candidates->findSpanEndEntryId($second->requireId(), 1));
+    }
+
+    public function testEntriesPassedAreCountedUpToThePositionAndUpToTheCeiling(): void
+    {
+        $feed = $this->persistFeed('https://example.com/a.xml');
+        $first = $this->persistEntry($feed, 'one');
+        $this->persistEntry($feed, 'two');
+        $third = $this->persistEntry($feed, 'three');
+        $this->persistEntry($feed, 'above the ceiling');
+
+        self::assertSame(
+            ['passed' => 1, 'total' => 3],
+            $this->candidates->countEntriesPassed($first->requireId(), $third->requireId()),
+        );
+        self::assertSame(['passed' => 0, 'total' => 3], $this->candidates->countEntriesPassed(0, $third->requireId()));
+        self::assertSame(['passed' => 0, 'total' => 0], $this->candidates->countEntriesPassed(0, 0));
+    }
+
+    public function testTheEntriesPassedCountCarriesTheFeedRootHint(): void
+    {
+        $this->startRecordingQueries();
+
+        $this->candidates->countEntriesPassed(0, 1);
+
+        self::assertCount(1, $this->recordedQueriesMatching('/idx_entry_feed_root\) \*\//'));
+    }
+
+    public function testSqliteCountsEntriesPassedOffACoveringIndex(): void
+    {
+        $this->skipUnlessSqlite();
+        $this->startRecordingQueries();
+
+        $this->candidates->countEntriesPassed(0, 1);
+
+        $statements = $this->recordedQueriesMatching('/FROM entry /i');
+        self::assertCount(1, $statements);
+        $plan = $this->entityManager->getConnection()->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
+        self::assertIsArray($plan);
+        self::assertIsString($plan['detail']);
+        self::assertStringStartsWith('SCAN e0_ USING COVERING INDEX', $plan['detail']);
+    }
+
+    public function testTheSpanEndIsReadOffThePrimaryKey(): void
+    {
+        $this->startRecordingQueries();
+
+        $this->candidates->findSpanEndEntryId(0, 2);
+
+        self::assertCount(1, $this->recordedQueriesMatching('/PRIMARY\) \*\//'));
     }
 
     public function testMutingSubscribersAreKeyedByFeedAndLeaveOutSubscribersWithoutRules(): void
@@ -192,15 +263,13 @@ final class RuleCandidateRepositoryTest extends DbTestCase
 
     public function testASliceWithNoFeedAsksNothing(): void
     {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $this->startRecordingQueries();
 
         self::assertSame([], $this->candidates->findCandidates(
             new RuleSliceModel(1, RuleConditionKind::Words, null, 0, 10, []),
             10,
         ));
-        self::assertSame([], $recorder->queries());
+        self::assertSame([], $this->recordedQueries());
     }
 
     private function subscribe(User $user, Feed ...$feeds): User

@@ -50,6 +50,22 @@ trait MutesEntries
         return $entry;
     }
 
+    /** @return list<Entry> lowest id first, taking the feeds in turn, stored in one flush */
+    private function persistEntriesInTurn(int $count, string $title, Feed ...$feeds): array
+    {
+        $published = new \DateTimeImmutable('2026-11-29 09:00:00');
+        $entries = [];
+        for ($index = 0; $index < $count; ++$index) {
+            $feed = $feeds[$index % \count($feeds)];
+            $entry = new Entry($feed, uniqid('guid-', true), null, $title, $published, $published);
+            $this->entityManager->persist($entry);
+            $entries[] = $entry;
+        }
+        $this->entityManager->flush();
+
+        return $entries;
+    }
+
     /** @param (\Closure(EntryState): EntryState)|null $mark without one the entry is unread and has no mark */
     private function persistState(User $user, Entry $entry, ?\Closure $mark = null): void
     {

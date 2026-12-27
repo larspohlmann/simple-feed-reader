@@ -53,7 +53,8 @@
       @let action = rule.action;
       @let label = findLabel(action);
       @let showsResult = action.type !== 'label' || label !== null;
-      <app-settings-row data-testid="rule-row" [title]="rule.term">
+      <app-settings-row data-testid="rule-row">
+        <span rowTitle [id]="'rule-term-' + rule.id">{{ rule.term }}</span>
         <span rowDescription [id]="'rule-line-' + rule.id">
           @let feedless = hasNoFeedLeft(rule);
           @let named = feedLines.canName(rule);
@@ -77,7 +78,11 @@
               'settings.rules.count.' + action.type | transloco: { count: rule.matchCount };
             @if (rule.matching) {
               {{ 'settings.rules.matching' | transloco }}
-              <app-pending-dots class="matching-dots" />
+              <app-progress-ring
+                class="matching-ring"
+                [value]="rule.progress ?? 0"
+                [ariaLabel]="'settings.rules.matching' | transloco"
+              />
             } @else if (rule.matchCount === 0) {
               {{ countText }}
             } @else if (action.type === 'mute') {
@@ -98,19 +103,43 @@
             }
           }
         </span>
-        @if (action.type === 'label' && rule.includeInDigest && digestOn()) {
-          <app-digest-marker rowPill />
-        }
-        @if (showsResult) {
+        @if (label !== null && action.type === 'label') {
+          <a
+            rowPill
+            appPill="chip"
+            data-testid="rule-result"
+            [id]="'rule-result-' + rule.id"
+            routerLink="/"
+            [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
+          >
+            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+            <span class="pill-label">{{ label.name }}</span>
+          </a>
+        } @else if (showsResult) {
           <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
-            @if (label !== null) {
-              <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
-              <span class="pill-label">{{ label.name }}</span>
-            } @else {
-              <app-icon [name]="actionSymbols[action.type]" size="sm" />
-              <span class="pill-label">{{
-                'settings.rules.action.' + action.type | transloco
-              }}</span>
+            <app-icon [name]="actionSymbols[action.type]" size="sm" />
+            <span class="pill-label">{{ 'settings.rules.action.' + action.type | transloco }}</span>
+          </span>
+        }
+        @if (digestOn()) {
+          <span rowPill class="digest-slot" data-testid="rule-digest-slot">
+            @if (action.type === 'label') {
+              <button
+                type="button"
+                appIconButton
+                class="digest-switch"
+                data-testid="rule-digest-switch"
+                [appFlagToggle]="rule.includeInDigest"
+                [attr.aria-label]="'reader.digest.include' | transloco"
+                [attr.aria-describedby]="'rule-term-' + rule.id"
+                [attr.title]="
+                  (rule.includeInDigest ? 'reader.digest.included' : 'reader.digest.include')
+                    | transloco
+                "
+                (click)="toggleDigest(rule)"
+              >
+                <app-icon name="mail" size="dense" />
+              </button>
             }
           </span>
         }

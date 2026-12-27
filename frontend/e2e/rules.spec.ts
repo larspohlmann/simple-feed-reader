@@ -111,6 +111,7 @@ async function stubRules(page: Page, account: Account): Promise<void> {
         id,
         matchCount: 1,
         matching: false,
+        progress: null,
       };
       account.rules = [...others, rule];
       await route.fulfill({ status: method === 'POST' ? 201 : 200, json: { rule } });
@@ -281,7 +282,7 @@ test('a rule still at work says so, then shows its count without a reload', asyn
 
   await page.goto('/settings/rules');
   await expect(ruleRow(page)).toContainText('Matching');
-  await expect(ruleRow(page).locator('app-pending-dots')).toBeAttached();
+  await expect(ruleRow(page).getByRole('progressbar', { name: 'Matching' })).toBeAttached();
   await expect(ruleRow(page).getByTestId('rule-count')).toHaveCount(0);
 
   account.rules = [aMuteRule({ matchCount: 4 })];

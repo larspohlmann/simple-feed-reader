@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
 use App\Entity\Rule;
@@ -13,6 +15,7 @@ use App\Enum\SocialNetwork;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleSliceModel;
 use App\Service\Library\Search\Support\LikePattern;
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -27,6 +30,44 @@ final readonly class RuleCandidateRepository
     {
         return (int) $this->entityManager->createQuery(sprintf('SELECT MAX(entry.id) FROM %s entry', Entry::class))
             ->getSingleScalarResult();
+    }
+
+    /** The id of the span-th entry above the given one, of whatever feed; null when fewer exist. */
+    public function findSpanEndEntryId(int $afterEntryId, int $span): ?int
+    {
+        $query = $this->entityManager->createQuery(
+            sprintf('SELECT e.id AS id FROM %s e WHERE e.id > :after ORDER BY e.id', Entry::class),
+        )
+            ->setParameter('after', $afterEntryId)
+            ->setFirstResult($span - 1)
+            ->setMaxResults(1);
+        EntryPlanHintWalker::apply($query, EntryPlanHint::IdWalk);
+        /** @var list<array{id: int|string}> $rows */
+        $rows = $query->getScalarResult();
+
+        return isset($rows[0]) ? (int) $rows[0]['id'] : null;
+    }
+
+    /**
+     * The entries, of whatever feed, with an id up to the position and up to the ceiling.
+     *
+     * @return array{passed: int, total: int}
+     */
+    public function countEntriesPassed(int $positionEntryId, int $ceilingEntryId): array
+    {
+        // `+ 0` keeps SQLite off the rowid range, which reads every wide row; it ignores the hint below.
+        $query = $this->entityManager->createQuery(sprintf(
+            'SELECT COUNT(e.id) AS total, SUM(CASE WHEN e.id <= :position THEN 1 ELSE 0 END) AS passed'
+            . ' FROM %s e WHERE e.id + 0 <= :ceiling',
+            Entry::class,
+        ))
+            ->setParameter('position', $positionEntryId)
+            ->setParameter('ceiling', $ceilingEntryId);
+        EntryPlanHintWalker::apply($query, EntryPlanHint::FeedRootWalk);
+        /** @var array{total: int|string, passed: int|string|null} $row */
+        $row = $query->getSingleResult(AbstractQuery::HYDRATE_SCALAR);
+
+        return ['passed' => (int) $row['passed'], 'total' => (int) $row['total']];
     }
 
     /**

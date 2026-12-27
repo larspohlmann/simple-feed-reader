@@ -18,7 +18,8 @@ enum EntryPlanHint
 
     /**
      * Forces idx_entry_feed_root: unhinted, one subscription's page intersects feed_id and parent_id, and the
-     * retention over-cap tally aggregates on a temporary table, seconds instead of 40 ms (#2823).
+     * retention over-cap tally aggregates on a temporary table, seconds instead of 40 ms (#2823). A rule's progress
+     * count takes it too: off the primary key it reads wide rows for over a second (#3291).
      */
     case FeedRootWalk;
 
@@ -36,6 +37,9 @@ enum EntryPlanHint
 
     /** Drives a Your stream read from its members; unhinted, MySQL may walk every subscribed root (#3165). */
     case StreamMemberWalk;
+
+    /** Reads ids off the primary key; unhinted, MySQL may skip-scan another index and sort all of them (#3291). */
+    case IdWalk;
 
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
 
@@ -68,6 +72,7 @@ enum EntryPlanHint
             self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
             self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
             self::FoldKeyLookup => $forceIndex(self::FOLD_KEYS_INDEX_NAME),
+            self::IdWalk => $forceIndex('PRIMARY'),
             self::SavedSearchMembershipFilter => 'NO_INDEX(' . $entryAlias . ' ' . self::FEED_ROOT_INDEX_NAME . ')',
             self::StreamMemberWalk => 'JOIN_PREFIX('
                 . $resolveSqlAlias(self::STREAM_MEMBER_DQL_ALIAS) . ', ' . $entryAlias . ')',

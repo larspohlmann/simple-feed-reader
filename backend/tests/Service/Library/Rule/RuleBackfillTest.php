@@ -43,6 +43,10 @@ final class RuleBackfillTest extends DbTestCase
     use NamesLabels;
     use SeedsUsers;
 
+    private const int FAR_ID_GAP = 6000;
+
+    private const string SPAN_END_HINT = 'PRIMARY) */';
+
     private RuleBackfill $backfill;
     private RuleMatcher $matcher;
     private MockClock $clock;
@@ -227,25 +231,58 @@ final class RuleBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfill();
-        $rule->fixBackfillCeiling(5000);
-        $this->entityManager->flush();
+        $posts = $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
+        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
 
         $stopped = $this->backfill->sweep($this->deadlineIn(-1));
 
-        self::assertSame(RuleBackfill::ID_SPAN, $this->reloadRule($rule)->getMatchedUpToEntryId());
+        self::assertSame(
+            $posts[RuleBackfill::BATCH_SIZE - 1]->requireId(),
+            $this->reloadRule($rule)->getMatchedUpToEntryId(),
+        );
         self::assertFalse($stopped->caughtUp);
         self::assertSame(1, $stopped->rulesSwept);
 
         $resumed = $this->backfill->sweep($this->deadlineIn(60));
 
-        self::assertSame(5000, $this->reloadRule($rule)->getMatchedUpToEntryId());
+        self::assertSame($rule->getBackfillCeilingEntryId(), $this->reloadRule($rule)->getMatchedUpToEntryId());
         self::assertTrue($resumed->caughtUp);
     }
 
-    public function testAnIdSpanWithMoreThanABatchOfCandidatesLosesNone(): void
+    public function testARuleOnAllFeedsReachesAFarPostInOneSlice(): void
+    {
+        $far = $this->persistFarEntry($this->persistFeed(), '(g+) far');
+        $alice = $this->subscribedUser('alice@example.com', $far->getFeed());
+        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
+
+        $report = $this->backfill->sweep($this->deadlineIn(-1));
+
+        self::assertTrue($report->caughtUp);
+        self::assertSame([$far->requireId()], $this->findMutedEntryIds());
+        self::assertFalse($this->reloadRule($rule)->isBackfilling());
+    }
+
+    public function testASliceEndsAtTheLastEntryOfItsSpan(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $gapBeforeTheSpan = $this->persistEntry($feed, 'quiet');
+        $entries = $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN + 1, $feed);
+        $this->entityManager->remove($gapBeforeTheSpan);
+        $this->entityManager->flush();
+        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
+
+        $stopped = $this->backfill->sweep($this->deadlineIn(-1));
+
+        self::assertSame(
+            $entries[RuleBackfill::ENTRY_SPAN - 1]->requireId(),
+            $this->reloadRule($rule)->getMatchedUpToEntryId(),
+        );
+        self::assertFalse($stopped->caughtUp);
+        self::assertTrue($this->backfill->sweep($this->deadlineIn(60))->caughtUp);
+    }
+
+    public function testARangeWithMoreThanABatchOfCandidatesLosesNone(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -304,18 +341,20 @@ final class RuleBackfillTest extends DbTestCase
         self::assertFalse($this->reloadRule($rule)->isBackfilling());
     }
 
-    public function testARuleOnTheMostFeedsOfAWholeRangeReachesAFarPostInOneSlice(): void
+    public function testARuleOnTheMostFeedsOfAWholeRangeAsksForNoSpanEnd(): void
     {
         [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(RuleBackfill::WHOLE_RANGE_MAX_FEEDS);
         $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+        $recorder = $this->queryRecorder();
 
         $report = $this->backfill->sweep($this->deadlineIn(-1));
 
+        self::assertSame([], $recorder->queriesMatching(self::SPAN_END_HINT));
         self::assertTrue($report->caughtUp);
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testARuleOnMoreFeedsWalksIdSpansOfItsFeedsOnly(): void
+    public function testARuleOnMoreFeedsAsksForASpanEndAndReadsItsFeedsOnly(): void
     {
         $unchosen = $this->persistFeed('https://example.com/unchosen.xml');
         $unchosenId = $unchosen->requireId();
@@ -325,25 +364,31 @@ final class RuleBackfillTest extends DbTestCase
         self::assertInstanceOf(Feed::class, $unchosen);
         $this->subscribe($alice, $unchosen);
         $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+        $recorder = $this->queryRecorder();
 
         $this->backfill->sweep($this->deadlineIn(-1));
 
-        self::assertSame(RuleBackfill::ID_SPAN, $this->reloadRule($rule)->getMatchedUpToEntryId());
-
-        $this->backfill->sweep($this->deadlineIn(60));
-
+        self::assertCount(1, $recorder->queriesMatching(self::SPAN_END_HINT));
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
+        self::assertFalse($this->reloadRule($rule)->isBackfilling());
     }
 
-    public function testMatchingNowFinishesARuleThatWalksIdSpans(): void
+    public function testASpanThatReachesPastTheCeilingEndsThere(): void
     {
-        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(RuleBackfill::WHOLE_RANGE_MAX_FEEDS + 1);
-        $rule = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $atCeiling = $this->persistEntry($feed, '(g+) old');
+        $this->persistEntry($feed, '(g+) newer');
+        $this->persistQuietEntries(RuleBackfill::ENTRY_SPAN, $feed);
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($atCeiling->requireId());
+        $this->entityManager->flush();
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->sweep($this->deadlineIn(-1));
 
-        self::assertFalse($rule->isBackfilling());
-        self::assertSame([$far->requireId()], $this->findMutedEntryIds());
+        self::assertSame($atCeiling->requireId(), $this->reloadRule($rule)->getMatchedUpToEntryId());
+        self::assertSame([$atCeiling->requireId()], $this->findMutedEntryIds());
     }
 
     public function testASweepDetachesWhatWasManagedBeforeIt(): void
@@ -530,7 +575,7 @@ final class RuleBackfillTest extends DbTestCase
         );
         $post = $this->persistEntry($feed, '(g+) x');
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertSame($post->requireId(), $rule->getBackfillCeilingEntryId());
@@ -541,13 +586,12 @@ final class RuleBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfill();
-        $rule->fixBackfillCeiling(5000);
-        $this->entityManager->flush();
+        $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
+        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
         $this->backfill->sweep($this->deadlineIn(-1));
-        $this->entityManager->remove($this->reloadRule($rule));
+        $stopped = $this->reloadRule($rule);
+        self::assertTrue($stopped->isBackfilling());
+        $this->entityManager->remove($stopped);
         $this->entityManager->flush();
 
         $report = $this->backfill->sweep($this->deadlineIn(60));
@@ -767,7 +811,7 @@ final class RuleBackfillTest extends DbTestCase
         $changing = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $mark = $ofChangingRule->requireId() - 1;
         $changing->startBackfill();
-        $changing->fixBackfillCeiling($mark + 3 * RuleBackfill::ID_SPAN);
+        $changing->fixBackfillCeiling($mark + self::FAR_ID_GAP);
         $changing->advanceMatchedUpTo($mark);
         $other = $this->startBackfill($alice, RuleConditionKind::Words, 'tablet');
         $announcement = $this->locks()->createLock(RuleLock::buildAnnouncementName($changing->requireId()));
@@ -820,7 +864,7 @@ final class RuleBackfillTest extends DbTestCase
         $post = $this->persistEntry($feed, '(g+) x');
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertTrue($this->entityManager->contains($rule));
@@ -828,17 +872,17 @@ final class RuleBackfillTest extends DbTestCase
         self::assertSame([$post->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testMatchingNowLeavesARuleOnAllFeedsToTheSweep(): void
+    public function testMatchingNowFinishesARuleOnAllFeeds(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $rule = $this->startBackfill($alice, RuleConditionKind::Words, '(g+)');
+        $post = $this->persistEntry($feed, '(g+) x');
+        $rule = $this->startOpenBackfill($this->persistRule($alice, RuleConditionKind::Words, '(g+)'));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
-        self::assertTrue($rule->isBackfilling());
-        self::assertSame([], $this->findMutedEntryIds());
+        self::assertFalse($rule->isBackfilling());
+        self::assertSame([$post->requireId()], $this->findMutedEntryIds());
     }
 
     public function testMatchingNowStopsAtItsTimeLimit(): void
@@ -849,7 +893,7 @@ final class RuleBackfillTest extends DbTestCase
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn () => $this->clock->sleep(RuleBackfill::SAVE_SECONDS));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling());
         self::assertCount(RuleBackfill::BATCH_SIZE, $this->findMutedEntryIds());
@@ -867,7 +911,7 @@ final class RuleBackfillTest extends DbTestCase
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn () => $this->clock->sleep(RuleBackfill::SAVE_SECONDS - 1));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertFalse($rule->isBackfilling());
         self::assertCount(RuleBackfill::BATCH_SIZE + 1, $this->findMutedEntryIds());
@@ -882,7 +926,7 @@ final class RuleBackfillTest extends DbTestCase
         $running = $this->locks()->createLock(RuleLock::buildName($rule->requireId()));
         self::assertTrue($running->acquire());
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling());
         self::assertSame([], $this->findMutedEntryIds());
@@ -899,7 +943,7 @@ final class RuleBackfillTest extends DbTestCase
             fn (Connection $connection) => $connection->delete('rule', ['id' => $rule->requireId()]),
         );
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertTrue($rule->isBackfilling(), 'no slice walks the deleted term to its ceiling');
     }
@@ -915,7 +959,7 @@ final class RuleBackfillTest extends DbTestCase
             ['id' => $rule->requireId()],
         ));
 
-        $this->backfill->matchChosenFeedsNow($rule);
+        $this->backfill->matchNow($rule);
 
         self::assertCount(RuleBackfill::BATCH_SIZE, $this->findMutedEntryIds());
     }
@@ -1080,24 +1124,20 @@ final class RuleBackfillTest extends DbTestCase
     /** @return list<Entry> lowest id first, taking the feeds in turn */
     private function persistCandidatesInTurn(int $count, Feed ...$feeds): array
     {
-        $published = new \DateTimeImmutable('2026-11-29 09:00:00');
-        $entries = [];
-        for ($index = 0; $index < $count; ++$index) {
-            $feed = $feeds[$index % \count($feeds)];
-            $entry = new Entry($feed, 'candidate-' . $index, null, '(g+) candidate', $published, $published);
-            $this->entityManager->persist($entry);
-            $entries[] = $entry;
-        }
-        $this->entityManager->flush();
+        return $this->persistEntriesInTurn($count, '(g+) candidate', ...$feeds);
+    }
 
-        return $entries;
+    /** @return list<Entry> lowest id first, taking the feeds in turn, none matching '(g+)' */
+    private function persistQuietEntries(int $count, Feed ...$feeds): array
+    {
+        return $this->persistEntriesInTurn($count, 'quiet', ...$feeds);
     }
 
     /** Moved relative to its own id: MySQL keeps counting from the highest id any earlier test used. */
     private function persistFarEntry(Feed $feed, string $title): Entry
     {
         $entry = $this->persistEntry($feed, $title);
-        $id = $entry->requireId() + 3 * RuleBackfill::ID_SPAN;
+        $id = $entry->requireId() + self::FAR_ID_GAP;
         $this->entityManager->getConnection()->executeStatement(
             'UPDATE entry SET id = :moved WHERE id = :persisted',
             ['moved' => $id, 'persisted' => $entry->requireId()],

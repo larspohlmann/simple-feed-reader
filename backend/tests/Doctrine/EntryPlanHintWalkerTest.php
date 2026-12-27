@@ -36,6 +36,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         yield 'feed root walk' => [EntryPlanHint::FeedRootWalk];
         yield 'fold key lookup' => [EntryPlanHint::FoldKeyLookup];
         yield 'saved-search membership filter' => [EntryPlanHint::SavedSearchMembershipFilter];
+        yield 'id walk' => [EntryPlanHint::IdWalk];
     }
 
     /**
@@ -62,6 +63,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
             EntryPlanHint::SavedSearchMembershipFilter,
             'NO_INDEX(%1$s idx_entry_feed_root)',
         ];
+        yield 'id walk' => [EntryPlanHint::IdWalk, 'INDEX(%1$s PRIMARY)'];
     }
 
     public function testTheSavedSearchMemberWalkNamesTheSearchMembershipAndEntryAliasesInThatOrder(): void

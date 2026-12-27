@@ -17,11 +17,11 @@ use Psr\Clock\ClockInterface;
 /** Matches a new or changed rule against the entries stored by then, in slices the worker resumes. */
 final readonly class RuleBackfill
 {
-    public const int ID_SPAN = 2000;
+    public const int ENTRY_SPAN = 2000;
 
     public const int BATCH_SIZE = 500;
 
-    /** Above this many feeds a rule walks id spans: MySQL would sort all their posts again for each batch. */
+    /** Above this many feeds a rule walks entry spans: MySQL would sort all their posts again for each batch. */
     public const int WHOLE_RANGE_MAX_FEEDS = 20;
 
     public const int SAVE_SECONDS = 10;
@@ -67,15 +67,9 @@ final readonly class RuleBackfill
         );
     }
 
-    /**
-     * For the request that saved a rule on chosen feeds: it walks until the time limit, and the sweep finishes the
-     * rest. A rule on all feeds waits for the sweep.
-     */
-    public function matchChosenFeedsNow(Rule $rule): void
+    /** For the request that saved a rule: it walks until the time limit, and the sweep finishes the rest. */
+    public function matchNow(Rule $rule): void
     {
-        if ($rule->isForAllFeeds()) {
-            return;
-        }
         $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::SAVE_SECONDS));
         $this->walkRule($rule->requireId(), $deadline);
     }
@@ -124,10 +118,10 @@ final readonly class RuleBackfill
         return $stored;
     }
 
-    /** Matches the lowest candidates of the next id range; fewer than a batch means none is left in it. */
+    /** Matches the lowest candidates of the next range; fewer than a batch means none is left in it. */
     private function walkNextBatch(Rule $rule, RuleModel $model): RuleSliceResultModel
     {
-        $upTo = self::resolveRangeEnd($rule, $model);
+        $upTo = $this->resolveRangeEnd($rule, $model);
         $entries = $this->candidates->findCandidates(
             RuleSliceModel::forRule($model, $rule->getMatchedUpToEntryId(), $upTo),
             self::BATCH_SIZE,
@@ -140,12 +134,15 @@ final readonly class RuleBackfill
         return new RuleSliceResultModel(1, \count($entries), $stored);
     }
 
-    private static function resolveRangeEnd(Rule $rule, RuleModel $model): int
+    private function resolveRangeEnd(Rule $rule, RuleModel $model): int
     {
         $ceiling = $rule->getBackfillCeilingEntryId();
-        $isOnFewFeeds = null !== $model->feedIds && \count($model->feedIds) <= self::WHOLE_RANGE_MAX_FEEDS;
+        if (null !== $model->feedIds && \count($model->feedIds) <= self::WHOLE_RANGE_MAX_FEEDS) {
+            return $ceiling;
+        }
+        $spanEnd = $this->candidates->findSpanEndEntryId($rule->getMatchedUpToEntryId(), self::ENTRY_SPAN);
 
-        return $isOnFewFeeds ? $ceiling : min($rule->getMatchedUpToEntryId() + self::ID_SPAN, $ceiling);
+        return min($spanEnd ?? $ceiling, $ceiling);
     }
 
     private function walkRule(int $ruleId, \DateTimeImmutable $deadline): RuleSliceResultModel

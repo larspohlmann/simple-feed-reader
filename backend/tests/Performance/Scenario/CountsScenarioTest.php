@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Scenario;
 
 use App\Repository\RecommendationItemRepository;
+use App\Repository\RuleCandidateRepository;
 use App\Repository\SocialNotificationRepository;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
@@ -25,6 +26,21 @@ final class CountsScenarioTest extends PerfTestCase
             static fn () => $tallies->countTallies($user),
             new PlanPin('UnreadCountRepository::readCounts', 'entry', 'idx_entry_feed_root'),
             new PlanPin('SubscriptionEntryCountRepository::forUser', 'entry', 'idx_entry_feed_root'),
+        );
+    }
+
+    public function testMatchingRuleProgressPoll(): void
+    {
+        $candidates = $this->service(RuleCandidateRepository::class);
+        $newest = $candidates->findNewestEntryId();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => self::assertGreaterThan(
+                0,
+                $candidates->countEntriesPassed(intdiv($newest, 2), $newest)['passed'],
+            ),
+            new PlanPin('RuleCandidateRepository::countEntriesPassed', 'entry', 'idx_entry_feed_root'),
         );
     }
 

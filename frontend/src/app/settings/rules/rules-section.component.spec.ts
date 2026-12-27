@@ -297,6 +297,16 @@ describe('RulesSectionComponent', () => {
       expect(textOf(pill(rows()[0])!.querySelector('.pill-label'))).toBe('Energy');
     });
 
+    it("links a label's pill to the label's posts, and leaves Mute plain", () => {
+      mount([aRule({ id: 4 }), aLabelRule()]);
+      const pills = rows().map((row) => pill(row)!);
+
+      expect(pills.map((shown) => [shown.tagName, shown.getAttribute('href')])).toEqual([
+        ['A', '/?view=labeled&label=2'],
+        ['SPAN', null],
+      ]);
+    });
+
     it('asks for the labels when the page opens', () => {
       mount([]);
 
@@ -306,32 +316,93 @@ describe('RulesSectionComponent', () => {
   });
 
   describe('the digest envelope', () => {
-    const envelopes = (): boolean[] =>
-      rows().map((row) => row.querySelector('app-digest-marker') !== null);
+    const pressed = (): (string | null)[] =>
+      rows().map((row) => find('rule-digest-switch', row)?.getAttribute('aria-pressed') ?? null);
 
-    it('is on an included label rule only', () => {
+    it('is a switch on every label rule, pressed while the rule is included', () => {
       mount([
         aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
         aLabelRule({ id: 2, term: 'b' }),
         aRule({ id: 3, term: 'c', includeInDigest: true }),
       ]);
 
-      expect(envelopes()).toEqual([true, false, false]);
+      expect(pressed()).toEqual(['true', 'false', null]);
     });
 
-    it('is on no rule while the digest is off', () => {
+    it('is on no rule while the digest is off, and leaves no slot', () => {
       digest.digestOn.set(false);
-      mount([aLabelRule({ includeInDigest: true })]);
+      mount([aLabelRule({ includeInDigest: true }), aRule({ id: 3, term: 'c' })]);
 
-      expect(envelopes()).toEqual([false]);
+      expect(pressed()).toEqual([null, null]);
+      expect(find('rule-digest-slot')).toBeNull();
     });
 
-    it('stands before the label pill, in its slot', () => {
+    it('stands after the label pill, in its slot', () => {
       mount([aLabelRule({ includeInDigest: true })]);
-      const marker = rows()[0].querySelector('app-digest-marker')!;
+      const pill = find('rule-result', rows()[0])!;
+      const slot = find('rule-digest-slot', rows()[0])!;
 
-      expect(marker.parentElement!.classList).toContain('row-pill');
-      expect(marker.nextElementSibling).toBe(find('rule-result', rows()[0]));
+      expect(pill.parentElement!.classList).toContain('row-pill');
+      expect(pill.nextElementSibling).toBe(slot);
+      expect(find('rule-digest-switch', slot)).not.toBeNull();
+    });
+
+    it('keeps its slot empty on a mute rule, so the pills line up', () => {
+      mount([aRule({ id: 3 })]);
+      const pill = find('rule-result', rows()[0])!;
+      const slot = find('rule-digest-slot', rows()[0])!;
+
+      expect(pill.nextElementSibling).toBe(slot);
+      expect(slot.childElementCount).toBe(0);
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])('flips included=%s to %s at once and saves the choice', (included, flipped) => {
+      mount([aLabelRule({ id: 1, includeInDigest: included })]);
+
+      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
+      fixture.detectChanges();
+
+      expect(pressed()).toEqual([String(flipped)]);
+      const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
+      expect(save.request.body).toEqual({ includeInDigest: flipped });
+    });
+
+    it('still switches while the label is not known', () => {
+      labels.labels.set([]);
+      mount([aLabelRule({ id: 1 })]);
+
+      expect(find('rule-result', rows()[0])).toBeNull();
+      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
+      fixture.detectChanges();
+
+      expect(pressed()).toEqual(['true']);
+      http.expectOne({ method: 'PATCH', url: `${URL}/1` });
+    });
+
+    it('names the switch, and says in its tooltip whether the rule is included', () => {
+      mount([
+        aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
+        aLabelRule({ id: 2, term: 'b' }),
+      ]);
+      const switches = rows().map((row) => find('rule-digest-switch', row)!);
+
+      expect(switches.map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Include in digest',
+        'Include in digest',
+      ]);
+      expect(switches.map((button) => button.getAttribute('title'))).toEqual([
+        'In the digest',
+        'Include in digest',
+      ]);
+      expect(
+        switches.map(
+          (button) =>
+            root().querySelector(`#${button.getAttribute('aria-describedby')}`)?.textContent,
+        ),
+      ).toEqual(['a', 'b']);
     });
   });
 
@@ -354,7 +425,7 @@ describe('RulesSectionComponent', () => {
         aLabelRule({ id: 3, term: 'c', matchCount: 0 }),
       ]);
 
-      expect(rows().map((row) => row.querySelector('a'))).toEqual([null, null, null]);
+      expect(rows().map(link)).toEqual([null, null, null]);
       expect(rows().map(lineOf)).toEqual([
         'Words · All feeds · Matching',
         'Words · All feeds · 0 hidden',
@@ -362,13 +433,20 @@ describe('RulesSectionComponent', () => {
       ]);
     });
 
-    it('shows the moving dots only on a rule that is matching', () => {
-      mount([aRule({ id: 1, term: 'a', matching: true }), aRule({ id: 2, term: 'b' })]);
-
-      expect(rows().map((row) => row.querySelector('app-pending-dots') !== null)).toEqual([
-        true,
-        false,
+    it('shows the ring with the progress only on a rule that is matching', () => {
+      mount([
+        aRule({ id: 1, term: 'a', matching: true, progress: 0.4 }),
+        aRule({ id: 2, term: 'b', matching: true }),
+        aRule({ id: 3, term: 'c' }),
       ]);
+      const ring = (row: HTMLElement): Element | null => row.querySelector('app-progress-ring');
+
+      expect(rows().map((row) => ring(row)?.getAttribute('aria-valuenow') ?? null)).toEqual([
+        '40',
+        '0',
+        null,
+      ]);
+      expect(ring(rows()[0])!.getAttribute('aria-label')).toBe('Matching');
       fixture.destroy();
     });
   });

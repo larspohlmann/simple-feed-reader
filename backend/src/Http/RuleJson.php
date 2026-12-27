@@ -9,13 +9,14 @@ use App\Entity\Rule;
 /**
  * @phpstan-type RuleRow array{
  *     id: int, kind: string, term: string, allFeeds: bool, subscriptionIds: list<int>,
- *     action: array{type: string, labelId?: int}, matchCount: int, matching: bool, includeInDigest: bool
+ *     action: array{type: string, labelId?: int}, matchCount: int, matching: bool, progress: float|null,
+ *     includeInDigest: bool
  * }
  */
 final class RuleJson
 {
     /** @return RuleRow */
-    public static function one(Rule $rule, int $matchCount): array
+    public static function one(Rule $rule, int $matchCount, ?float $progress): array
     {
         return [
             'id' => $rule->requireId(),
@@ -26,6 +27,7 @@ final class RuleJson
             'action' => self::buildAction($rule),
             'matchCount' => $matchCount,
             'matching' => $rule->isBackfilling(),
+            'progress' => $progress,
             'includeInDigest' => $rule->isIncludeInDigest(),
         ];
     }
@@ -33,14 +35,19 @@ final class RuleJson
     /**
      * @param list<Rule> $rules
      * @param array<int, int> $matchCounts by rule id; a rule without a result may be missing
+     * @param array<int, float> $progressShares by rule id; matching rules only
      *
      * @return array{rules: list<RuleRow>}
      */
-    public static function list(array $rules, array $matchCounts): array
+    public static function list(array $rules, array $matchCounts, array $progressShares): array
     {
         return [
             'rules' => array_map(
-                static fn (Rule $rule): array => self::one($rule, $matchCounts[$rule->requireId()] ?? 0),
+                static fn (Rule $rule): array => self::one(
+                    $rule,
+                    $matchCounts[$rule->requireId()] ?? 0,
+                    $progressShares[$rule->requireId()] ?? null,
+                ),
                 $rules,
             ),
         ];
