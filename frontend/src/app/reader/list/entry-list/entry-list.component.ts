@@ -133,7 +133,7 @@ export class EntryListComponent {
   readonly undoOffers = input<ReadonlyMap<number, UndoOffer>>(new Map());
   /** On a followed story, the rows that joined since the last visit, drawn between "Since your last visit" and "Before your last visit". */
   readonly newSinceVisitIds = input<ReadonlySet<number>>(new Set());
-  /** The lead ids of each batch put above the loaded list, the latest first. */
+  /** The lead ids of each batch of new posts, the latest first. */
   readonly arrivedBatches = input<readonly ReadonlySet<number>[]>([]);
 
   /** How many first pages have landed in the list; each takes its total afresh. */

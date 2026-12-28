@@ -66,7 +66,7 @@ export class EntriesStore {
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
   private readonly batches = accountSignal<readonly ReadonlySet<number>[]>([]);
-  /** The lead ids of each batch put above the loaded list since, the latest first (#3300). */
+  /** The lead ids of each batch of new posts, the latest first (#3300); only those that lead the list stand apart. */
   readonly arrivedBatches = this.batches.asReadonly();
   /** Where the first page came from and how long it took; a later page never replaces it. */
   readonly listDebug = accountSignal<ListDebug | null>(null);
@@ -120,9 +120,13 @@ export class EntriesStore {
     });
   }
 
-  private land(query: EntryQuery, { page, stored }: FirstPage): void {
+  private land(
+    query: EntryQuery,
+    { page, stored }: FirstPage,
+    arrived: readonly ListItem[] = [],
+  ): void {
     const held = this.rows.cached(page.items);
-    this.batches.set([]);
+    this.batches.set(arrived.length > 0 ? [collectLeadIds(arrived)] : []);
     this.keep(held, this.unlisted());
     const ids = held.flatMap((item) => item.ids);
     if (stored) this.adoptStoredStates(page, ids);
@@ -222,8 +226,7 @@ export class EntriesStore {
     if (query === null) return;
     this.abandonRequests();
     this.loadedAt.set(readAt);
-    this.land(query, { page, stored: false });
-    if (arrived.length > 0) this.batches.set([collectLeadIds(arrived)]);
+    this.land(query, { page, stored: false }, arrived);
   }
 
   loadMore(): void {
