@@ -107,7 +107,7 @@
 
   <ng-content />
 
-  @if (expanded()) {
+  @if (expanded() && (group().subscriptions.length > 0 || group().members.length === 0)) {
     <div
       class="feeds"
       cdkDropList

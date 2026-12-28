@@ -140,7 +140,6 @@ export class OrganiseTagGroupComponent {
   }
 
   protected canMoveFeed(index: number, offset: number): boolean {
-    if (!this.hasOwnOrder()) return false;
     const members = this.group().subscriptions;
     const target = index + offset;
     if (target < 0 || target >= members.length) return false;

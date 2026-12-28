@@ -562,8 +562,7 @@ describe('OrganiseTagGroupComponent', () => {
     it('shows no empty note while its feeds are all in subgroups', async () => {
       await render({ ...BLUESKY_GROUP, subscriptions: [], members: [BLUESKY_SEARCH] });
 
-      expect(query('.feeds')).not.toBeNull();
-      expect(query('.empty')).toBeNull();
+      expect(query('.feeds')).toBeNull();
     });
   });
 

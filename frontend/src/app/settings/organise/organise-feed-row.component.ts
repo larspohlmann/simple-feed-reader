@@ -68,10 +68,9 @@ export class OrganiseFeedRowComponent {
   readonly selected = input(false);
   /** Whether this row can be dragged: false in the flat list, and false on a
    *  coarse pointer. It hides the handle only — the arrows are governed by
-   *  `reorderable`, so a phone keeps them. */
+   *  `reorderable`. */
   readonly sortable = input(false);
-  /** Whether this row belongs to an ordered group at all. False only in the
-   *  flat list, which has no one order to change. */
+  /** Whether the row shows its move arrows. */
   readonly reorderable = input(false);
   readonly canMoveUp = input(false);
   readonly canMoveDown = input(false);
