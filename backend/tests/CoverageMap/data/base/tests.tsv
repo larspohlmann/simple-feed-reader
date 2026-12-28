@@ -1054,7 +1054,6 @@ tests/Service/Curation/Trending/Model/EntryLinksModelTest.php	734d93eee22571ba46
 tests/Service/Curation/Trending/Model/EntryStemIdsModelTest.php	fa821d190bb5ce0d498f61f7b4de6d7a0d7d2f10	0.0
 tests/Service/Curation/Trending/Model/GroupProfileModelTest.php	9f8e60766fba0fa4171d78b5f9034bdec9c3dfda	0.0
 tests/Service/Curation/Trending/Model/HeadlineOverlapModelTest.php	fca875f83da3a7a8a18ad15c70831a3ddc8f4f5f	0.0
-tests/Service/Curation/Trending/Model/RankedStoryModelTest.php	78db5f627571145f863ad25c3398692be025c8fe	0.0
 tests/Service/Curation/Trending/Model/ShownEntriesModelTest.php	a28588265653f649fd914b18199e03b88eed5aa7	0.0
 tests/Service/Curation/Trending/Model/StoryLinkModelTest.php	bed4afb519ece3f1f103f6a2c2b0362e28ef947b	0.0
 tests/Service/Curation/Trending/Model/TrendingBuildReportModelTest.php	a6284c7c59ef2f44fa1abace3992a71aa212e804	0.0

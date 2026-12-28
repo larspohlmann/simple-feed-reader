@@ -61082,7 +61082,6 @@ src/Service/Curation/Trending/Model/RankedStoryModel.php
 	tests/Repository/ContinuationTrendingReadsTest.php
 	tests/Repository/MutedEntryTrendingReadsTest.php
 	tests/Repository/TrendingStoryRepositoryTest.php
-	tests/Service/Curation/Trending/Model/RankedStoryModelTest.php
 	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php
 	tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php
 	tests/Service/Curation/Trending/ReaderWindowsTest.php
@@ -61253,7 +61252,6 @@ src/Service/Curation/Trending/Model/StoryLifespanModel.php
 	tests/Repository/MutedEntryTrendingReadsTest.php
 	tests/Repository/TrendingStoryEntryListRepositoryTest.php
 	tests/Repository/TrendingStoryRepositoryTest.php
-	tests/Service/Curation/Trending/Model/RankedStoryModelTest.php
 	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php
 	tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php
 	tests/Service/Curation/Trending/ReaderWindowsTest.php
@@ -92608,7 +92606,6 @@ src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
 	tests/Service/Curation/Trending/Model/EntryStemIdsModelTest.php
 	tests/Service/Curation/Trending/Model/GroupProfileModelTest.php
 	tests/Service/Curation/Trending/Model/HeadlineOverlapModelTest.php
-	tests/Service/Curation/Trending/Model/RankedStoryModelTest.php
 	tests/Service/Curation/Trending/Model/ShownEntriesModelTest.php
 	tests/Service/Curation/Trending/Model/StoryLinkModelTest.php
 	tests/Service/Curation/Trending/Model/TrendingBuildReportModelTest.php
