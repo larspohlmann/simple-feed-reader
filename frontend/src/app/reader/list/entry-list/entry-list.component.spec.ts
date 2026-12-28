@@ -25,8 +25,12 @@ import { provideRouteListForTest, TestListContext } from '../../../../testing/li
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { VisibilitySwitchesStore } from '../../state/visibility-switches.store';
+import { bySurface } from '../../feed-exclusions';
 import { SubscriptionRows } from '../../state/subscription-rows';
+import { TagNode, buildTagTree, tagNodesById } from '../../state/subscription-derivations';
 import { makeSubscription } from '../../testing/subscription.factory';
+import { makeTag } from '../../testing/tag.factory';
 import { MagazineBlock } from '../magazine/magazine-block';
 import { SourceGroupComponent } from '../magazine/source-group.component';
 import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
@@ -67,7 +71,14 @@ const memory = { save: jest.fn(), read: jest.fn().mockReturnValue(0) };
 // A stub for the two signals `catalogEmpty` reads, so the real CatalogAvailability (and AuthService) stay out of this unit test.
 const catalog = { knownEmpty: signal(false) };
 const connectivity = { offline: signal(false) };
-const subscriptionsStore = { resolved: signal(true), subscriptions: signal<SubscriptionDto[]>([]) };
+const subscriptionsStore = {
+  resolved: signal(true),
+  subscriptions: signal<SubscriptionDto[]>([]),
+  tagNodeById: signal<ReadonlyMap<number, TagNode>>(new Map()),
+};
+const visibilitySwitches = {
+  switches: signal({ tagsById: new Map(), excludedNetworks: bySurface(() => new Set()) }),
+};
 
 function subscribedTo(count: number): void {
   subscriptionsStore.subscriptions.set(
@@ -114,6 +125,7 @@ function mount(
       { provide: CatalogAvailability, useValue: catalog },
       ...provideConnectivityForTest(connectivity.offline),
       { provide: SubscriptionsStore, useValue: subscriptionsStore },
+      { provide: VisibilitySwitchesStore, useValue: visibilitySwitches },
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
       { provide: ListHeading, useValue: { titleCount: signal({ value: 0, counts: 'items' }) } },
@@ -2859,6 +2871,76 @@ describe('EntryListComponent', () => {
       expect(
         fixture.componentInstance.content.blocks().some((block) => block.kind === 'group'),
       ).toBe(false);
+    });
+  });
+
+  describe('the order of a list of network feeds (#3321)', () => {
+    const tag = makeTag(6, 'People');
+    const tags = [{ ...tag, position: 0 }];
+    const mastodon = makeSubscription({
+      id: 1,
+      tags,
+      social: { network: 'mastodon', kind: 'home', accountId: 4 },
+    });
+    const bluesky = makeSubscription({
+      id: 2,
+      tags,
+      social: { network: 'bluesky', kind: 'profile', accountId: null },
+    });
+    const blog = makeSubscription({ id: 3, tags });
+    const pictureLast = [
+      ...Array.from({ length: 5 }, (_, index) => entry(index + 1, { subscriptionId: 1 })),
+      entry(6, { subscriptionId: 1, imageUrl: 'https://img.example/large.jpg' }),
+    ];
+
+    function shownOrder(selection: Selection, feeds: SubscriptionDto[]): number[] {
+      subscriptionsStore.subscriptions.set(feeds);
+      subscriptionsStore.tagNodeById.set(tagNodesById(buildTagTree(feeds, [tag])));
+      const { content } = mount({
+        items: pictureLast,
+        selection,
+        layout: 'magazine',
+      }).componentInstance;
+      return content.blocks().flatMap((block) => ('entry' in block ? [block.entry.id] : []));
+    }
+
+    afterEach(() => {
+      subscriptionsStore.subscriptions.set([]);
+      subscriptionsStore.tagNodeById.set(new Map());
+    });
+
+    it.each<[string, Selection, SubscriptionDto[]]>([
+      [
+        'one network feed',
+        { kind: 'subscription', id: 1, unread: false },
+        [mastodon, bluesky, blog],
+      ],
+      [
+        'a network before its feeds have loaded',
+        { kind: 'network', network: 'mastodon', unread: false },
+        [],
+      ],
+      [
+        'a tag that holds network feeds only',
+        { kind: 'tag', id: tag.id, unread: false },
+        [mastodon, bluesky],
+      ],
+      ['All items over network feeds only', { kind: 'all', unread: false }, [mastodon, bluesky]],
+    ])('stays for %s', (_list, selection, feeds) => {
+      expect(shownOrder(selection, feeds)).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it.each<[string, Selection, SubscriptionDto[]]>([
+      ['one ordinary feed', { kind: 'subscription', id: 3, unread: false }, [mastodon, blog]],
+      [
+        'a tag with an ordinary feed too',
+        { kind: 'tag', id: tag.id, unread: false },
+        [mastodon, blog],
+      ],
+      ['a tag before its feeds have loaded', { kind: 'tag', id: tag.id, unread: false }, []],
+      ['a list not drawn from feeds', { kind: 'favorites' }, [mastodon, bluesky]],
+    ])('still opens on a picture for %s', (_list, selection, feeds) => {
+      expect(shownOrder(selection, feeds)).toEqual([6, 1, 2, 3, 4, 5]);
     });
   });
 

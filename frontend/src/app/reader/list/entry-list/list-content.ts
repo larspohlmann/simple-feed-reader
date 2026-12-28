@@ -13,6 +13,7 @@ import { REVEAL_STEP, isAppendedPage } from '../paging';
 import { ListItem, leadOf } from '../../state/list-item';
 import { Selection, isSingleStreamView, listOrderOf } from '../../query/query';
 import { sameMembers } from '../../state/same-members';
+import { SelectionFeeds } from '../../state/selection-feeds';
 import { isSavedFeed, isSocialFeed } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { blocksWithout, groupMembersWithout, ListBlock } from './hidden-overlay';
@@ -36,6 +37,7 @@ export interface ListContentOptions {
 export class ListContent {
   private readonly zone = inject(NgZone);
   private readonly subscriptions = inject(SubscriptionRows);
+  private readonly selectionFeeds = inject(SelectionFeeds);
 
   /** A network subscription or a saved feed is never filed under one source in a group widget. Equal by
    *  members, so a counts-only refresh does not re-plan. */
@@ -49,6 +51,15 @@ export class ListContent {
       ),
     { equal: sameMembers },
   );
+
+  /** Trending's rank says something, and network posts are read as a timeline. The feeds decide, not the
+   *  loaded posts, so a later page never re-plans the ones above it. */
+  private readonly keepsOrder = computed(() => {
+    const selection = this.options.selection();
+    if (selection.kind === 'trending' || selection.kind === 'network') return true;
+    const feeds = this.selectionFeeds.find(selection) ?? [];
+    return feeds.length > 0 && feeds.every(isSocialFeed);
+  });
 
   /** How many of `items()` are rendered. Trails the list while an appended
    *  page is revealed a step per frame (#501); equals the length otherwise. */
@@ -87,7 +98,7 @@ export class ListContent {
     const viewRules = {
       grouping: !isSingleStreamView(this.options.selection()),
       uncollapsibleSources: this.uncollapsibleSources(),
-      keepsOrder: this.options.selection().kind === 'trending',
+      keepsOrder: this.keepsOrder(),
     };
     const complete = !this.options.hasMore() && this.fullyRevealed();
     const segments = this.segments();

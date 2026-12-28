@@ -3081,6 +3081,10 @@ family only one that fills a `split`. Wire services ship a miniature with every
 entry, so promoting those would turn the text family's pull-quotes into a wall of
 thumbs.
 
+**Some lists keep their order** (`keepsOrder`). Elsewhere the image family pulls the nearest picture to the front, and a page's
+tallest slot may reach two entries ahead. Neither happens in Trending (#3287) or in a list drawn from network feeds only (#3321):
+a network, one of its feeds, or a tag, section or All items without any other feed.
+
 **Large cards are dealt after the page is laid out** (#3148, #3151, `withFeature`). Templates alone gave a mixed list one hero
 or backdrop in about 30 blocks, because their one hero slot seldom meets a large picture. So an image-family page gives one entry a
 backdrop or a link cover when the last of either is 4–5 blocks back, or else a hero when the last large card is 3–4 back. A page
