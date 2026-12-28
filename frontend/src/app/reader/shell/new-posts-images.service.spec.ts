@@ -100,21 +100,23 @@ describe('NewPostsImages (#3328)', () => {
       anEntry({
         id: 9,
         imageUrl: imageOf(9),
+        imageRenditions: [{ url: imageOf(9), width: 900 }],
         share: 'link',
         linkCards: [aLinkCard({ imageUrl: CARD_IMAGE })],
         ...overrides,
       });
 
     it("loads the card's in the magazine, which shows no other", () => {
-      offer(linkShare(), linkShare({ id: 8, imageUrl: null, thread: [aThreadPost()] }));
+      offer(linkShare());
 
       expect(loadedUrls()).toEqual([CARD_IMAGE]);
+      expect(images[0].srcset).toBe('');
     });
 
-    it("loads the card's file alone, not a width of the post's own picture", () => {
-      offer(linkShare({ imageRenditions: [{ url: imageOf(9), width: 900 }] }));
+    it("loads the card's in the magazine when a thread opens with the link", () => {
+      offer(linkShare({ thread: [aThreadPost()] }));
 
-      expect(images[0].srcset).toBe('');
+      expect(loadedUrls()).toEqual([CARD_IMAGE]);
     });
 
     it('loads none for a card without one', () => {
@@ -130,7 +132,7 @@ describe('NewPostsImages (#3328)', () => {
       expect(loadedUrls()).toEqual([imageOf(9)]);
     });
 
-    it("loads the post's own while its card is not there yet, or when the post is no link share", () => {
+    it("loads the post's own when it has no card, or is no link share", () => {
       offer(
         linkShare({ linkCards: [] }),
         linkShare({ id: 8, imageUrl: imageOf(8), share: 'media' }),
