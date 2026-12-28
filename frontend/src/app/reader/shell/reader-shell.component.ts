@@ -348,7 +348,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly listReload = inject(ListReload);
   protected readonly newPosts = inject(NewPostsWatch);
-  /** Injected for its effect: it loads the first pictures of the posts on offer. */
   private readonly newPostsImages = inject(NewPostsImages);
 
   private readonly _closeDrawerOnNavigation = closeDrawerOnNavigation(this.sidebarOpen, () =>

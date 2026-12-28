@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setVisibility } from '../src/testing/visibility-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
+import { stubImageHost } from './support/images';
 import {
   countsJson,
   entryWire,
@@ -22,7 +23,7 @@ const CACHE_CATCH_UP_MS = 90_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
-const imageOf = (id: number) => `https://images.test/${id}.svg`;
+const imageOf = (id: number) => `https://images.test/${id}.png`;
 
 interface GrowingList {
   /** Puts this many newer posts on top of the server's list, and counts them. */
@@ -70,6 +71,7 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
       });
     },
   );
+  await stubImageHost(page, 'images.test');
   await stubMovingChangeMarker(page);
 
   const catchUp = () => {
@@ -189,12 +191,8 @@ test('scrolls up to the posts instead of jumping (#3328)', async ({ page }) => {
 test('has the pictures of the new posts before they are asked for (#3328)', async ({ page }) => {
   const list = await stubGrowingList(page);
   const requested: string[] = [];
-  await page.route('https://images.test/**', (route) => {
-    requested.push(route.request().url());
-    return route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="680" height="380"/>',
-    });
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://images.test/')) requested.push(request.url());
   });
   await openList(page);
 

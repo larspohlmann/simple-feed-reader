@@ -347,6 +347,7 @@ export class EntryListComponent {
     titleCount: this.titleCount,
     isSearch: this.isSearch,
     loading: this.loading,
+    arrivedBatches: this.arrivedBatches,
   });
 
   /** The list header's collapsed state; the shell's app bar mirrors it (#630). */
@@ -404,7 +405,7 @@ export class EntryListComponent {
 
   /** The posts go in on arrival, so no row moves under the running scroll. */
   onShowNewPosts(): void {
-    this.scrolling.scrollToTop(() => this.showNewPosts.emit());
+    void (this.scrolling.scrollToTop() ?? Promise.resolve()).then(() => this.showNewPosts.emit());
     this.header()?.focusTitle();
   }
 

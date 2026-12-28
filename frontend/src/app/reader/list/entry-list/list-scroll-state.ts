@@ -139,20 +139,16 @@ export class ListScrollState {
   };
 
   /**
-   * Jump the list back to the top; false when there is no scroller. Shared by
+   * Jump the list back to the top and tell when it arrived; null when there is no scroller. Shared by
    * the corner button, the tap on the empty middle of the app bar and the new posts pill.
    */
-  scrollToTop(onArrived?: () => void): boolean {
+  scrollToTop(): Promise<void> | null {
     const scroller = this.options.scroller();
-    if (!scroller) {
-      onArrived?.();
-      return false;
-    }
+    if (!scroller) return null;
     // A scroll restore in flight re-asserts its own target every frame; the
     // user's jump has to win.
     this.cancelSettle();
     const arrival = this.springJump.start(scroller, scroller.content, 0);
-    if (onArrived) void arrival.then(onArrived);
     // Expand the bar now: a jump the user interrupts may never reach 0.
     this.collapsed.set(false);
     // `lastScrollTop` deliberately keeps its pre-jump value — zeroing it would
@@ -162,7 +158,7 @@ export class ListScrollState {
     // finishes: `onScroll` overwrites this every frame, so it's a floor for
     // the reduced-motion/interrupted cases, not a guarantee 0 gets remembered.
     this.scroll.save(this.options.selection(), 0);
-    return true;
+    return arrival;
   }
 
   /** Land at the top at once, with the bar expanded. */

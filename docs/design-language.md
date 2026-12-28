@@ -1273,7 +1273,7 @@ banner. Only the route's list has one; a story's list passes no `newPosts`.
 **A tap** scrolls up with the back-to-top button's jump (#3328). The posts, read before the pill showed, go in on
 arrival, so no row moves under the running scroll; a jump the reader takes over adds nothing, and the pill stays.
 The new posts then stand above the list's rows, parted by an `<app-list-divider>` "Earlier posts" (#3300). In a network's
-list, or with "100+ new posts", the page read takes the list's place instead; neither costs a request. While the pill
+list, or with "100+ new posts", the page read takes the list's place instead; neither fetches the list again. While the pill
 shows, `NewPostsImages` loads the first six pictures ahead.
 
 **Accessibility.** The box is a polite status region. The show button is named by its text, the close button "Dismiss".

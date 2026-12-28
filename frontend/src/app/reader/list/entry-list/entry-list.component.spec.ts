@@ -2742,7 +2742,7 @@ describe('EntryListComponent', () => {
       springJump.mockRestore();
     });
 
-    it('asks at once when no row is left to scroll', () => {
+    it('asks at once when no row is left to scroll', async () => {
       const fixture = mount({ newPosts });
       fixture.componentInstance.hideAboveMarked([1, 2]);
       fixture.detectChanges();
@@ -2751,6 +2751,7 @@ describe('EntryListComponent', () => {
       fixture.componentInstance.showNewPosts.subscribe(() => asked++);
 
       fixture.componentInstance.onShowNewPosts();
+      await Promise.resolve();
 
       expect(asked).toBe(1);
     });
@@ -3509,6 +3510,19 @@ describe('EntryListComponent', () => {
       fixture.detectChanges();
       scrollTo(fixture, scroller, 0);
       fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('titleCount', { value: 20, counts: 'items' });
+      fixture.detectChanges();
+      scrollTo(fixture, scroller, 1300);
+
+      expect(fill(fixture)).toBe('81.25');
+    });
+
+    it('takes the total afresh when a page read elsewhere takes the place of the list (#3328)', () => {
+      const fixture = mount(pagedList);
+      const scroller = layOut(fixture, 100, 1100);
+      scrollTo(fixture, scroller, 0);
+
+      fixture.componentRef.setInput('arrivedBatches', []);
       fixture.componentRef.setInput('titleCount', { value: 20, counts: 'items' });
       fixture.detectChanges();
       scrollTo(fixture, scroller, 1300);

@@ -99,11 +99,8 @@ export class EntriesStore {
     // the cursor is dropped, so no pagination can extend the stale list.
     this.nextCursor.set(null);
     this.loading.set(true);
-    // A fresh top-of-list load abandons any pagination still on the wire.
-    this.loadingMore.set(false);
-    this.failure.clear();
+    this.abandonRequests();
     this.loadedAt.set(wireTimestamp(new Date()));
-    this.listRequest?.unsubscribe();
     this.listRequest = this.firstPage(query).subscribe({
       next: (firstPage) => this.land(query, firstPage),
       error: (error: HttpErrorResponse) => {
@@ -161,11 +158,16 @@ export class EntriesStore {
   }
 
   private dropList(): void {
-    this.listRequest?.unsubscribe();
+    this.abandonRequests();
     this.query.set(null);
     this.nextCursor.set(null);
     this.listDebug.set(null);
     this.loading.set(false);
+  }
+
+  /** Drops the list request or the later page on the wire, and the failure of the last one. */
+  private abandonRequests(): void {
+    this.listRequest?.unsubscribe();
     this.loadingMore.set(false);
     this.failure.clear();
   }
@@ -205,13 +207,11 @@ export class EntriesStore {
     this.loadedAt.set(readAt);
   }
 
-  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, but without a request. */
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
   replaceWith(page: ListPage, readAt: string): void {
     const query = this.query();
     if (query === null) return;
-    this.listRequest?.unsubscribe();
-    this.loadingMore.set(false);
-    this.failure.clear();
+    this.abandonRequests();
     this.loadedAt.set(readAt);
     this.land(query, { page, stored: false });
   }

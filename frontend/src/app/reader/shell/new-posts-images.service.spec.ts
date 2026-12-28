@@ -2,7 +2,11 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { anEntry } from '../../../testing/entry-testing';
 import { setVisibility } from '../../../testing/visibility-testing';
-import { COVER_BOX_SIZES, FULL_COLUMN_SIZES } from '../list/rendition-sizes';
+import {
+  COVER_BOX_SIZES,
+  FULL_COLUMN_SIZES,
+  SPLIT_SIDE_IMAGE_SIZES,
+} from '../list/rendition-sizes';
 import { ReadingLayout, ReadingLayoutService } from '../reading-layout.service';
 import { ListItem } from '../state/list-item';
 import { NewPostsImages } from './new-posts-images.service';
@@ -73,18 +77,18 @@ describe('NewPostsImages (#3328)', () => {
     expect(loadedUrls()).toEqual([9, 10].map(imageOf));
   });
 
-  it.each<[ReadingLayout, string]>([
-    ['magazine', FULL_COLUMN_SIZES],
-    ['list', COVER_BOX_SIZES],
-  ])('picks the width the %s shows', (layout, sizes) => {
+  it.each<[ReadingLayout, string[]]>([
+    ['magazine', [FULL_COLUMN_SIZES, SPLIT_SIDE_IMAGE_SIZES]],
+    ['list', [COVER_BOX_SIZES, COVER_BOX_SIZES]],
+  ])('picks the widths the %s opens with', (layout, sizes) => {
     mode.set(layout);
     const imageRenditions = [
       { url: 'https://images.test/s.jpg', width: 200 },
       { url: 'https://images.test/l.jpg', width: 900 },
     ];
-    offer({ ...withImage(9), imageRenditions });
+    offer({ ...withImage(9), imageRenditions }, { ...withImage(8), imageRenditions });
 
-    expect(images[0].sizes).toBe(sizes);
+    expect(images.map((image) => image.sizes)).toEqual(sizes);
     expect(images[0].srcset).toBe('https://images.test/s.jpg 200w, https://images.test/l.jpg 900w');
   });
 
