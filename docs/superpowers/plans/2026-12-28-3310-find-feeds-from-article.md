@@ -69,7 +69,25 @@
 - [ ] **Step 5: Run Jest and `npx playwright test article-bar-label-mobile` (from `frontend/`), expect PASS; linters clean.**
 - [ ] **Step 6: Commit** `feat(#3310): find feeds from aggregator and saved articles`
 
-### Task 3: Live check and gates
+### Task 3: The article bar's form follows its pane
+
+**Files:**
+- Modify: `frontend/src/styles/_list-action.scss`, `frontend/src/app/theme/_breakpoints.scss`, `article-page.component.{ts,html,scss}`, the bar buttons' templates (`article-page`, `reader-view`, `link-reader`, `find-feeds`, `share-button`), `docs/design-language.md` (the #1127 paragraph)
+- Test: `frontend/e2e/article-bar-label-mobile.spec.ts`, `reader-view.component.spec.ts`
+
+**Interfaces:**
+- Consumes: the `article-page` inline-size container on the article page's host
+- Produces: `$container-article-bar-compact: 51rem`; `ArticlePageComponent.shareInCornerWhenNarrow` replaces `shareInCornerOnPhone`
+
+- [ ] **Step 1: Failing e2e**, on the aggregator article with all buttons: at 768x1024 every visible bar button is 44px square, on one row, and its right edge lies within the pane; at 1280x800 the labels show on one line. At 768px a kept entry of an own feed passes the same check.
+- [ ] **Step 2: Failing Jest**: the bar's `app-share-button` carries the narrow class on an aggregator's article and not on an own feed's.
+- [ ] **Step 3: Run both, expect FAIL.**
+- [ ] **Step 4: Implement.** One `@container article-page (width <= #{bp.$container-article-bar-compact})` rule in `_list-action.scss` gives every `.list-action` in the article bar the icon-only form, as `list-header` does; the bar's buttons drop `mobile-icon-only`, which stays for the follow-story bell alone. The bar's tight gap uses the same condition. Share leaves the bar at `article-page (width <= #{bp.$bp-sm})`. Icon-only buttons need a tooltip on a desktop pointer: `[attr.title]` with the `aria-label` text on each bar button.
+- [ ] **Step 5: In the e2e, move the click that opens the article out of `expectUncutBar`** (review finding on Task 2).
+- [ ] **Step 6: Run both, expect PASS; linters clean.**
+- [ ] **Step 7: Commit** `fix(#3310): the article bar shows icons by its pane's width, not the window's`
+
+### Task 4: Live check and gates
 
 - [ ] **Step 1:** On `localhost:4200`: a linked page, a Bubbles article and a saved one, at desktop width and 375px, light and dark. Closing the dialog keeps the article and its position; browser back after subscribing returns to it. Subscribe only through a stubbed answer.
 - [ ] **Step 2:** `/simplify`, then once: `docker compose exec -T frontend npm run check`, `npm run build`. Backend gates do not apply.

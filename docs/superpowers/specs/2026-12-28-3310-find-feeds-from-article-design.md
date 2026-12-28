@@ -29,8 +29,13 @@ A site already subscribed to keeps the button: the dialog says "Already subscrib
 - `rss_feed` icon, chosen by Lars, and "Find feeds" (de "Feeds finden", fr "Trouver des flux", es "Buscar feeds"), first
   of the bar's flags: before Labels, Keep and Favorite. Icon only on a phone, like its neighbours. Disabled offline.
 - Subscribing opens the new feed, as everywhere else. Closing the dialog leaves the article as it was.
-- **Phone bar.** An entry's bar already holds six 44px buttons, 356px of a 375px screen; a seventh needs 404px. Where the
-  button joins an entry's bar, a phone leaves Share out of the bar; the Share disc in the corner stays.
+- **Icons by pane width.** The article bar shows icons only while its pane is 51rem (816px) or narrower, as the list header
+  goes by its own width (#1127); until now it went by the window (560px). Measured in one line, French needs 811px with
+  seven buttons, and an iPad in portrait leaves the pane 428px, where Favorite was cut off before this change. Lars chose
+  this over an icon-only Find feeds, knowing that a 1024px split view then shows icons on every article.
+- **Narrow pane.** An entry's bar holds six 44px buttons, 356px of a 375px screen; a seventh needs 404px. Where the button
+  joins an entry's bar and the pane is a phone's width (`$bp-sm`) or less, Share leaves the bar; the Share disc in the
+  corner stays.
 
 ## Not built
 
