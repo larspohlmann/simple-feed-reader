@@ -468,26 +468,16 @@ describe('LinkReaderComponent', () => {
       expect(save).toHaveBeenCalledWith(FIRST_LINK, mark);
     });
 
-    it('orders each pair as the article view does', () => {
+    it('orders Find feeds and each pair as the article view does', () => {
       const fixture = mount();
       reply(fixture, linkedPage);
-      const marks = (region: string) =>
-        [...elementOf(fixture).querySelectorAll(`${region} button.flag-toggle`)].map((each) =>
+      const labels = (buttons: string) =>
+        [...elementOf(fixture).querySelectorAll(buttons)].map((each) =>
           each.getAttribute('aria-label'),
         );
 
-      expect(marks('.nav')).toEqual(['Keep', 'Favorite']);
-      expect(marks('.corner-actions')).toEqual(['Favorite', 'Keep']);
-    });
-
-    it('puts Find feeds before Keep and Favorite in the toolbar', () => {
-      const fixture = mount();
-      reply(fixture, linkedPage);
-      const labels = [...elementOf(fixture).querySelectorAll('.nav button')].map((each) =>
-        each.getAttribute('aria-label'),
-      );
-
-      expect(labels.slice(-3)).toEqual(['Find feeds', 'Keep', 'Favorite']);
+      expect(labels('.nav button').slice(-3)).toEqual(['Find feeds', 'Keep', 'Favorite']);
+      expect(labels('.corner-actions button.flag-toggle')).toEqual(['Favorite', 'Keep']);
     });
 
     it('gives every toolbar button a tooltip with its spoken name (#3310)', () => {

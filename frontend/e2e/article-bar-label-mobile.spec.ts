@@ -1,5 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 import { settleAnimations } from './support/animations';
+import { countTextLines } from './support/first-line';
+import { rightEdge } from './support/geometry';
 import {
   entryDetailJson,
   entryWire,
@@ -15,10 +17,6 @@ async function stubFixtureArticle(page: Page, entry: ReturnType<typeof entryWire
   await stubOneArticle(page, entry, '<p>Feed body.</p>');
   await page.route('**/api/entries/*/reader', (route) =>
     route.fulfill({ json: linkedPageJson('https://news.test/1') }),
-  );
-  await page.route(
-    (url) => url.pathname === '/api/entries',
-    (route) => route.fulfill({ json: { entries: [entry], nextCursor: null } }),
   );
 }
 
@@ -39,7 +37,7 @@ async function expectOneRowInPane(page: Page, labels: string[]) {
   const actions = barButtons(page);
   await expect(actions).toHaveCount(labels.length);
 
-  const pane = (await page.locator('app-reader-view app-article-page').boundingBox())!;
+  const paneRight = await rightEdge(page.locator('app-reader-view app-article-page'));
   const boxes = await actions.evaluateAll((buttons) =>
     buttons.map((button) => {
       const { width, height, top, right } = button.getBoundingClientRect();
@@ -50,7 +48,7 @@ async function expectOneRowInPane(page: Page, labels: string[]) {
   expect(boxes.map(({ label }) => label)).toEqual(labels);
   for (const { label, top, right } of boxes) {
     expect.soft(top, `${label} top`).toBeCloseTo(boxes[0].top, 0);
-    expect.soft(right, `${label} right edge`).toBeLessThanOrEqual(pane.x + pane.width);
+    expect.soft(right, `${label} right edge`).toBeLessThanOrEqual(paneRight);
   }
   return boxes;
 }
@@ -122,15 +120,8 @@ test.describe('in a wide pane', () => {
     await openAggregatorArticle(page);
 
     await expectOneRowInPane(page, [...PAGE_ACTIONS, 'Share', 'Find feeds', ...ENTRY_FLAGS]);
-    const lines = await barButtons(page)
-      .locator('.txt')
-      .evaluateAll((labels) =>
-        labels.map((label) => {
-          const text = document.createRange();
-          text.selectNodeContents(label);
-          return text.getClientRects().length;
-        }),
-      );
-    expect(lines).toEqual(Array(7).fill(1));
+    const labels = barButtons(page).locator('.txt').filter({ visible: true });
+    await expect(labels).toHaveCount(7);
+    for (const label of await labels.all()) expect.soft(await countTextLines(label)).toBe(1);
   });
 });
