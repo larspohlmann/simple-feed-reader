@@ -3,28 +3,34 @@
      DOM descendant of. -->
 <form [formGroup]="form" (ngSubmit)="submit()" cdkTrapFocus>
   <app-overlay-panel [heading]="'dialog.addFeed.title' | transloco" fillOnMobile>
+    @let answer = noFeed();
     <div class="fields">
       <app-field
         [label]="'dialog.addFeed.urlLabel' | transloco"
-        [hint]="'dialog.addFeed.urlHint' | transloco"
+        [hint]="answer ? null : ('dialog.addFeed.urlHint' | transloco)"
         [error]="error()"
       >
         <input formControlName="url" type="url" placeholder="https://example.com" cdkFocusInitial />
       </app-field>
-      <p class="lbl">{{ 'dialog.addFeed.tags' | transloco }}</p>
-      <app-tag-picker
-        [tags]="tagsStore.tags()"
-        [selected]="checked()"
-        (toggled)="toggleTag($event)"
+      @if (answer) {
+        <app-no-feed-answer [answer]="answer" />
+      } @else {
+        <p class="lbl">{{ 'dialog.addFeed.tags' | transloco }}</p>
+        <app-tag-picker
+          [tags]="tagsStore.tags()"
+          [selected]="checked()"
+          (toggled)="toggleTag($event)"
+        />
+      }
+      @let discovering = busy() === 'discovering';
+      <app-loading-overlay
+        blocking
+        [shown]="discovering"
+        [label]="'dialog.addFeed.searching' | transloco"
+        [spinnerSize]="72"
       />
-      <!-- Discovery reads the page then guesses feed addresses it never mentioned,
-           so a search can run for seconds. This is the one live report of that —
-           the footer button only disables, which reads as a stalled dialog. -->
-      @if (busy() === 'discovering') {
-        <p class="searching" role="status">
-          <app-spinner [size]="16" [decorative]="true" />
-          {{ 'dialog.addFeed.searching' | transloco }}
-        </p>
+      @if (discovering) {
+        <p class="sr-only" role="status">{{ 'dialog.addFeed.searching' | transloco }}</p>
       }
       @if (candidates().length) {
         <h3 class="found">{{ foundKey() | transloco: { count: candidates().length } }}</h3>
@@ -138,12 +144,6 @@
           }
         </ul>
       }
-      @if (searched() && candidates().length === 0) {
-        <p class="hint">{{ 'dialog.addFeed.noneFound' | transloco }}</p>
-      }
-      @if (failureReason(); as r) {
-        <div class="warn" role="alert">{{ failureText(r) }}</div>
-      }
     </div>
 
     <a footerStart class="browse" routerLink="/discover" (click)="ref.close()">
@@ -157,10 +157,11 @@
     </app-button>
     <!-- Once candidates are shown, each card carries its own Subscribe button,
          so the footer submit would be a confusing third action — it only makes
-         sense before a search. A scrape failure hides it until the URL changes. -->
-    @if (!candidates().length && !failureReason()) {
+         sense before a search. An answer that would only repeat itself hides it
+         until the URL changes. -->
+    @if (!candidates().length && (!answer || answer.worthRetrying)) {
       <app-button footer type="submit" variant="primary" [disabled]="busy() !== null">
-        {{ 'dialog.addFeed.preview' | transloco }}
+        {{ (answer ? 'dialog.addFeed.tryAgain' : 'dialog.addFeed.preview') | transloco }}
       </app-button>
     }
   </app-overlay-panel>

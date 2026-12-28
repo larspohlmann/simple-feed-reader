@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, booleanAttribute, input } from '@angular/core';
 import { SpinnerComponent } from '../spinner/spinner.component';
 
 /**
@@ -17,7 +17,11 @@ import { SpinnerComponent } from '../spinner/spinner.component';
   imports: [SpinnerComponent],
   templateUrl: './loading-overlay.component.html',
   styleUrl: './loading-overlay.component.scss',
-  host: { '[class.shown]': 'shown()', 'aria-hidden': 'true' },
+  host: {
+    '[class.shown]': 'shown()',
+    '[class.blocking]': 'blocking()',
+    'aria-hidden': 'true',
+  },
 })
 export class LoadingOverlayComponent {
   /** Fades the veil in; false fades it back out (kept in the DOM meanwhile). */
@@ -26,4 +30,6 @@ export class LoadingOverlayComponent {
   readonly label = input('');
   /** Spinner glyph size in px. */
   readonly spinnerSize = input(96);
+  /** For a panel's fields: the veil dims them and takes their clicks, under a tighter, stronger card. */
+  readonly blocking = input(false, { transform: booleanAttribute });
 }

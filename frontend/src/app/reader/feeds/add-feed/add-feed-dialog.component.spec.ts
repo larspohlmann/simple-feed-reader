@@ -33,13 +33,13 @@ describe('AddFeedDialogComponent', () => {
 
   function subscribeButton(fixture: { nativeElement: unknown }): HTMLButtonElement {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '.card .subscribe button',
+      '.candidates .card .subscribe button',
     )!;
   }
 
   function cardAlert(fixture: { nativeElement: unknown }): string | undefined {
     return (fixture.nativeElement as HTMLElement)
-      .querySelector('.card [role="alert"]')
+      .querySelector('.candidates .card [role="alert"]')
       ?.textContent?.trim();
   }
 
@@ -96,6 +96,17 @@ describe('AddFeedDialogComponent', () => {
     return fixture;
   }
 
+  function searchWithoutFeed(scrapeFailureReason?: string) {
+    const fixture = create();
+    fixture.componentInstance.form.setValue({ url: 'https://no-feed.example' });
+    fixture.componentInstance.submit();
+    ctrl
+      .expectOne('https://api.test/api/feeds/discover')
+      .flush({ candidates: [], scrapeFailureReason });
+    fixture.detectChanges();
+    return fixture;
+  }
+
   it('subscribes the picked card and closes with the created subscription', () => {
     const fixture = create();
     fixture.componentInstance.form.setValue({ url: 'https://example.com/feed' });
@@ -127,7 +138,7 @@ describe('AddFeedDialogComponent', () => {
     fixture.detectChanges();
 
     ctrl.expectNone((request) => request.url.endsWith('/api/feeds/preview'));
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.textContent).toContain('Inline headline');
     expect(card.querySelector('.count')?.textContent).toContain('1 items');
   });
@@ -159,7 +170,9 @@ describe('AddFeedDialogComponent', () => {
 
     expect(cardAlert(fixture)).toBe('No feed could be read at that address.');
     expect(fixture.componentInstance.error()).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.card').length).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.candidates .card').length,
+    ).toBe(1);
     expect(subscribeButton(fixture).disabled).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
@@ -203,7 +216,7 @@ describe('AddFeedDialogComponent', () => {
 
     expect(subscribeButton(fixture)).toBeNull();
     const open = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '.card .open-subscription button',
+      '.candidates .card .open-subscription button',
     )!;
     expect(open.textContent).toContain('Already subscribed');
 
@@ -314,14 +327,24 @@ describe('AddFeedDialogComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.searching')?.textContent).toContain('Looking for a feed');
-    expect(element.querySelector('.searching app-spinner')).toBeTruthy();
+    const veil = element.querySelector('app-loading-overlay')!;
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Looking for a feed');
+    expect(veil.classList).toContain('shown');
+    expect(veil.textContent).toContain('Looking for a feed');
 
     ctrl
       .expectOne('https://api.test/api/feeds/discover')
       .flush({ candidates: [], scrapeFailureReason: 'blocked' });
     fixture.detectChanges();
-    expect(element.querySelector('.searching')).toBeNull();
+    expect(element.querySelector('[role="status"]')).toBeNull();
+    expect(veil.classList).not.toContain('shown');
+  });
+
+  it('blocks the fields only, so Cancel stays in reach', () => {
+    const element = create().nativeElement as HTMLElement;
+
+    expect(element.querySelector('.fields > app-loading-overlay.blocking')).toBeTruthy();
+    expect(element.querySelector('.footer app-loading-overlay')).toBeNull();
   });
 
   it('names Apple Podcasts share links beside the URL field', () => {
@@ -403,7 +426,7 @@ describe('AddFeedDialogComponent', () => {
       });
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     (card.querySelector('.subscribe button') as HTMLButtonElement).click();
     const subTestRequest = ctrl.expectOne('https://api.test/api/subscriptions');
     expect(subTestRequest.request.body).toEqual({
@@ -463,7 +486,7 @@ describe('AddFeedDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.card');
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.candidates .card');
     expect(cards.length).toBe(1);
     // The footer "Preview" submit is hidden once cards (each with Subscribe) show.
     expect(
@@ -553,7 +576,7 @@ describe('AddFeedDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.card');
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.candidates .card');
     expect(cards.length).toBe(2);
     const [rssCard, atomCard] = Array.from(cards);
     expect(rssCard.textContent).toContain('First headline');
@@ -620,7 +643,7 @@ describe('AddFeedDialogComponent', () => {
     previewTestRequest.flush('x', { status: 500, statusText: 'err' });
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.badge.format')?.textContent?.trim()).toBe('Scraped');
     expect(card.querySelector('.scraped-hint')?.textContent).toContain('article list');
 
@@ -670,7 +693,7 @@ describe('AddFeedDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.badge.format')?.textContent?.trim()).toBe('Mixcloud');
 
     (card.querySelector('.subscribe button') as HTMLButtonElement).click();
@@ -713,7 +736,7 @@ describe('AddFeedDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.badge.format')?.textContent?.trim()).toBe('WordPress');
 
     (card.querySelector('.subscribe button') as HTMLButtonElement).click();
@@ -753,84 +776,58 @@ describe('AddFeedDialogComponent', () => {
     expect(text).toContain('Experimental');
   });
 
-  it('warns when the site blocks scraping and hides the footer submit', () => {
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://blocked.example' });
-    fixture.componentInstance.submit();
-    ctrl
-      .expectOne('https://api.test/api/feeds/discover')
-      .flush({ candidates: [], scrapeFailureReason: 'blocked' });
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.warn')?.textContent).toContain('blocks automated access');
-    expect(element.querySelector('.subscribe button')).toBeNull();
-    // Nothing can be subscribed here, so the footer "Preview" would be a dead end.
-    expect(element.querySelector('button[type="submit"]')).toBeNull();
-    expect(close).not.toHaveBeenCalled();
-  });
-
-  it('tells the user to wait when the site is rationing requests', () => {
-    // "It blocks automated access" would be wrong and final; a 429 asks for
-    // patience, and the retry is the user's next move.
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://busy.example' });
-    fixture.componentInstance.submit();
-    ctrl
-      .expectOne('https://api.test/api/feeds/discover')
-      .flush({ candidates: [], scrapeFailureReason: 'throttled' });
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('.warn')?.textContent).toContain(
-      'limiting requests',
-    );
-  });
-
-  it('says the feed is too large rather than unreachable', () => {
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://podcast.example/feed' });
-    fixture.componentInstance.submit();
-    ctrl
-      .expectOne('https://api.test/api/feeds/discover')
-      .flush({ candidates: [], scrapeFailureReason: 'too_large' });
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('.warn')?.textContent).toContain(
-      'larger than the reader accepts',
-    );
-  });
-
   it('shows a generic warning for a scrape-failure reason it does not recognise', () => {
     // The backend reason set is open, so a newer server may send a reason this
     // build has never heard of; it must still warn, not render an empty box.
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://weird.example' });
-    fixture.componentInstance.submit();
-    ctrl
-      .expectOne('https://api.test/api/feeds/discover')
-      .flush({ candidates: [], scrapeFailureReason: 'quantum_flux' });
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-    const warn = element.querySelector('.warn');
-    expect(warn?.textContent?.trim()).toBe("This page can't be subscribed.");
+    const element = searchWithoutFeed('quantum_flux').nativeElement as HTMLElement;
+    expect(element.querySelector('app-no-feed-answer')?.textContent).toContain(
+      "This page can't be added",
+    );
     expect(element.querySelector('.subscribe button')).toBeNull();
     expect(element.querySelector('button[type="submit"]')).toBeNull();
   });
 
-  it('clears the scrape-failure warning once the URL is edited', () => {
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://blocked.example' });
-    fixture.componentInstance.submit();
-    ctrl
-      .expectOne('https://api.test/api/feeds/discover')
-      .flush({ candidates: [], scrapeFailureReason: 'blocked' });
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.warn')).toBeTruthy();
+  it.each([undefined, 'not_scrapable', 'blocked'])(
+    'makes room for the answer when a search ends without a feed (%s)',
+    (reason) => {
+      const element = searchWithoutFeed(reason).nativeElement as HTMLElement;
+
+      expect(element.querySelector('app-no-feed-answer[role="alert"]')).toBeTruthy();
+      expect(element.querySelector('app-tag-picker')).toBeNull();
+      expect(element.querySelector('app-field .hint')).toBeNull();
+      expect(element.querySelector('input[type="url"]')).toBeTruthy();
+      expect(element.querySelector('button[type="submit"]')).toBeNull();
+      expect(close).not.toHaveBeenCalled();
+    },
+  );
+
+  it('brings the tags back, still picked, once the address is edited', () => {
+    const fixture = searchWithoutFeed();
+    fixture.componentInstance.toggleTag(1);
 
     fixture.componentInstance.form.setValue({ url: 'https://other.example' });
     fixture.detectChanges();
+
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.warn')).toBeNull();
-    expect(element.querySelector('button[type="submit"]')).toBeTruthy();
+    expect(element.querySelector('app-no-feed-answer')).toBeNull();
+    expect(element.querySelector('app-tag-picker')?.textContent).toContain('Tech');
+    expect(element.querySelector('app-field .hint')).toBeTruthy();
+    expect(element.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Preview');
+  });
+
+  it.each(['unreachable', 'throttled'])('searches the same address again after %s', (reason) => {
+    const fixture = searchWithoutFeed(reason);
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    expect(retry.textContent?.trim()).toBe('Try again');
+
+    retry.click();
+    fixture.detectChanges();
+
+    const repeated = ctrl.expectOne('https://api.test/api/feeds/discover');
+    expect(repeated.request.body).toEqual({ url: 'https://no-feed.example' });
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-no-feed-answer')).toBeNull();
   });
 
   it('drops stale candidate cards when a re-search then fails to scrape', () => {
@@ -859,8 +856,10 @@ describe('AddFeedDialogComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.subscribe button')).toBeNull();
-    expect(element.querySelector('.card')).toBeNull();
-    expect(element.querySelector('.warn')?.textContent).toContain('blocks automated access');
+    expect(element.querySelector('.candidates .card')).toBeNull();
+    expect(element.querySelector('app-no-feed-answer')?.textContent).toContain(
+      'blocks automated access',
+    );
   });
 
   it("shows the backend's problem detail when a preview fails", () => {
@@ -893,7 +892,7 @@ describe('AddFeedDialogComponent', () => {
       );
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.textContent).toContain('No article list was detected on the page.');
     expect(card.textContent).not.toContain('Preview unavailable');
   });
@@ -915,35 +914,17 @@ describe('AddFeedDialogComponent', () => {
       });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('.card')!.textContent).toContain(
-      'Preview unavailable',
-    );
-  });
-
-  it('shows an empty state when no candidates are found', () => {
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://example.com' });
-    fixture.componentInstance.submit();
-    ctrl.expectOne('https://api.test/api/feeds/discover').flush({ candidates: [] });
-    fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.fields > .hint')!.textContent,
-    ).toContain('No feeds found');
-    expect(close).not.toHaveBeenCalled();
+      (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!.textContent,
+    ).toContain('Preview unavailable');
   });
 
   it('says nothing about scraping when scraping is off and nothing was found', () => {
     // With scraping off, the backend sends candidates: [] and no
-    // scrapeFailureReason — this pins the plain "no feeds found" wording so a
+    // scrapeFailureReason — this pins the plain "no feed found" wording so a
     // future refactor cannot quietly reintroduce a scraping mention here.
-    const fixture = create();
-    fixture.componentInstance.form.setValue({ url: 'https://example.com' });
-    fixture.componentInstance.submit();
-    ctrl.expectOne('https://api.test/api/feeds/discover').flush({ candidates: [] });
-    fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent!.toLowerCase();
-    expect(text).toContain('no feeds found');
+    const text = (searchWithoutFeed().nativeElement as HTMLElement).textContent!.toLowerCase();
+    expect(text).toContain('no feed found');
     expect(text).not.toContain('scrap');
   });
 
@@ -984,7 +965,7 @@ describe('AddFeedDialogComponent', () => {
     fixture.detectChanges();
 
     ctrl.expectNone((request) => request.url.endsWith('/api/feeds/preview'));
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.badge.format')?.textContent?.trim()).toBe('Bluesky');
     expect(card.querySelector('.no-preview')?.textContent).toContain('logged-in Bluesky users');
     expect(card.querySelector('.preview-toggle')).toBeNull();
@@ -1030,7 +1011,7 @@ describe('AddFeedDialogComponent', () => {
     fixture.detectChanges();
 
     ctrl.expectNone((request) => request.url.endsWith('/api/feeds/preview'));
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.no-preview')?.textContent).toContain(
       'Connect a Bluesky account in Settings → Social Media',
     );
@@ -1121,7 +1102,7 @@ describe('AddFeedDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.card')!;
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.candidates .card')!;
     expect(card.querySelector('.badge.format')?.textContent?.trim()).toBe('Really Simple');
   });
 
@@ -1140,7 +1121,9 @@ describe('AddFeedDialogComponent', () => {
 
     subscribeButton(fixture).click();
     fixture.detectChanges();
-    const buttons = [...element.querySelectorAll<HTMLButtonElement>('.card .subscribe button')];
+    const buttons = [
+      ...element.querySelectorAll<HTMLButtonElement>('.candidates .card .subscribe button'),
+    ];
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
     ctrl
       .expectOne('https://api.test/api/subscriptions')

@@ -112,7 +112,7 @@ Every row height is `--tap-target` on a coarse pointer. A row's left inset and i
 
 ### Icon sizes
 
-Seven steps. The same tag glyph runs from a 12px pill to a 20px sidebar lead, and the sidebar's 28px buttons, its segmented controls and a child tag's lead carry an 18px glyph (#1749).
+Eight steps. The same tag glyph runs from a 12px pill to a 20px sidebar lead, and the sidebar's 28px buttons, its segmented controls and a child tag's lead carry an 18px glyph (#1749).
 
 | Token | Value | Named size |
 |---|---|---|
@@ -123,6 +123,7 @@ Seven steps. The same tag glyph runs from a 12px pill to a 20px sidebar lead, an
 | `--icon-lg` | `24px` | `lg` |
 | `--icon-xl` | `32px` | `xl` (the big player's skip glyphs) |
 | `--icon-2xl` | `36px` | `2xl` (the big player's play glyph) |
+| `--icon-3xl` | `48px` | `3xl` (the glyph over an answer that fills its surface, as in `<app-no-feed-answer>`) |
 | — | `0.85em` | `text` |
 
 Never write these directly in a component if an `<app-icon>` / `<app-tag-glyph>`
@@ -1966,6 +1967,27 @@ load. `animate: false` holds the mark still in the signal colour — the brand
 mark only animates while a refresh is actually running.
 
 **Not for:** a list load. Use `<app-skeleton>`.
+
+---
+
+### `<app-loading-overlay>`
+
+The spinner on a card, laid over its nearest positioned ancestor while that loads. It stays in the DOM
+and fades with `shown`; its card's motion is under Motion above. It is `aria-hidden`, so the consumer
+announces the wait.
+
+| Input | Type | Default |
+|---|---|---|
+| `shown` | `boolean` | `false` |
+| `label` | `string` | `''`, already translated; none renders no caption |
+| `spinnerSize` | `number` (px) | `96` |
+| `blocking` | `boolean` | `false`; for a panel's fields: a 72 % veil in the panel's fill dims them and takes their clicks, under a tighter card with a `--border-strong` rim and `--text-primary` label |
+
+The Add a feed dialog blocks its fields with it while it looks for a feed (#3315), at a 72px mark. The
+footer stays outside, so Cancel works. A search that ends without a feed answers with
+`<app-no-feed-answer>`, a card in the same dress, in the place of the hint and the tags until the address
+is edited: a `--danger` glyph at `3xl`, a heading and the reason. "Try again" shows only where the same
+address may still answer.
 
 ---
 

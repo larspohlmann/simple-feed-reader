@@ -12,8 +12,10 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { FieldComponent } from '../../../shared/field/field.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PillDirective } from '../../../shared/pill/pill.directive';
-import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
+import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
+import { NoFeedAnswer, noFeedAnswerFor } from './no-feed-answer/no-feed-answer';
+import { NoFeedAnswerComponent } from './no-feed-answer/no-feed-answer.component';
 import { PreviewEntryRowComponent } from './preview-entry-row/preview-entry-row.component';
 import { toggled } from '../../../core/toggled-set';
 import { pluralKey } from '../../../core/i18n/plural-key';
@@ -23,13 +25,7 @@ import { ReaderApi } from '../../reader-api';
 import { selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { TagsStore } from '../../state/tags.store';
-import {
-  FeedCandidate,
-  FeedPreview,
-  NoPreviewReason,
-  ScrapeFailureReason,
-  SubscriptionDto,
-} from '../../models';
+import { FeedCandidate, FeedPreview, NoPreviewReason, SubscriptionDto } from '../../models';
 import { ButtonComponent } from '../../../shared/button/button.component';
 
 type PreviewState =
@@ -63,8 +59,9 @@ export interface AddFeedDialogData {
     IconComponent,
     OverlayPanelComponent,
     PillDirective,
-    SpinnerComponent,
+    LoadingOverlayComponent,
     SkeletonComponent,
+    NoFeedAnswerComponent,
     PreviewEntryRowComponent,
     TranslocoPipe,
   ],
@@ -88,9 +85,9 @@ export class AddFeedDialogComponent implements OnInit {
   readonly refusal = signal<{ url: string; message: string } | null>(null);
   readonly candidates = signal<FeedCandidate[]>([]);
   readonly foundKey = computed(() => pluralKey('dialog.addFeed.found', this.candidates().length));
-  readonly searched = signal(false);
   readonly previews = signal<Record<string, PreviewState>>({});
-  readonly failureReason = signal<ScrapeFailureReason | null>(null);
+  /** Why the last search ended without a feed; its card takes the place of the tags. */
+  readonly noFeed = signal<NoFeedAnswer | null>(null);
   /** Tags to apply to the new feed; they persist across a search so picking a
    *  discovered candidate carries the same selection through. */
   readonly checked = signal<ReadonlySet<number>>(new Set());
@@ -98,10 +95,10 @@ export class AddFeedDialogComponent implements OnInit {
   readonly expanded = signal<string | null>(null);
 
   constructor() {
-    // A scrape failure is about the URL as typed; editing it starts over.
+    // The answer is about the URL as typed; editing it starts over.
     this.form.controls.url.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.failureReason.set(null));
+      .subscribe(() => this.noFeed.set(null));
   }
 
   ngOnInit(): void {
@@ -137,20 +134,11 @@ export class AddFeedDialogComponent implements OnInit {
     return this.i18n.translate(`dialog.addFeed.${key}`);
   }
 
-  /** An unrecognized future reason falls back to a generic line rather than an empty warning box. */
-  failureText(reason: ScrapeFailureReason): string {
-    return this.translatedOr(`dialog.addFeed.failure.${reason}`, 'dialog.addFeed.failGeneric');
-  }
-
   noPreviewText(reason: NoPreviewReason): string {
-    return this.translatedOr(
-      `dialog.addFeed.noPreview.${reason}`,
-      'dialog.addFeed.noPreviewGeneric',
+    return (
+      translationOf(this.i18n, `dialog.addFeed.noPreview.${reason}`) ??
+      this.i18n.translate('dialog.addFeed.noPreviewGeneric')
     );
-  }
-
-  private translatedOr(key: string, fallbackKey: string): string {
-    return translationOf(this.i18n, key) ?? this.i18n.translate(fallbackKey);
   }
 
   submit(): void {
@@ -211,16 +199,15 @@ export class AddFeedDialogComponent implements OnInit {
     this.busy.set('discovering');
     this.error.set(null);
     this.refusal.set(null);
-    this.searched.set(false);
-    this.failureReason.set(null);
+    this.noFeed.set(null);
     this.candidates.set([]);
     this.previews.set({});
     this.expanded.set(null);
     this.api.discoverFeeds(url).subscribe({
       next: (response) => {
         this.busy.set(null);
-        if (response.scrapeFailureReason) {
-          this.failureReason.set(response.scrapeFailureReason);
+        if (response.candidates.length === 0) {
+          this.noFeed.set(noFeedAnswerFor(response.scrapeFailureReason));
           return;
         }
         this.showCandidates(response.candidates);
@@ -236,9 +223,8 @@ export class AddFeedDialogComponent implements OnInit {
   private showCandidates(candidates: FeedCandidate[]): void {
     this.previews.set(inlinePreviews(candidates));
     this.candidates.set(candidates);
-    this.searched.set(true);
     const first = candidates[0];
-    if (first && !first.noPreviewReason) this.toggle(first);
+    if (!first.noPreviewReason) this.toggle(first);
   }
 
   private messageOf(error: HttpErrorResponse): string {

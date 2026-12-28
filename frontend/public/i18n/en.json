@@ -1588,7 +1588,7 @@
       "noRecentItems": "No recent items",
       "subscribe": "Subscribe",
       "alreadySubscribed": "Already subscribed — open feed",
-      "noneFound": "No feeds found at that address.",
+      "tryAgain": "Try again",
       "preview": "Preview",
       "hidePreview": "Hide preview",
       "previewUnavailable": "Preview unavailable",
@@ -1600,14 +1600,36 @@
       "contentFull": "Full text",
       "contentSummary": "Summary only",
       "contentTitles": "Titles only",
-      "failure": {
-        "blocked": "This site blocks automated access — it can't be subscribed.",
-        "throttled": "This site is limiting requests right now — wait a moment and try again.",
-        "unreachable": "The site couldn't be reached — check the address or try again later.",
-        "not_scrapable": "This page offers no feed and no article list could be detected — it can't be subscribed.",
-        "too_large": "This feed is larger than the reader accepts — it can't be subscribed."
-      },
-      "failGeneric": "This page can't be subscribed."
+      "noFeed": {
+        "none_found": {
+          "title": "No feed found",
+          "text": "Neither this page nor its site offers a feed."
+        },
+        "not_scrapable": {
+          "title": "No feed found",
+          "text": "This page offers no feed, and no article list could be detected."
+        },
+        "blocked": {
+          "title": "This site can't be added",
+          "text": "It blocks automated access."
+        },
+        "unreachable": {
+          "title": "Site not reached",
+          "text": "Check the address or try again later."
+        },
+        "throttled": {
+          "title": "The site is limiting requests",
+          "text": "Wait a moment, then try again."
+        },
+        "too_large": {
+          "title": "This feed can't be added",
+          "text": "It is larger than the reader accepts."
+        },
+        "unknown": {
+          "title": "This page can't be added",
+          "text": "The search ended without a usable feed."
+        }
+      }
     },
     "openUrl": {
       "title": "Open a web page",

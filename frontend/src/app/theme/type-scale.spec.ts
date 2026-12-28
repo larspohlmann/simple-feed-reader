@@ -20,6 +20,7 @@ const ICON_SIZES = {
   lg: '24px',
   xl: '32px',
   '2xl': '36px',
+  '3xl': '48px',
 };
 
 function ruleOf(file: string, selector: string): Declarations {
