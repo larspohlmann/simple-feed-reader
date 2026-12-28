@@ -5,6 +5,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Router, RouterLink } from '@angular/router';
+import { finalize, takeUntil } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { TagPickerComponent } from '../tag-picker/tag-picker.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
@@ -95,10 +96,10 @@ export class AddFeedDialogComponent implements OnInit {
   readonly expanded = signal<string | null>(null);
 
   constructor() {
-    // The answer is about the URL as typed; editing it starts over.
+    // What a search found is about the URL as typed; editing it starts over.
     this.form.controls.url.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.noFeed.set(null));
+      .subscribe(() => this.startOver());
   }
 
   ngOnInit(): void {
@@ -196,27 +197,34 @@ export class AddFeedDialogComponent implements OnInit {
   }
 
   private discover(url: string): void {
+    this.startOver();
     this.busy.set('discovering');
+    this.api
+      .discoverFeeds(url)
+      .pipe(
+        takeUntil(this.form.controls.url.valueChanges),
+        finalize(() => this.busy.set(null)),
+      )
+      .subscribe({
+        next: (response) => {
+          if (response.candidates.length === 0) {
+            this.noFeed.set(noFeedAnswerFor(response.scrapeFailureReason));
+            return;
+          }
+          this.showCandidates(response.candidates);
+        },
+        error: (error: HttpErrorResponse) => this.error.set(this.messageOf(error)),
+      });
+  }
+
+  /** Drops everything the last search left behind; the picked tags stay. */
+  private startOver(): void {
     this.error.set(null);
     this.refusal.set(null);
     this.noFeed.set(null);
     this.candidates.set([]);
     this.previews.set({});
     this.expanded.set(null);
-    this.api.discoverFeeds(url).subscribe({
-      next: (response) => {
-        this.busy.set(null);
-        if (response.candidates.length === 0) {
-          this.noFeed.set(noFeedAnswerFor(response.scrapeFailureReason));
-          return;
-        }
-        this.showCandidates(response.candidates);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.busy.set(null);
-        this.error.set(this.messageOf(error));
-      },
-    });
   }
 
   /** Opens the first card so a preview is always in view: discovery orders native feeds first. */

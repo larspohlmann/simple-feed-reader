@@ -815,6 +815,40 @@ describe('AddFeedDialogComponent', () => {
     expect(element.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Preview');
   });
 
+  it('offers a new search once the address of the found feeds is edited', () => {
+    const fixture = discoverOne({ url: 'https://f/rss' });
+    const element = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.toggleTag(1);
+
+    fixture.componentInstance.form.setValue({ url: 'https://other.example' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.candidates')).toBeNull();
+    const search = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(search.textContent?.trim()).toBe('Preview');
+    search.click();
+    const repeated = ctrl.expectOne('https://api.test/api/feeds/discover');
+    expect(repeated.request.body).toEqual({ url: 'https://other.example' });
+    expect([...fixture.componentInstance.checked()]).toEqual([1]);
+  });
+
+  it('abandons a running search once the address is edited', () => {
+    const fixture = create();
+    fixture.componentInstance.form.setValue({ url: 'https://typo.example' });
+    fixture.componentInstance.submit();
+    const abandoned = ctrl.expectOne('https://api.test/api/feeds/discover');
+
+    fixture.componentInstance.form.setValue({ url: 'https://right.example' });
+    fixture.detectChanges();
+
+    expect(abandoned.cancelled).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button[type="submit"]',
+      )?.disabled,
+    ).toBe(false);
+  });
+
   it.each(['unreachable', 'throttled'])('searches the same address again after %s', (reason) => {
     const fixture = searchWithoutFeed(reason);
     const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
@@ -943,6 +977,9 @@ describe('AddFeedDialogComponent', () => {
     );
     expect(fixture.componentInstance.error()).toContain('valid URL');
     expect(close).not.toHaveBeenCalled();
+
+    fixture.componentInstance.form.setValue({ url: 'https://valid.example' });
+    expect(fixture.componentInstance.error()).toBeNull();
   });
 
   it('offers a Bluesky profile hidden from logged-out readers without a preview, and says why', () => {

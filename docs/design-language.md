@@ -1987,7 +1987,8 @@ The Add a feed dialog blocks its fields with it while it looks for a feed (#3315
 footer stays outside, so Cancel works. A search that ends without a feed answers with
 `<app-no-feed-answer>`, a card in the same dress, in the place of the hint and the tags until the address
 is edited: a `--danger` glyph at `3xl`, a heading and the reason. "Try again" shows only where the same
-address may still answer.
+address may still answer. Editing the address always starts over (#3318): it drops the found cards or the
+answer, abandons a running search and brings Preview back; the picked tags stay.
 
 ---
 
