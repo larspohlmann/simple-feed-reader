@@ -137,7 +137,7 @@ export class EntryListComponent {
   readonly arrivedBatches = input<readonly ReadonlySet<number>[]>([]);
 
   /** How many first pages have landed in the list; each takes its total afresh. */
-  readonly landings = input(0);
+  readonly landings = input.required<number>();
   readonly loading = input.required<boolean>();
   readonly mutating = input(false);
   /** A command of the shell's on the wire, such as saving the search (#1718).

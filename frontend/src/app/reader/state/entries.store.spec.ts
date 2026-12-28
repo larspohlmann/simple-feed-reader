@@ -664,10 +664,8 @@ describe('EntriesStore', () => {
 
     it('is the list from then on, with no list request', () => {
       store.prepend([entry(3)], READ_AT);
-
       const landings = store.landings();
-
-      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT, []);
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT);
 
       expect(listedIds()).toEqual([9, 8]);
       expect(store.arrivedBatches()).toEqual([]);
@@ -691,7 +689,7 @@ describe('EntriesStore', () => {
       store.loadMore();
       const laterPage = ctrl.expectOne((request) => request.params.get('cursor') === 'C1');
 
-      store.replaceWith({ items: [entry(9)], nextCursor: 'C2' }, READ_AT, []);
+      store.replaceWith({ items: [entry(9)], nextCursor: 'C2' }, READ_AT);
 
       expect(laterPage.cancelled).toBe(true);
       expect(store.loadingMore()).toBe(false);
@@ -701,7 +699,7 @@ describe('EntriesStore', () => {
       const stateUrl = 'https://api.test/api/entries/state';
       ctrl.match((request) => request.url === stateUrl);
 
-      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: null }, READ_AT, []);
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: null }, READ_AT);
 
       const asked = ctrl.match((request) => request.url === stateUrl);
       expect(asked.map(({ request }) => request.body)).toEqual([{ ids: [9, 8] }]);

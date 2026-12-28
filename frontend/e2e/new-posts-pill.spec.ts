@@ -118,9 +118,17 @@ const strip = (page: Page) => page.locator('.new-posts');
 const pill = (page: Page) => strip(page).locator('app-new-posts-pill [role="status"]');
 const showButton = (page: Page, name: string) =>
   pill(page).getByRole('button', { name, exact: true });
+const divider = (page: Page) => page.locator('app-list-divider');
 const setTabVisibility = (page: Page, state: DocumentVisibilityState) =>
   page.evaluate(setVisibility, state);
 const tick = (page: Page) => page.clock.runFor(POLL_TICK_MS);
+
+async function expectDividerBetween(page: Page, newId: number, earlierId: number): Promise<void> {
+  await expect(divider(page)).toHaveText('Earlier posts');
+  const { y } = await boxOf(divider(page));
+  expect(y).toBeGreaterThan((await boxOf(row(page, newId))).y);
+  expect(y).toBeLessThan((await boxOf(row(page, earlierId))).y);
+}
 
 /** How many times the browser has asked for the list since the call. */
 function countPageReads(page: Page): () => number {
@@ -155,10 +163,7 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   await showButton(page, '2 new posts').click();
 
   await expect(row(page, 32)).toBeInViewport();
-  const divider = page.locator('app-list-divider');
-  await expect(divider).toHaveText('Earlier posts');
-  expect((await boxOf(divider)).y).toBeGreaterThan((await boxOf(row(page, 31))).y);
-  expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
+  await expectDividerBetween(page, 31, 30);
   expect(pageReads()).toBe(0);
   await expect(pill(page)).toHaveCount(0);
   await expect.poll(() => pageScrollY(page)).toBe(0);
@@ -216,10 +221,7 @@ test("parts the new posts of a network's list from the earlier ones (#3330)", as
 
   await showButton(page, '2 new posts').click();
 
-  const divider = page.locator('app-list-divider');
-  await expect(divider).toHaveText('Earlier posts');
-  expect((await boxOf(divider)).y).toBeGreaterThan((await boxOf(row(page, 31))).y);
-  expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
+  await expectDividerBetween(page, 31, 30);
 });
 
 test('shows a full page of new posts without a request (#3328)', async ({ page }) => {
@@ -235,7 +237,7 @@ test('shows a full page of new posts without a request (#3328)', async ({ page }
 
   await expect(row(page, SHOWN_ENTRIES + PAGE_SIZE)).toBeInViewport();
   await expect(row(page, SHOWN_ENTRIES)).toHaveCount(0);
-  await expect(page.locator('app-list-divider')).toHaveCount(0);
+  await expect(divider(page)).toHaveCount(0);
   expect(pageReads()).toBe(0);
   await expect.poll(() => pageScrollY(page)).toBe(0);
 });

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   Observable,
   Subject,
@@ -9,6 +10,7 @@ import {
   from,
   map,
   of,
+  scan,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -66,17 +68,18 @@ export class EntriesStore {
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
   private readonly batches = accountSignal<readonly ReadonlySet<number>[]>([]);
-  /** The lead ids of each batch of new posts, the latest first (#3300); only those that lead the list stand apart. */
+  /** The lead ids of each batch of new posts, the latest first (#3300). */
   readonly arrivedBatches = this.batches.asReadonly();
   /** Where the first page came from and how long it took; a later page never replaces it. */
   readonly listDebug = accountSignal<ListDebug | null>(null);
   private readonly searchMatches = new MatchedWords();
   readonly matchedWords = this.searchMatches.words;
-  private readonly landingCount = signal(0);
-  /** How many first pages have landed or failed to; unlike `loading`, it also moves when one lands without a load. */
-  readonly landings = this.landingCount.asReadonly();
   private readonly landedLists = new Subject<LandedList>();
   readonly listLanded: Observable<LandedList> = this.landedLists.asObservable();
+  /** How many first pages have landed or failed to; unlike `loading`, it also moves when one lands without a load. */
+  readonly landings = toSignal(this.listLanded.pipe(scan((count) => count + 1, 0)), {
+    initialValue: 0,
+  });
 
   private readonly query = accountSignal<EntryQuery | null>(null);
   /** The list request on the wire, cancelled once a newer load or another account supersedes it: a stale
@@ -115,7 +118,7 @@ export class EntriesStore {
         this.searchMatches.clear();
         this.failure.report(error, () => this.load(query));
         this.loading.set(false);
-        this.announceLanding({ query, page: null });
+        this.landedLists.next({ query, page: null });
       },
     });
   }
@@ -135,12 +138,7 @@ export class EntriesStore {
     this.listDebug.set(page.debug ?? null);
     this.searchMatches.replaceWith(page);
     this.loading.set(false);
-    this.announceLanding({ query, page });
-  }
-
-  private announceLanding(landed: LandedList): void {
-    this.landingCount.update((count) => count + 1);
-    this.landedLists.next(landed);
+    this.landedLists.next({ query, page });
   }
 
   private firstPage(query: EntryQuery): Observable<FirstPage> {
@@ -219,9 +217,8 @@ export class EntriesStore {
     this.loadedAt.set(readAt);
   }
 
-  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again.
-   *  Those of its `arrived` rows that lead it stand apart as a batch. */
-  replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[]): void {
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
+  replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[] = []): void {
     const query = this.query();
     if (query === null) return;
     this.abandonRequests();

@@ -17,7 +17,7 @@ export interface ListSegment {
   readonly key: string;
   readonly divider: DividerBlock | null;
   readonly items: ListItem[];
-  /** Put above the loaded list since: none of it may be folded away. */
+  /** New posts that lead the list: none of them may be folded away. */
   readonly arrived: boolean;
 }
 
@@ -28,7 +28,7 @@ export interface SegmentMarks {
   readonly arrivedBatches: readonly ReadonlySet<number>[];
 }
 
-/** Each batch put above the loaded list (#3300), then the loaded list's own segments. */
+/** The rows of each batch of new posts that lead the list (#3300), then the segments of the rest. */
 export function segmentList(items: ListItem[], marks: SegmentMarks): ListSegment[] {
   const arrived: ListSegment[] = [];
   let rest = items;

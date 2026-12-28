@@ -139,7 +139,7 @@ export class NewPostsWatch {
     if (fresh === null) return;
     const { entries } = this.list;
     const waiting = this.waitingRows();
-    if (this.pending()?.more) entries.replaceWith(fresh.page, fresh.readAt, []);
+    if (this.pending()?.more) entries.replaceWith(fresh.page, fresh.readAt);
     else if (this.listsNetworkPosts()) entries.replaceWith(fresh.page, fresh.readAt, waiting);
     else entries.prepend(waiting, fresh.readAt);
   }

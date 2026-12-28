@@ -141,6 +141,7 @@ function mountAnother(over: Record<string, unknown> = {}): ComponentFixture<Entr
   const inputs = {
     title: 'All items',
     items: [entry(1), entry(2)],
+    landings: 0,
     loading: false,
     loadingMore: false,
     error: null,
