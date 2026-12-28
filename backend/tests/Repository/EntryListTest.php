@@ -739,11 +739,11 @@ final class EntryListTest extends DbTestCase
         $firstPage = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
         self::assertSame(['network-liked', 'upvoted'], $this->guids($firstPage));
         $secondPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $firstPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($firstPage[1]), limit: 2),
         );
         self::assertSame(['locally-liked', 'liked-elsewhere'], $this->guids($secondPage));
         $lastPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $secondPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($secondPage[1]), limit: 2),
         );
         self::assertSame([], $lastPage);
         self::assertSame(4, $this->repository()->countLikedForUser($userId));
@@ -797,7 +797,7 @@ final class EntryListTest extends DbTestCase
 
         $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
         $page2 = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $page1[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($page1[1]), limit: 2),
         );
 
         self::assertSame(['third', 'second'], $this->guids($page1));
@@ -970,6 +970,11 @@ final class EntryListTest extends DbTestCase
             $score,
             new \DateTimeImmutable($votedAt),
         );
+    }
+
+    private function cursorAfterLike(EntryListRow $row): EntryCursor
+    {
+        return $this->cursorAfterIn(EntryListSort::LikedAt, $row);
     }
 
     private function cursorAfterIn(EntryListSort $sort, EntryListRow $row): EntryCursor
