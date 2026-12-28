@@ -33,6 +33,21 @@ final class SummaryCompletionRequestFactoryTest extends TestCase
         self::assertSame("Title: Die Schlagzeile\n\nDer Text des Artikels.", $request->messages[1]['content']);
     }
 
+    public function testAsksForTheWholeArticleWithItsMostImportantPointFirst(): void
+    {
+        $instructions = $this->create(null, 'Text.')->messages[0]['content'];
+
+        self::assertStringContainsString('Its first sentence gives the most important point;', $instructions);
+        self::assertStringContainsString(
+            'the other sentences give what the middle and the end of the article add to it.',
+            $instructions,
+        );
+        self::assertStringContainsString(
+            'Where a later passage says more about something than an earlier one, follow the later passage.',
+            $instructions,
+        );
+    }
+
     public function testAnUnknownLanguageFollowsTheArticle(): void
     {
         $request = $this->create(null, 'Text.');
