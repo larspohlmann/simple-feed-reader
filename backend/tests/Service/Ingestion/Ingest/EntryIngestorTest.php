@@ -30,6 +30,7 @@ use App\Service\Ingestion\Parser\Model\VisualMediaKind;
 use App\Service\Outbound\Image\Model\DeclaredImageModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryIngestors;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 
 final class EntryIngestorTest extends DbTestCase
@@ -557,6 +558,60 @@ final class EntryIngestorTest extends DbTestCase
         foreach ($entries as $entry) {
             self::assertSame($fetchedAt->getTimestamp(), $entry->getCreatedAt()->getTimestamp());
         }
+    }
+
+    /** @param array<string, ?string> $publishedAtByGuid in document order */
+    #[DataProvider('batchesInDocumentOrder')]
+    public function testABatchListsItsNewestEntryFirst(array $publishedAtByGuid, string $listed): void
+    {
+        $feed = $this->feed();
+        $parsed = new ParsedFeedModel(null, null, null, null, array_map(
+            static fn (string $guid, ?string $publishedAt): ParsedEntryModel => new ParsedEntryModel(
+                guid: $guid,
+                url: 'https://example.com/' . $guid,
+                headline: Headline::fromFeed($guid),
+                author: null,
+                summary: null,
+                contentHtml: '<p>body</p>',
+                publishedAt: $publishedAt === null ? null : new \DateTimeImmutable($publishedAt),
+            ),
+            array_keys($publishedAtByGuid),
+            array_values($publishedAtByGuid),
+        ));
+
+        $this->ingestor->ingest($feed, $parsed, new FeedIngestContext(
+            new \DateTimeImmutable('2026-08-14 12:00:00'),
+            new \DateTimeImmutable('2026-08-14 06:00:00'),
+        ));
+        $this->entityManager->flush();
+
+        $entries = $this->entityManager->getRepository(Entry::class)
+            ->findBy(['feed' => $feed], ['dates.effectiveDate' => 'DESC', 'id' => 'DESC']);
+        self::assertSame(
+            $listed,
+            implode(' ', array_map(static fn (Entry $entry): string => $entry->getGuid(), $entries)),
+        );
+    }
+
+    /** @return iterable<string, array{array<string, ?string>, string}> */
+    public static function batchesInDocumentOrder(): iterable
+    {
+        yield 'newest first, as most feeds are' => [
+            ['ten' => '2026-08-14 10:00:00', 'nine' => '2026-08-14 09:00:00', 'eight' => '2026-08-14 08:00:00'],
+            'ten nine eight',
+        ];
+        yield 'oldest first' => [
+            ['eight' => '2026-08-14 08:00:00', 'nine' => '2026-08-14 09:00:00', 'ten' => '2026-08-14 10:00:00'],
+            'ten nine eight',
+        ];
+        yield 'equal dates keep the order of the document' => [
+            ['first' => '2026-08-14 10:00:00', 'second' => '2026-08-14 10:00:00', 'eleven' => '2026-08-14 11:00:00'],
+            'eleven first second',
+        ];
+        yield 'an undated entry counts as published at the fetch' => [
+            ['ten' => '2026-08-14 10:00:00', 'undated' => null, 'eight' => '2026-08-14 08:00:00', 'also' => null],
+            'undated also ten eight',
+        ];
     }
 
     public function testIngestsNewEntriesSanitizedAndDeduped(): void

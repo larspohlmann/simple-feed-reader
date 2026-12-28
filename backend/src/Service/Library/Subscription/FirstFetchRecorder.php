@@ -75,7 +75,7 @@ final readonly class FirstFetchRecorder
 
     /**
      * The newest FIRST_FETCH_MAX_ENTRIES entries, newest publication first and a null date last; usort is stable, so
-     * ties keep the feed's order. Sorted even under the cap: EntryIngestor persists in array order.
+     * ties keep the feed's order.
      */
     private function newest(ParsedFeedModel $document): ParsedFeedModel
     {

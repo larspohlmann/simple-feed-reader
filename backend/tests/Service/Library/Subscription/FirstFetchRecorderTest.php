@@ -153,21 +153,20 @@ final class FirstFetchRecorderTest extends DbTestCase
         self::assertNotNull($this->findByGuid($feed, 'guid-249'));
     }
 
-    /** Far under the cap and still newest first: fails if newest() ever skips the sort for a small feed. */
-    public function testASmallFeedIsStillSortedNewestFirst(): void
+    public function testASmallFeedStoresItsNewestEntryLast(): void
     {
         $feed = $this->feed();
         $discovered = $this->discovered($feed, [
-            $this->parsedEntry('older', new \DateTimeImmutable('2020-01-01 00:00:00')),
             $this->parsedEntry('newer', new \DateTimeImmutable('2021-01-01 00:00:00')),
+            $this->parsedEntry('older', new \DateTimeImmutable('2020-01-01 00:00:00')),
         ]);
 
         $this->recordFirstFetch($feed, $discovered);
 
-        self::assertSame(['newer', 'older'], $this->guidsByInsertionOrder($feed));
+        self::assertSame(['older', 'newer'], $this->guidsByInsertionOrder($feed));
     }
 
-    /** Entries sharing a publication date keep the feed's own order, as a batch-publishing source expects. */
+    /** Stored last to first, so a list, highest id first, shows them in the feed's own order. */
     public function testTiedPublicationDatesKeepTheFeedsOwnOrder(): void
     {
         $feed = $this->feed();
@@ -179,7 +178,7 @@ final class FirstFetchRecorderTest extends DbTestCase
 
         $this->recordFirstFetch($feed, $discovered);
 
-        self::assertSame(['b', 'a'], $this->guidsByInsertionOrder($feed));
+        self::assertSame(['a', 'b'], $this->guidsByInsertionOrder($feed));
     }
 
     public function testExactlyTwoHundredEntriesAreAllStored(): void

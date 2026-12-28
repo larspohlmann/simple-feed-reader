@@ -62,10 +62,10 @@ final readonly class EntryIngestor
             $deduplicator->remember($candidate->guidHash, $candidate->urlHash);
 
             $entry = $this->entryFactory->create($feed, $candidate, $context);
-            $this->entityManager->persist($entry);
             $created[] = $entry;
             $newPairs[] = [$entry, $candidate->parsed];
         }
+        $this->persistOldestFirst($created);
 
         $this->categoryWriter->attachCategories(array_map(
             static fn (array $pair): array => [$pair[0], $pair[1]->categories],
@@ -76,6 +76,27 @@ final readonly class EntryIngestor
         $this->lemmyPostWriter->attach($newPairs);
 
         return $created;
+    }
+
+    /**
+     * Entries of one fetch share their effective date, so lists fall back to the id, highest first (#3324).
+     *
+     * @param list<Entry> $created in document order, which entries of one date keep in the list
+     */
+    private function persistOldestFirst(array $created): void
+    {
+        $oldestFirst = array_reverse($created);
+        usort($oldestFirst, static fn (Entry $left, Entry $right): int
+            => self::publishedOrFetchedAt($left) <=> self::publishedOrFetchedAt($right));
+
+        foreach ($oldestFirst as $entry) {
+            $this->entityManager->persist($entry);
+        }
+    }
+
+    private static function publishedOrFetchedAt(Entry $entry): \DateTimeImmutable
+    {
+        return $entry->getPublishedAt() ?? $entry->getCreatedAt();
     }
 
     private function incoming(Feed $feed, ParsedEntryModel $entry): IncomingEntryModel
