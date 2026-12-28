@@ -8,6 +8,7 @@ import { SubscriptionDto, TagDto } from '../../reader/models';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { INCLUDED_EVERYWHERE } from '../../reader/tag-inclusion';
+import { SocialFeedRefDto } from '../../reader/social-feed';
 
 const tag = (id: number, name: string, position: number): TagDto => ({
   id,
@@ -53,8 +54,15 @@ describe('OrganiseStore', () => {
     sub(13, 'Untagged feed'),
   ];
 
-  function make(subscriptions: SubscriptionDto[] = SUBS, tags: TagDto[] = TAGS): OrganiseStore {
+  function make(
+    subscriptions: SubscriptionDto[] = SUBS,
+    tags: TagDto[] = TAGS,
+    remembered: GroupKey[] = [],
+  ): OrganiseStore {
     localStorage.clear();
+    if (remembered.length > 0) {
+      localStorage.setItem('sfr.organise.expanded', JSON.stringify(remembered));
+    }
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -528,5 +536,133 @@ describe('OrganiseStore', () => {
     expect([...store.selectedIds()].sort()).toEqual([10, 12]);
     expect(store.selectedCount()).toBe(2);
     expect(store.hiddenSelectedCount()).toBe(0);
+  });
+
+  describe('network groups', () => {
+    const social = (subscription: SubscriptionDto, ref: SocialFeedRefDto): SubscriptionDto => ({
+      ...subscription,
+      social: ref,
+    });
+    const HOME = social(sub(20, 'Home'), { network: 'bluesky', kind: 'home', accountId: 1 });
+    const PROFILE = social(sub(21, 'Ada'), {
+      network: 'bluesky',
+      kind: 'profile',
+      accountId: null,
+    });
+    const TAGGED_PROFILE = social(sub(22, 'Grace', { tagIds: [1] }), {
+      network: 'bluesky',
+      kind: 'profile',
+      accountId: null,
+    });
+    const WITH_NETWORKS = [...SUBS, HOME, PROFILE];
+
+    const groupOf = (store: OrganiseStore, key: GroupKey) =>
+      store.groups().find((group) => group.key === key)!;
+    const ids = (subscriptions: readonly SubscriptionDto[]) =>
+      subscriptions.map((subscription) => subscription.id);
+
+    it('puts the networks between the tags and untagged', () => {
+      const store = make(WITH_NETWORKS);
+
+      expect(store.groups().map((group) => group.key)).toEqual([
+        1,
+        2,
+        'bluesky',
+        'bluesky/profile',
+        'untagged',
+      ]);
+      expect(ids(groupOf(store, 'untagged').subscriptions)).toEqual([13]);
+    });
+
+    it('shows a tagged network feed under its tag and in its network', () => {
+      const store = make([...SUBS, TAGGED_PROFILE]);
+
+      expect(ids(groupOf(store, 1).subscriptions)).toContain(22);
+      expect(ids(groupOf(store, 'bluesky/profile').subscriptions)).toEqual([22]);
+    });
+
+    it('nests the feed kinds under their network in the group tree', () => {
+      const store = make(WITH_NETWORKS, []);
+
+      expect(store.groupTree().map(shape)).toEqual([
+        ['bluesky', [['bluesky/profile', []]]],
+        ['untagged', []],
+      ]);
+      expect(groupOf(store, 'bluesky/profile').depth).toBe(1);
+    });
+
+    it('counts and selects every feed of a network from its head', () => {
+      const store = make(WITH_NETWORKS);
+      const bluesky = () => groupOf(store, 'bluesky');
+
+      expect(bluesky().totalCount).toBe(2);
+
+      store.toggleFeed(PROFILE.id);
+      expect(store.groupState(bluesky())).toBe('some');
+      store.toggleFeed(HOME.id);
+      expect(store.groupState(bluesky())).toBe('all');
+
+      store.clearSelection();
+      store.setGroupSelected(bluesky(), true);
+      expect([...store.selectedIds()].sort()).toEqual([20, 21]);
+    });
+
+    it('keeps a network that matches a filter only in a subgroup', () => {
+      const store = make(WITH_NETWORKS);
+
+      store.titleFilter.set('Ada');
+
+      expect(store.groups().map((group) => group.key)).toEqual(['bluesky', 'bluesky/profile']);
+      expect(groupOf(store, 'bluesky').totalCount).toBe(2);
+    });
+
+    it('filters by network', () => {
+      const store = make([...WITH_NETWORKS, TAGGED_PROFILE]);
+
+      store.tagFilter.set(new Set(['bluesky']));
+      expect(ids(store.listRows()).sort()).toEqual([20, 21, 22]);
+
+      store.tagFilter.set(new Set(['untagged']));
+      expect(ids(store.listRows())).toEqual([13]);
+    });
+
+    it('offers the networks that hold a feed', () => {
+      const store = make(WITH_NETWORKS);
+
+      expect(store.networks()).toEqual(['bluesky']);
+
+      store.titleFilter.set('heise');
+      expect(store.networks()).toEqual(['bluesky']);
+    });
+
+    it('keeps a ticked network offered when its last feed goes', () => {
+      const { store, subsSignal } = makeWithMutableSubscriptions(WITH_NETWORKS);
+      store.tagFilter.set(new Set(['bluesky']));
+
+      subsSignal.set(SUBS);
+      expect(store.networks()).toEqual(['bluesky']);
+
+      store.tagFilter.set(new Set());
+      expect(store.networks()).toEqual([]);
+    });
+
+    it('opens and closes the networks with everything else', () => {
+      const store = make(WITH_NETWORKS);
+
+      store.expandAll();
+      expect(store.isExpanded('bluesky')).toBe(true);
+      expect(store.isExpanded('bluesky/profile')).toBe(true);
+      expect(store.allExpanded()).toBe(true);
+
+      store.collapseAll();
+      expect(store.isExpanded('bluesky/profile')).toBe(false);
+    });
+
+    it('still opens the tags remembered before networks had groups', () => {
+      const store = make(WITH_NETWORKS, TAGS, [1]);
+
+      expect(store.isExpanded(1)).toBe(true);
+      expect(store.isExpanded('bluesky')).toBe(false);
+    });
   });
 });

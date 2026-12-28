@@ -351,6 +351,57 @@ describe('OrganiseSectionComponent', () => {
     expect(store.filteredSubscriptions().map((subscription) => subscription.id)).toEqual([11]);
   });
 
+  it('lists the networks in the tags filter, after untagged and before the tags', async () => {
+    const lemmy = makeSubscription({
+      id: 20,
+      social: { network: 'lemmy', kind: 'profile', accountId: null },
+    });
+    const bluesky = makeSubscription({
+      id: 21,
+      social: { network: 'bluesky', kind: 'profile', accountId: null },
+    });
+    const { store } = await renderWithMocks([...SUBS, lemmy, bluesky]);
+    fixture.debugElement.query(By.css('[data-test="tag-filter"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const labels = fixture.debugElement.queryAll(By.css('.filtering .pop label'));
+    expect(labels.map((label) => label.nativeElement.textContent.trim())).toEqual([
+      'Untagged',
+      'Bluesky',
+      'Lemmy',
+      'Tech',
+    ]);
+
+    labels[1].nativeElement.querySelector('input').click();
+
+    expect(store.tagFilter()).toEqual(new Set(['bluesky']));
+  });
+
+  const panels = () => fixture.debugElement.queryAll(By.directive(OrganiseTagGroupComponent));
+  const shownGroupKeys = () =>
+    panels().map((panel) => (panel.componentInstance as OrganiseTagGroupComponent).group().key);
+
+  it('shows the subgroups of a network only while the network is open', async () => {
+    const search = makeSubscription({
+      id: 20,
+      social: { network: 'bluesky', kind: 'search', accountId: 1, query: 'a' },
+    });
+    const { store } = await renderWithMocks([...SUBS, search]);
+
+    expect(shownGroupKeys()).toEqual([TECH.id, 'bluesky', 'untagged']);
+
+    store.toggleGroup('bluesky');
+    fixture.detectChanges();
+
+    expect(shownGroupKeys()).toEqual([TECH.id, 'bluesky', 'bluesky/search', 'untagged']);
+  });
+
+  it('shows a child tag under a closed tag', async () => {
+    await renderWithMocks(SUBS, [TECH, { ...WORLD, parentId: TECH.id }]);
+
+    expect(shownGroupKeys()).toEqual([TECH.id, WORLD.id, 'untagged']);
+  });
+
   // Selection and filtering are separate state on the store; a bulk write must
   // reach every SELECTED feed, including one the current filter hides. Acting
   // on filteredSubscriptions()/visibleIds() instead would silently drop it.
@@ -635,7 +686,6 @@ describe('OrganiseSectionComponent', () => {
   describe('tag drag (#1708, #1765)', () => {
     // Tree top at 100; header rows 40 tall at 100 + index * 100 in screen order; a panel's foot 80 below its top.
     const TREE_TOP = 100;
-    const panels = () => fixture.debugElement.queryAll(By.directive(OrganiseTagGroupComponent));
 
     /** CDK lifts the dragged `.head` to the page top before `started`, so only its drop wrapper keeps the slot. */
     function mockScreenLayout(): void {

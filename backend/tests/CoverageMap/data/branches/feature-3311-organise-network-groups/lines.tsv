@@ -1,0 +1,32 @@
+src/Dto/Subscription/MoveFeedToTagRequest.php	9314cafcd9ea31f8161d74474ec386cdf89a4b95
+	__construct()	17-25
+	toMove()	27-30
+	tests/Controller/Api/MoveFeedToTagTest.php	25,29
+	tests/Dto/Subscription/MoveFeedToTagRequestTest.php	25,29
+src/Service/Library/Subscription/FeedTagMove.php	989ae74dbc1205e21c8771cf6015bbd63e89174b
+	__construct()	24-29
+	move()	31-55
+	placeInTag()	67-76
+	placeInUntaggedList()	78-86
+	requireOwnedTagIfSet()	57-65
+	spliceIn()	153-159
+	tagFeedsExcept()	94-106
+	tagJoin()	132-140
+	untaggedFeedsExcept()	114-130
+	tests/Controller/Api/EntryControllerTest.php	29
+	tests/Controller/Api/EntryControllerThreadTest.php	29
+	tests/Controller/Api/EntryListCacheTest.php	29
+	tests/Controller/Api/ListCacheWriteEffectsTest.php	29
+	tests/Controller/Api/MoveFeedToTagTest.php	29,34,38-40,42-43,46-47,49,59,63-64,69-71,73-74,96-103,105,134-136,155-156,158
+	tests/Controller/Api/PrivateFeedUrlRefusalTest.php	29
+	tests/Controller/Api/ReorderTest.php	29
+	tests/Controller/Api/SidebarCountsIsolationTest.php	29
+	tests/Controller/Api/SubscriptionBulkTest.php	29
+	tests/Controller/Api/SubscriptionControllerTest.php	29
+	tests/Controller/Api/SubscriptionHiddenProfileTest.php	29
+	tests/Controller/Api/SubscriptionLanguageTest.php	29
+	tests/Controller/Api/SubscriptionSocialListTest.php	29
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	29
+	tests/EventListener/ListCacheInvalidationListenerTest.php	29
+	tests/Service/Library/Subscription/FeedTagMoveTest.php	29,34-35,38-40,42-43,46-47,49,52-53,59-60,63-64,69-71,73-74,80-81,83-84,96-103,105,116-127,129,134-136,155-156,158
+	tests/Service/Library/Subscription/SubscriptionEditorTest.php	29,34,38-40,42-43,46-47,49,59,63-64,69-71,73-74,96-103,105,134-136,155-156,158

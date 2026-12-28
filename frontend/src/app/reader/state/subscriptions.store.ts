@@ -12,7 +12,7 @@ import { SubscriptionFlags } from '../subscription-bulk';
 import { StaleGatedLoad } from './stale-gated-load';
 import { LocalEdits } from './local-edits';
 import { SubscriptionRows } from './subscription-rows';
-import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
+import { buildSocialSections, isEmptySavedFeed } from './social-sections';
 import { hasSubscriptionBadge, rowsCountedBy, unreadTotalsWithListRead } from './list-read-badges';
 import { MarkReadTarget } from '../query/mark-read-target';
 import {
@@ -28,7 +28,7 @@ import {
   tagNodesById,
   taggedSubscriptions,
   totalEntryCount,
-  untaggedSubscriptions,
+  untaggedOutsideNetworks,
 } from './subscription-derivations';
 import {
   NO_UNREAD_TOTALS,
@@ -81,10 +81,8 @@ export class SubscriptionsStore {
   readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));
   /** Social feeds live in their network's section, and an empty saved feed shows nowhere. */
   readonly untagged = computed(() =>
-    untaggedSubscriptions(
-      this.subscriptions().filter(
-        (subscription) => !isSocialFeed(subscription) && !isEmptySavedFeed(subscription),
-      ),
+    untaggedOutsideNetworks(
+      this.subscriptions().filter((subscription) => !isEmptySavedFeed(subscription)),
     ),
   );
   /** Each sidebar section's own list: what its header counts and its combined view holds. */

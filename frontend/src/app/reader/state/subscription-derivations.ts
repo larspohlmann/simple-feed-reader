@@ -1,5 +1,5 @@
 import { SubscriptionDto, TagDto } from '../models';
-import { isSavedArticlesFeed } from './social-sections';
+import { isSavedArticlesFeed, networkOf } from './social-sections';
 import { tagsById, withAncestors } from './tag-ancestry';
 import { VisibilitySwitches, isVisibleIn } from './visibility';
 
@@ -227,6 +227,14 @@ export function untaggedSubscriptions(subscriptions: SubscriptionDto[]): Subscri
     );
 }
 
+export function untaggedOutsideNetworks(
+  subscriptions: readonly SubscriptionDto[],
+): SubscriptionDto[] {
+  return untaggedSubscriptions(
+    subscriptions.filter((subscription) => networkOf(subscription) === null),
+  );
+}
+
 /** All-items list total: a feed All items leaves out, by its own flag, a tag or its network, contributes nothing. */
 export function sumEntries(
   subscriptions: readonly SubscriptionDto[],
@@ -239,11 +247,20 @@ export function sumEntries(
   );
 }
 
+function hasSavedPinned(untagged: readonly SubscriptionDto[]): boolean {
+  return untagged.length > 0 && isSavedArticlesFeed(untagged[0]);
+}
+
 export function keepsSavedFirst(
   untagged: readonly SubscriptionDto[],
   moving: SubscriptionDto,
   index: number,
 ): boolean {
-  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return true;
+  if (!hasSavedPinned(untagged)) return true;
   return isSavedArticlesFeed(moving) === (index === 0);
+}
+
+/** The position a move to Untagged sends for a drop at `index`: the server counts below the pin. */
+export function untaggedDropPosition(untagged: readonly SubscriptionDto[], index: number): number {
+  return hasSavedPinned(untagged) ? Math.max(0, index - 1) : index;
 }

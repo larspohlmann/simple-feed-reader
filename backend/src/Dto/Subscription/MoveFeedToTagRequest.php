@@ -10,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * A drag of one feed between the sidebar's lists: out of {@see $fromTagId} and
  * into {@see $toTagId} at {@see $position}. A null tag id is the untagged
- * "Feeds" list; a null position appends.
+ * "Feeds" list, whose positions count below the pinned Saved articles; a null position appends.
  */
 final readonly class MoveFeedToTagRequest
 {

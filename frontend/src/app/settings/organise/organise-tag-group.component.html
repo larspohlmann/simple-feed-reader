@@ -23,7 +23,7 @@
         class="chev"
         data-test="toggle"
         [attr.aria-expanded]="expanded()"
-        [attr.aria-label]="'settings.organise.toggleGroup' | transloco: { name: label() }"
+        [attr.aria-label]="'settings.organise.toggleGroup' | transloco: { name: controlsName() }"
         (click)="toggle()"
       >
         <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="sm" />
@@ -35,11 +35,17 @@
         data-test="group-select"
         [checked]="state() === 'all'"
         [indeterminate]="state() === 'some'"
-        [attr.aria-label]="'settings.organise.selectGroup' | transloco: { name: label() }"
+        [attr.aria-label]="'settings.organise.selectGroup' | transloco: { name: controlsName() }"
         (change)="onGroupSelect($any($event.target).checked)"
       />
 
-      @if (group().tag; as tag) {
+      @if (group().network; as network) {
+        @if (network.feedKind; as feedKind) {
+          <app-icon [name]="feedKindDescriptors[feedKind].glyph" size="sm" />
+        } @else {
+          <app-network-logo [network]="network.name" />
+        }
+      } @else if (group().tag; as tag) {
         <app-tag-glyph [name]="tag.icon" [color]="tag.color" size="sm" />
       } @else {
         <app-icon name="inbox" size="sm" />
@@ -54,26 +60,28 @@
       }}</span>
 
       <span class="acts">
-        <button
-          type="button"
-          appIconButton
-          data-test="tag-up"
-          [disabled]="!canMoveTagUp()"
-          [attr.aria-label]="'settings.organise.moveUp' | transloco"
-          (click)="moveTagUp.emit()"
-        >
-          <app-icon name="arrow_upward" size="sm" />
-        </button>
-        <button
-          type="button"
-          appIconButton
-          data-test="tag-down"
-          [disabled]="!canMoveTagDown()"
-          [attr.aria-label]="'settings.organise.moveDown' | transloco"
-          (click)="moveTagDown.emit()"
-        >
-          <app-icon name="arrow_downward" size="sm" />
-        </button>
+        @if (hasOwnOrder()) {
+          <button
+            type="button"
+            appIconButton
+            data-test="tag-up"
+            [disabled]="!canMoveTagUp()"
+            [attr.aria-label]="'settings.organise.moveUp' | transloco"
+            (click)="moveTagUp.emit()"
+          >
+            <app-icon name="arrow_upward" size="sm" />
+          </button>
+          <button
+            type="button"
+            appIconButton
+            data-test="tag-down"
+            [disabled]="!canMoveTagDown()"
+            [attr.aria-label]="'settings.organise.moveDown' | transloco"
+            (click)="moveTagDown.emit()"
+          >
+            <app-icon name="arrow_downward" size="sm" />
+          </button>
+        }
         @if (group().tag; as tag) {
           <button
             type="button"
@@ -99,11 +107,12 @@
 
   <ng-content />
 
-  @if (expanded()) {
+  @if (expanded() && (group().subscriptions.length > 0 || group().members.length === 0)) {
     <div
       class="feeds"
       cdkDropList
       [cdkDropListData]="group()"
+      [cdkDropListSortingDisabled]="!hasOwnOrder()"
       [cdkDropListEnterPredicate]="acceptsFeeds"
       [cdkDropListSortPredicate]="allowsSortAt"
       (cdkDropListDropped)="onFeedDropped($event)"
@@ -113,7 +122,7 @@
           <app-organise-feed-row
             [subscription]="s"
             [sortable]="!dragDisabled()"
-            [reorderable]="!store.filterActive()"
+            [reorderable]="hasOwnOrder() && !store.filterActive()"
             [hideTagId]="group().tag?.id ?? null"
             [attr.data-test]="dragDisabled() ? 'arrows-only' : null"
             [selected]="store.selectedIds().has(s.id)"
@@ -127,7 +136,7 @@
           />
         </div>
       }
-      @if (group().subscriptions.length === 0) {
+      @if (group().members.length === 0) {
         <p class="empty">{{ 'settings.organise.groupEmpty' | transloco }}</p>
       }
     </div>

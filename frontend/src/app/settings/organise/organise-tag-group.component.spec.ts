@@ -71,26 +71,79 @@ const feed = (id: number, title: string, tagIds: number[]): SubscriptionDto =>
 const SUB_A = feed(10, 'taz', [TECH.id]);
 const SUB_B = feed(11, 'heise', [TECH.id]);
 const SUB_WITH_TWO_TAGS = feed(12, 'netzpolitik', [TECH.id, OTHER_TAG.id]);
+const BLUESKY_HOME = makeSubscription({
+  id: 20,
+  feedId: 20,
+  title: 'Home',
+  social: { network: 'bluesky', kind: 'home', accountId: 1 },
+});
+const BLUESKY_SAVED = makeNetworkSavedFeed('bluesky', { id: 21, feedId: 21 });
+const BLUESKY_SEARCH = makeSubscription({
+  id: 22,
+  feedId: 22,
+  title: 'climate',
+  social: { network: 'bluesky', kind: 'search', accountId: 1, query: 'climate' },
+});
 
 const GROUP: OrganiseGroup = {
   key: TECH.id,
   tag: TECH,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [SUB_A, SUB_B],
+  members: [SUB_A, SUB_B],
   totalCount: 2,
 };
 const UNTAGGED_GROUP: OrganiseGroup = {
   key: 'untagged',
   tag: null,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [SUB_A, SUB_B],
+  members: [SUB_A, SUB_B],
   totalCount: 2,
 };
 const THIRD_GROUP: OrganiseGroup = {
   key: THIRD_TAG.id,
   tag: THIRD_TAG,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [],
+  members: [],
+  totalCount: 0,
+};
+
+const BLUESKY_GROUP: OrganiseGroup = {
+  key: 'bluesky',
+  tag: null,
+  network: { name: 'bluesky', feedKind: null },
+  parentKey: null,
+  depth: 0,
+  subscriptions: [BLUESKY_HOME, BLUESKY_SAVED],
+  members: [BLUESKY_HOME, BLUESKY_SAVED, BLUESKY_SEARCH],
+  totalCount: 3,
+};
+const BLUESKY_SEARCHES_GROUP: OrganiseGroup = {
+  key: 'bluesky/search',
+  tag: null,
+  network: { name: 'bluesky', feedKind: 'search' },
+  parentKey: 'bluesky',
+  depth: 1,
+  subscriptions: [BLUESKY_SEARCH],
+  members: [BLUESKY_SEARCH],
+  totalCount: 1,
+};
+const LEMMY_COMMUNITIES_GROUP: OrganiseGroup = {
+  key: 'lemmy/profile',
+  tag: null,
+  network: { name: 'lemmy', feedKind: 'profile' },
+  parentKey: 'lemmy',
+  depth: 1,
+  subscriptions: [],
+  members: [],
   totalCount: 0,
 };
 
@@ -394,6 +447,123 @@ describe('OrganiseTagGroupComponent', () => {
       }
       expect(listsOf()).toHaveLength(2);
     });
+
+    it('keeps a network feed out of untagged', async () => {
+      await render(UNTAGGED_GROUP);
+
+      for (const list of listsOf()) {
+        expect(list.enterPredicate({ data: BLUESKY_HOME } as CdkDrag, list)).toBe(false);
+        expect(list.enterPredicate({ data: SUB_A } as CdkDrag, list)).toBe(true);
+      }
+    });
+
+    it('tags a network feed dropped on a tag and takes no tag from it', async () => {
+      const { manage, component } = await render(THIRD_GROUP);
+
+      component.onFeedDropped({
+        previousContainer: { data: BLUESKY_GROUP },
+        container: { data: THIRD_GROUP },
+        item: { data: BLUESKY_HOME },
+        previousIndex: 0,
+        currentIndex: 0,
+      } as never);
+
+      expect(manage.moveFeedToTag).toHaveBeenCalledWith(BLUESKY_HOME, {
+        fromTagId: null,
+        toTagId: 6,
+        position: 0,
+      });
+    });
+  });
+
+  describe('network groups', () => {
+    const query = (selector: string) => fixture.debugElement.query(By.css(selector));
+    const rows = () =>
+      fixture.debugElement
+        .queryAll(By.directive(OrganiseFeedRowComponent))
+        .map((row) => row.componentInstance as OrganiseFeedRowComponent);
+
+    it('leads a network with its logo and name, a feed kind with its glyph', async () => {
+      await render(BLUESKY_GROUP);
+      expect(query('.name').nativeElement.textContent).toBe('Bluesky');
+      expect(query('.head app-network-logo')).not.toBeNull();
+
+      await render(LEMMY_COMMUNITIES_GROUP);
+      expect(query('.name').nativeElement.textContent).toBe('Communities');
+      expect(query('.head app-network-logo')).toBeNull();
+      expect(query('.head > app-icon').componentInstance.name()).toBe('group');
+    });
+
+    it("names the network in a feed kind's controls", async () => {
+      await render(BLUESKY_SEARCHES_GROUP);
+
+      expect(query('[data-test="toggle"]').nativeElement.getAttribute('aria-label')).toBe(
+        'Show or hide Bluesky – Searches',
+      );
+      expect(query('[data-test="group-select"]').nativeElement.getAttribute('aria-label')).toBe(
+        'Select every feed in Bluesky – Searches',
+      );
+    });
+
+    it('shows no arrows on the head or the rows', async () => {
+      await render(BLUESKY_GROUP);
+
+      expect(query('[data-test="tag-up"]')).toBeNull();
+      expect(query('[data-test="tag-down"]')).toBeNull();
+      expect(rows().map((row) => [row.reorderable(), row.sortable()])).toEqual([
+        [false, true],
+        [false, true],
+      ]);
+    });
+
+    it('keeps the order of its rows, which a tag group lets drag change', async () => {
+      const sortingDisabled = () => query('.feeds').injector.get(CdkDropList).sortingDisabled;
+
+      await render(BLUESKY_GROUP);
+      expect(sortingDisabled()).toBe(true);
+
+      await render(GROUP);
+      expect(sortingDisabled()).toBe(false);
+    });
+
+    it('takes no feed', async () => {
+      await render(BLUESKY_GROUP);
+      const lists = fixture.debugElement
+        .queryAll(By.directive(CdkDropList))
+        .map((list) => list.injector.get(CdkDropList));
+
+      expect(lists).toHaveLength(2);
+      for (const list of lists) {
+        expect(list.enterPredicate({ data: SUB_A } as CdkDrag, list)).toBe(false);
+        expect(list.enterPredicate({ data: BLUESKY_HOME } as CdkDrag, list)).toBe(false);
+      }
+    });
+
+    it('writes nothing when a row is dropped in its own list or told to move', async () => {
+      const { manage, component } = await render(BLUESKY_GROUP);
+      const container = { data: BLUESKY_GROUP };
+
+      component.onFeedDropped({
+        previousContainer: container,
+        container,
+        item: { data: BLUESKY_HOME },
+        previousIndex: 0,
+        currentIndex: 1,
+      } as never);
+      fixture.debugElement
+        .query(By.directive(OrganiseFeedRowComponent))
+        .componentInstance.moveDown.emit();
+
+      expect(manage.reorderUntagged).not.toHaveBeenCalled();
+      expect(manage.reorderTagFeeds).not.toHaveBeenCalled();
+      expect(manage.moveFeedToTag).not.toHaveBeenCalled();
+    });
+
+    it('shows no empty note while its feeds are all in subgroups', async () => {
+      await render({ ...BLUESKY_GROUP, subscriptions: [], members: [BLUESKY_SEARCH] });
+
+      expect(query('.feeds')).toBeNull();
+    });
   });
 
   describe('saved articles pinned first', () => {
@@ -401,8 +571,11 @@ describe('OrganiseTagGroupComponent', () => {
     const groupOf = (tag: TagDto | null): OrganiseGroup => ({
       key: tag?.id ?? 'untagged',
       tag,
+      network: null,
+      parentKey: null,
       depth: 0,
       subscriptions: [SAVED, SUB_A, SUB_B],
+      members: [SAVED, SUB_A, SUB_B],
       totalCount: 3,
     });
     const arrows = () =>
@@ -422,18 +595,6 @@ describe('OrganiseTagGroupComponent', () => {
       expect(arrows()).toEqual(pinnedArrows);
     });
 
-    it('leaves a network saved feed below Saved articles free to move', async () => {
-      const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 91, feedId: 91 });
-      await render({
-        key: 'untagged',
-        tag: null,
-        depth: 0,
-        subscriptions: [SAVED, savedFromBluesky, SUB_A],
-        totalCount: 3,
-      });
-      expect(arrows()).toEqual(pinnedArrows);
-    });
-
     it('keeps the arrows of a tag group that holds a saved feed first', async () => {
       await render(groupOf(TECH));
       expect(arrows()).toEqual([
@@ -448,6 +609,30 @@ describe('OrganiseTagGroupComponent', () => {
       const list = dropList();
       expect(list.sortPredicate(0, { data: SUB_A } as CdkDrag, list)).toBe(false);
       expect(list.sortPredicate(1, { data: SUB_A } as CdkDrag, list)).toBe(true);
+    });
+
+    const movedPosition = async (target: OrganiseGroup) => {
+      const { manage, component } = await render(target);
+      component.onFeedDropped({
+        previousContainer: { data: THIRD_GROUP },
+        container: { data: target },
+        item: { data: SUB_WITH_TWO_TAGS },
+        previousIndex: 0,
+        currentIndex: 2,
+      } as never);
+      return manage.moveFeedToTag.mock.calls[0][1].position;
+    };
+
+    it('sends a drop on untagged as a position below the pin', async () => {
+      expect(await movedPosition(groupOf(null))).toBe(1);
+    });
+
+    it('sends the drop index to untagged without a pin', async () => {
+      expect(await movedPosition(UNTAGGED_GROUP)).toBe(2);
+    });
+
+    it('sends the drop index to a tag group that holds a saved feed first', async () => {
+      expect(await movedPosition(groupOf(TECH))).toBe(2);
     });
 
     it('lets a tag group sort any feed to the top', async () => {

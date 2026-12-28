@@ -7,6 +7,7 @@ namespace App\Service\Library\Subscription;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
+use App\Enum\SourceFormat;
 use App\Enum\SubscriptionSet;
 use App\Exception\InvalidSelectionException;
 use App\Repository\SubscriptionRepository;
@@ -105,9 +106,8 @@ final readonly class FeedTagMove
     }
 
     /**
-     * The user's untagged feeds in "Feeds" list order, without the moved feed —
-     * the siblings it joins when it loses its last tag. Derived from the feeds
-     * the sidebar already loads rather than a query of its own.
+     * The user's untagged feeds on no network in "Feeds" list order, without the moved feed and
+     * Saved articles, which every client pins above the list: a drop position counts below the pin.
      *
      * @return list<Subscription>
      */
@@ -116,6 +116,8 @@ final readonly class FeedTagMove
         $untagged = array_filter(
             $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All),
             static fn (Subscription $feed): bool => $feed->getTags()->isEmpty()
+                && null === $feed->getFeed()->getNetwork()
+                && !SourceFormat::isSaved($feed->getFeed()->getSourceFormat())
                 && $feed->requireId() !== $subscriptionId,
         );
         usort(
