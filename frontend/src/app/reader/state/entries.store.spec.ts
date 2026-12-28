@@ -665,21 +665,33 @@ describe('EntriesStore', () => {
     it('is the list from then on, with no list request', () => {
       store.prepend([entry(3)], READ_AT);
 
-      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT);
+      const landings = store.landings();
+
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT, []);
 
       expect(listedIds()).toEqual([9, 8]);
       expect(store.arrivedBatches()).toEqual([]);
+      expect(store.landings()).toBe(landings + 1);
       expect(store.nextCursor()).toBe('C2');
       expect(store.loadedAt()).toBe(READ_AT);
       expect(store.loading()).toBe(false);
       ctrl.expectNone((request) => request.url === listUrl);
     });
 
+    it('keeps its arrived rows apart as the only batch (#3330)', () => {
+      store.prepend([entry(3)], READ_AT);
+      const page = { items: [entry(9), entry(2), entry(8), entry(1)], nextCursor: null };
+
+      store.replaceWith(page, READ_AT, [entry(9), entry(8)]);
+
+      expect(store.arrivedBatches()).toEqual([new Set([9, 8])]);
+    });
+
     it('drops a later page of the old list still on the wire', () => {
       store.loadMore();
       const laterPage = ctrl.expectOne((request) => request.params.get('cursor') === 'C1');
 
-      store.replaceWith({ items: [entry(9)], nextCursor: 'C2' }, READ_AT);
+      store.replaceWith({ items: [entry(9)], nextCursor: 'C2' }, READ_AT, []);
 
       expect(laterPage.cancelled).toBe(true);
       expect(store.loadingMore()).toBe(false);
@@ -689,7 +701,7 @@ describe('EntriesStore', () => {
       const stateUrl = 'https://api.test/api/entries/state';
       ctrl.match((request) => request.url === stateUrl);
 
-      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: null }, READ_AT);
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: null }, READ_AT, []);
 
       const asked = ctrl.match((request) => request.url === stateUrl);
       expect(asked.map(({ request }) => request.body)).toEqual([{ ids: [9, 8] }]);

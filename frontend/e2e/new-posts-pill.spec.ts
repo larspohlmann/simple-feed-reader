@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import type { SubscriptionDto } from '../src/app/reader/models';
 import { setVisibility } from '../src/testing/visibility-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
@@ -34,7 +35,10 @@ interface GrowingList {
 }
 
 /** A list on the server that grows, beside a change marker that moves on every read, so that each tick asks the counts. */
-async function stubGrowingList(page: Page): Promise<GrowingList> {
+async function stubGrowingList(
+  page: Page,
+  feed: Partial<SubscriptionDto> = {},
+): Promise<GrowingList> {
   let arrivedId = SHOWN_ENTRIES;
   let newestId = SHOWN_ENTRIES;
   const buildEntries = () =>
@@ -46,7 +50,7 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
 
   // A feed at its cap: every arrival pushes an old post out, so its count stands (#3297).
   const buildSubscriptions = () =>
-    oneFeedJson(FEED_TITLE, { entryCount: SHOWN_ENTRIES, newestEntryId: arrivedId });
+    oneFeedJson(FEED_TITLE, { entryCount: SHOWN_ENTRIES, newestEntryId: arrivedId, ...feed });
 
   await stubOneFeedReader(page, FEED_TITLE);
   await page.route(
@@ -90,10 +94,10 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
   };
 }
 
-async function openList(page: Page): Promise<void> {
+async function openList(page: Page, url = '/'): Promise<void> {
   const markerRead = page.waitForResponse('**/shared/change-marker.json**');
   const countsLoaded = page.waitForResponse('**/api/subscriptions');
-  await page.goto('/');
+  await page.goto(url);
   await expect(row(page, SHOWN_ENTRIES)).toBeVisible();
   await markerRead;
   await countsLoaded;
@@ -201,6 +205,21 @@ test('has the pictures of the new posts before they are asked for (#3328)', asyn
   await expect(showButton(page, '2 new posts')).toBeVisible();
   await expect.poll(() => new Set(requested)).toEqual(new Set([31, 32].map(imageOf)));
   await expect(row(page, 32)).toHaveCount(0);
+});
+
+test("parts the new posts of a network's list from the earlier ones (#3330)", async ({ page }) => {
+  const social = { network: 'bluesky', kind: 'home', accountId: 4 } as const;
+  const list = await stubGrowingList(page, { social });
+  await openList(page, '/?subscription=1');
+  list.arrive(2);
+  await tick(page);
+
+  await showButton(page, '2 new posts').click();
+
+  const divider = page.locator('app-list-divider');
+  await expect(divider).toHaveText('Earlier posts');
+  expect((await boxOf(divider)).y).toBeGreaterThan((await boxOf(row(page, 31))).y);
+  expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
 });
 
 test('shows a full page of new posts without a request (#3328)', async ({ page }) => {

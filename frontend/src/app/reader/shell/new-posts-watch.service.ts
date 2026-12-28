@@ -138,9 +138,10 @@ export class NewPostsWatch {
     const fresh = this.freshPage();
     if (fresh === null) return;
     const { entries } = this.list;
-    if (this.pending()?.more || this.listsNetworkPosts()) {
-      entries.replaceWith(fresh.page, fresh.readAt);
-    } else entries.prepend(this.waitingRows(), fresh.readAt);
+    const waiting = this.waitingRows();
+    if (this.pending()?.more) entries.replaceWith(fresh.page, fresh.readAt, []);
+    else if (this.listsNetworkPosts()) entries.replaceWith(fresh.page, fresh.readAt, waiting);
+    else entries.prepend(waiting, fresh.readAt);
   }
 
   /** Closes the notice for as long as the reader stays in this list. */

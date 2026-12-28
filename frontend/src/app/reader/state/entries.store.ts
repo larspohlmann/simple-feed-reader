@@ -72,6 +72,9 @@ export class EntriesStore {
   readonly listDebug = accountSignal<ListDebug | null>(null);
   private readonly searchMatches = new MatchedWords();
   readonly matchedWords = this.searchMatches.words;
+  private readonly landingCount = signal(0);
+  /** How many first pages have landed or failed to; unlike `loading`, it also moves when one lands without a load. */
+  readonly landings = this.landingCount.asReadonly();
   private readonly landedLists = new Subject<LandedList>();
   readonly listLanded: Observable<LandedList> = this.landedLists.asObservable();
 
@@ -112,7 +115,7 @@ export class EntriesStore {
         this.searchMatches.clear();
         this.failure.report(error, () => this.load(query));
         this.loading.set(false);
-        this.landedLists.next({ query, page: null });
+        this.announceLanding({ query, page: null });
       },
     });
   }
@@ -128,7 +131,12 @@ export class EntriesStore {
     this.listDebug.set(page.debug ?? null);
     this.searchMatches.replaceWith(page);
     this.loading.set(false);
-    this.landedLists.next({ query, page });
+    this.announceLanding({ query, page });
+  }
+
+  private announceLanding(landed: LandedList): void {
+    this.landingCount.update((count) => count + 1);
+    this.landedLists.next(landed);
   }
 
   private firstPage(query: EntryQuery): Observable<FirstPage> {
@@ -202,18 +210,20 @@ export class EntriesStore {
     const arrived = this.cachedWithState(items);
     const arrivedIds = new Set(arrived.flatMap((item) => item.ids));
     const others = this.heldItems().filter((item) => !item.ids.some((id) => arrivedIds.has(id)));
-    this.batches.update((batches) => [new Set(items.map((item) => leadOf(item).id)), ...batches]);
+    this.batches.update((batches) => [collectLeadIds(items), ...batches]);
     this.keep([...arrived, ...others], this.unlisted());
     this.loadedAt.set(readAt);
   }
 
-  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
-  replaceWith(page: ListPage, readAt: string): void {
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again.
+   *  Those of its `arrived` rows that lead it stand apart as a batch. */
+  replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[]): void {
     const query = this.query();
     if (query === null) return;
     this.abandonRequests();
     this.loadedAt.set(readAt);
     this.land(query, { page, stored: false });
+    if (arrived.length > 0) this.batches.set([collectLeadIds(arrived)]);
   }
 
   loadMore(): void {
@@ -336,6 +346,10 @@ export class EntriesStore {
     this.unlisted.set(unlisted);
     this.rows.hold(this, new Set([...items, ...unlisted].flatMap((item) => item.ids)));
   }
+}
+
+function collectLeadIds(items: readonly ListItem[]): ReadonlySet<number> {
+  return new Set(items.map((item) => leadOf(item).id));
 }
 
 /** The list row a detail copy holds: an entry's record is shared, so it never carries the body. */

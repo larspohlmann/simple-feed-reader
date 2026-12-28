@@ -136,6 +136,8 @@ export class EntryListComponent {
   /** The lead ids of each batch put above the loaded list, the latest first. */
   readonly arrivedBatches = input<readonly ReadonlySet<number>[]>([]);
 
+  /** How many first pages have landed in the list; each takes its total afresh. */
+  readonly landings = input(0);
   readonly loading = input.required<boolean>();
   readonly mutating = input(false);
   /** A command of the shell's on the wire, such as saving the search (#1718).
@@ -346,8 +348,7 @@ export class EntryListComponent {
     hasMore: this.hasMore,
     titleCount: this.titleCount,
     isSearch: this.isSearch,
-    loading: this.loading,
-    arrivedBatches: this.arrivedBatches,
+    landings: this.landings,
   });
 
   /** The list header's collapsed state; the shell's app bar mirrors it (#630). */

@@ -457,7 +457,7 @@ describe('NewPostsWatch (#3295)', () => {
 
       watch.show();
 
-      expect(replaceWith.mock.calls).toEqual([[pageOf(9, 8, 7), '2026-12-27T14:00:00Z']]);
+      expect(replaceWith.mock.calls).toEqual([[pageOf(9, 8, 7), '2026-12-27T14:00:00Z', []]]);
       expect(prepend).not.toHaveBeenCalled();
     });
 
@@ -474,7 +474,7 @@ describe('NewPostsWatch (#3295)', () => {
 
         watch.show();
 
-        expect(replaceWith).toHaveBeenCalledTimes(1);
+        expect(replaceWith.mock.calls).toEqual([[pageOf(7, 6, 5), expect.any(String), rows(7, 6)]]);
         expect(prepend).not.toHaveBeenCalled();
       },
     );

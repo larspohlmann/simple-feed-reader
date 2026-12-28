@@ -227,6 +227,7 @@
           [cornerTrailing]="sidebarCorner"
           [newPosts]="newPosts.pending()"
           [arrivedBatches]="routeList.entries.arrivedBatches()"
+          [landings]="routeList.entries.landings()"
           (loadMore)="routeList.entries.loadMore()"
           (retry)="routeList.entries.retry()"
           (dismiss)="routeList.entries.dismissError()"
