@@ -2717,25 +2717,42 @@ describe('EntryListComponent', () => {
       expect(pill(fixture)).toBeNull();
     });
 
-    it('lands at the top before it asks for the posts', async () => {
-      const springJump = spyOnSpringJump();
+    it('jumps up like the back-to-top button and asks for the posts on arrival (#3328)', async () => {
+      let arrive!: () => void;
+      const springJump = spyOnSpringJump().mockReturnValue(
+        new Promise((resolve) => (arrive = resolve)),
+      );
       const fixture = mount({ newPosts });
       const rows = fakeScroller(fixture, 600);
       fixture.componentInstance.collapsed.set(true);
-      memory.save.mockClear();
-      const savesWhenAsked: unknown[][] = [];
-      fixture.componentInstance.showNewPosts.subscribe(() =>
-        savesWhenAsked.push([...memory.save.mock.calls]),
-      );
+      let asked = 0;
+      fixture.componentInstance.showNewPosts.subscribe(() => asked++);
 
       pill(fixture).triggerEventHandler('show');
-      await frames();
 
-      expect(savesWhenAsked).toEqual([[[{ kind: 'all', unread: true }, 0]]]);
-      expect(rows.scrollTop).toBe(0);
+      expect(springJump).toHaveBeenCalledTimes(1);
+      expect(springJump).toHaveBeenCalledWith(expect.objectContaining({ content: rows }), rows, 0);
       expect(fixture.componentInstance.collapsed()).toBe(false);
-      expect(springJump).not.toHaveBeenCalled();
+      await Promise.resolve();
+      expect(asked).toBe(0);
+
+      arrive();
+      await Promise.resolve();
+      expect(asked).toBe(1);
       springJump.mockRestore();
+    });
+
+    it('asks at once when no row is left to scroll', () => {
+      const fixture = mount({ newPosts });
+      fixture.componentInstance.hideAboveMarked([1, 2]);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.rows')).toBeNull();
+      let asked = 0;
+      fixture.componentInstance.showNewPosts.subscribe(() => asked++);
+
+      fixture.componentInstance.onShowNewPosts();
+
+      expect(asked).toBe(1);
     });
 
     it.each(['show', 'dismiss'])('moves focus to the list title on %s (#98)', (button) => {

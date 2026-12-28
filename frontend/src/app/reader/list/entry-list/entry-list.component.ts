@@ -404,9 +404,8 @@ export class EntryListComponent {
 
   /** The posts join above the rows, or a reload lands at the remembered offset: the list goes to its top first. */
   onShowNewPosts(): void {
-    this.scrolling.landAtTop();
+    this.scrolling.scrollToTop(() => this.showNewPosts.emit());
     this.header()?.focusTitle();
-    this.showNewPosts.emit();
   }
 
   onDismissNewPosts(): void {
