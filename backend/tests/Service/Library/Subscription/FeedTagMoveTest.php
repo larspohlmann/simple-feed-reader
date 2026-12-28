@@ -9,6 +9,7 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
+use App\Enum\SourceFormat;
 use App\Exception\InvalidSelectionException;
 use App\Service\Library\Subscription\FeedTagMove;
 use App\Service\Library\Subscription\Model\FeedMoveModel;
@@ -155,6 +156,27 @@ final class FeedTagMoveTest extends DbTestCase
                 => $left->getPosition() <=> $right->getPosition(),
         );
         self::assertSame([$first, $second, $moved, $third], $plain);
+    }
+
+    public function testADropPositionOnTheUntaggedListCountsBelowThePinnedSavedArticles(): void
+    {
+        $user = $this->user('saved-pin@example.com');
+        $news = $this->tag($user, 'News');
+        $first = $this->untaggedSubscription($user, 'https://a.example.com/rss', 0);
+        $second = $this->untaggedSubscription($user, 'https://b.example.com/rss', 1);
+        $third = $this->untaggedSubscription($user, 'https://c.example.com/rss', 2);
+        $saved = $this->untaggedSubscription($user, 'https://saved.example.com/rss', 3);
+        $saved->getFeed()->setSourceFormat(SourceFormat::SAVED);
+        $moved = $this->taggedSubscription($user, 'https://m.example.com/rss', [[$news, 0]]);
+
+        $this->move($moved, new FeedMoveModel($news->requireId(), null, 1));
+        $this->entityManager->flush();
+
+        self::assertSame(
+            [0, 1, 2, 3],
+            [$first->getPosition(), $moved->getPosition(), $second->getPosition(), $third->getPosition()],
+        );
+        self::assertSame(3, $saved->getPosition());
     }
 
     public function testClampsAPositionBeyondTheListToTheEnd(): void

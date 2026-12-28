@@ -39,7 +39,12 @@ import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
 import { SidebarViewsComponent } from './sidebar-views.component';
-import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
+import {
+  TagNode,
+  keepsSavedFirst,
+  tagNodesById,
+  untaggedDropPosition,
+} from '../../state/subscription-derivations';
 import { TagDragSession } from '../../tag-drag-session';
 import { SocialSection, isSavedArticlesFeed } from '../../state/social-sections';
 import { ForYouCountStore } from '../../state/for-you-count.store';
@@ -295,9 +300,13 @@ export class SidebarComponent {
     }
 
     if (isSubscriptionDrag(event.item.data)) {
+      const position =
+        target.kind === 'untagged'
+          ? untaggedDropPosition(this.untagged(), event.currentIndex)
+          : event.currentIndex;
       this.manage.moveFeedToTag(
         event.item.data,
-        feedMove(event.previousContainer.data, target, event.currentIndex),
+        feedMove(event.previousContainer.data, target, position),
       );
     }
   }

@@ -255,3 +255,9 @@ export function keepsSavedFirst(
   if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return true;
   return isSavedArticlesFeed(moving) === (index === 0);
 }
+
+/** The position a move to Untagged sends for a drop at `index`: the server counts below the pin. */
+export function untaggedDropPosition(untagged: readonly SubscriptionDto[], index: number): number {
+  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return index;
+  return Math.max(0, index - 1);
+}

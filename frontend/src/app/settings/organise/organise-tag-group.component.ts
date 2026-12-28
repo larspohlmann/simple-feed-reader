@@ -23,7 +23,7 @@ import { LayoutService } from '../../reader/layout.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto } from '../../reader/models';
 import { isSubscriptionDrag } from '../../reader/drag-payload';
-import { keepsSavedFirst } from '../../reader/state/subscription-derivations';
+import { keepsSavedFirst, untaggedDropPosition } from '../../reader/state/subscription-derivations';
 import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import {
   NETWORK_FEED_KIND_DESCRIPTORS,
@@ -207,10 +207,14 @@ export class OrganiseTagGroupComponent {
     source: OrganiseGroup,
     position: number | null,
   ): void {
+    const { tag, subscriptions } = this.group();
     this.manage.moveFeedToTag(subscription, {
       fromTagId: source.tag?.id ?? null,
-      toTagId: this.group().tag?.id ?? null,
-      position,
+      toTagId: tag?.id ?? null,
+      position:
+        tag === null && position !== null
+          ? untaggedDropPosition(subscriptions, position)
+          : position,
     });
   }
 

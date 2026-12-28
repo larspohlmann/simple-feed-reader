@@ -612,6 +612,30 @@ describe('OrganiseTagGroupComponent', () => {
       expect(list.sortPredicate(1, { data: SUB_A } as CdkDrag, list)).toBe(true);
     });
 
+    const movedPosition = async (target: OrganiseGroup) => {
+      const { manage, component } = await render(target);
+      component.onFeedDropped({
+        previousContainer: { data: THIRD_GROUP },
+        container: { data: target },
+        item: { data: SUB_WITH_TWO_TAGS },
+        previousIndex: 0,
+        currentIndex: 2,
+      } as never);
+      return manage.moveFeedToTag.mock.calls[0][1].position;
+    };
+
+    it('sends a drop on untagged as a position below the pin', async () => {
+      expect(await movedPosition(groupOf(null))).toBe(1);
+    });
+
+    it('sends the drop index to untagged without a pin', async () => {
+      expect(await movedPosition(UNTAGGED_GROUP)).toBe(2);
+    });
+
+    it('sends the drop index to a tag group that holds a saved feed first', async () => {
+      expect(await movedPosition(groupOf(TECH))).toBe(2);
+    });
+
     it('lets a tag group sort any feed to the top', async () => {
       await render(groupOf(TECH));
       const list = dropList();

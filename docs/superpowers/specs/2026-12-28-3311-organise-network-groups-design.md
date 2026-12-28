@@ -32,6 +32,11 @@ follows them.
 The sidebar's Feeds list leaves those out, so a drop there can already land in the wrong place, and Organise would now
 do the same. The move counts only feeds without a network, as `FeedGroupDql` defines the Feeds list.
 
+The position counts the feeds below the pinned Saved articles. Every client shows that feed first whatever its stored
+position, where it usually stands last, so an index counting it would place the drop one feed too low. The server
+leaves it out of the list it splices into, and the client subtracts its row from the drop index. Sorting it first on
+the server is not enough: the sidebar hides an empty saved feed that Organise lists.
+
 ## Approaches
 
 1. **Network groups derived from the feeds (chosen).** Same grouping on all three surfaces, nothing stored.

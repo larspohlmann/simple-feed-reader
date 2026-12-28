@@ -1041,8 +1041,8 @@ describe('SidebarComponent', () => {
 
     const onTag = (id: number): DropData => ({ kind: 'tag', tag: tag(id) });
 
-    function moveOf(event: CdkDragDrop<DropData>) {
-      const fixture = mount();
+    function moveOf(event: CdkDragDrop<DropData>, untagged: SubscriptionDto[] = []) {
+      const fixture = mount({ untagged });
       const spy = jest.fn();
       manageActions.moveFeedToTag.mockImplementation((sub: SubscriptionDto, move: MoveFeedToTag) =>
         spy({ sub, ...move }),
@@ -1078,6 +1078,31 @@ describe('SidebarComponent', () => {
         toTagId: null,
         position: 0,
       });
+    });
+
+    const saved = { ...sub(9), sourceFormat: 'saved' };
+    it.each([
+      {
+        case: 'below the pinned Saved articles',
+        target: { kind: 'untagged' } as const,
+        untagged: [saved, sub(2), sub(3)],
+        position: 1,
+      },
+      {
+        case: 'at the drop index without the pin',
+        target: { kind: 'untagged' } as const,
+        untagged: [sub(2), sub(3)],
+        position: 2,
+      },
+      {
+        case: 'at the drop index on a tag',
+        target: onTag(7),
+        untagged: [saved, sub(2), sub(3)],
+        position: 2,
+      },
+    ])('sends a dropped feed $case', ({ target, untagged, position }) => {
+      const spy = moveOf(drop(sub(1), target, { source: onTag(3), currentIndex: 2 }), untagged);
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ position }));
     });
 
     it('appends when a feed is dropped on a tag header', () => {
