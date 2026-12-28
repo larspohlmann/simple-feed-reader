@@ -593,10 +593,7 @@ final class EntryListTest extends DbTestCase
         $userId = $this->user->requireId();
 
         $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites, limit: 2));
-        $cursor = new EntryCursor(
-            EntryListSort::FavoritedAt->requireInstant($page1[1]),
-            $page1[1]->entry->requireId(),
-        );
+        $cursor = $this->cursorAfterIn(EntryListSort::FavoritedAt, $page1[1]);
         $page2 = $this->repository()->listForUser(
             new EntryQuery($userId, view: EntryView::Favorites, cursor: $cursor, limit: 2),
         );
@@ -977,7 +974,12 @@ final class EntryListTest extends DbTestCase
 
     private function cursorAfterLike(EntryListRow $row): EntryCursor
     {
-        return new EntryCursor(EntryListSort::LikedAt->requireInstant($row), $row->entry->requireId());
+        return $this->cursorAfterIn(EntryListSort::LikedAt, $row);
+    }
+
+    private function cursorAfterIn(EntryListSort $sort, EntryListRow $row): EntryCursor
+    {
+        return new EntryCursor($sort->requireInstant($row), $row->entry->requireId());
     }
 
     public function testAnEntryWithoutAStateRowCarriesNoMarks(): void
@@ -1197,22 +1199,78 @@ final class EntryListTest extends DbTestCase
         self::assertSame([], $rows);
     }
 
-    public function testANetworkIsWindowedLikeATag(): void
+    private function postIn(Feed $feed, string $guid, ?string $publishedAt, string $fetchedAt): void
     {
-        [$profile] = $this->secondSubscription(NetworkFeedSubscriptions::BLUESKY_PROFILE);
-        $firstEntry = $this->entryIn($profile, 's1', '2026-07-10T00:00:00Z');
-        $secondEntry = $this->entryIn($profile, 's2', '2026-07-09T00:00:00Z');
-        $this->entryIn($this->fillerFeed(), 'filler', '2026-07-08T00:00:00Z');
-        $query = new EntryQuery(
+        $post = $this->entryAt($guid, $fetchedAt, $fetchedAt, $feed);
+        $post->setPublishedAt($publishedAt === null ? null : new \DateTimeImmutable($publishedAt));
+        $this->entityManager->flush();
+    }
+
+    private function blueskyQuery(
+        int $limit = EntryQuery::DEFAULT_LIMIT,
+        ListOrder $order = ListOrder::NewestFirst,
+        ?EntryCursor $cursor = null,
+    ): EntryQuery {
+        return new EntryQuery(
             $this->user->requireId(),
-            limit: 2,
+            cursor: $cursor,
+            limit: $limit,
+            order: $order,
             networkScope: NetworkScope::whole(SocialNetwork::Bluesky),
         );
+    }
 
-        $recorded = $this->recordedList($this->repositoryWithWindow(2), $query);
+    private function seedPostsFetchedOutOfOrder(): void
+    {
+        [$profile] = $this->secondSubscription(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        [$otherProfile] = $this->secondSubscription('https://bsky.app/profile/bob.bsky.social/rss');
+        $this->postIn($profile, 'at-10:30', '2026-07-05T10:30:00Z', '2026-07-05T10:36:00Z');
+        $this->postIn($otherProfile, 'at-10:05', '2026-07-05T10:05:00Z', '2026-07-05T10:39:00Z');
+        $this->postIn($profile, 'at-10:20', '2026-07-05T10:20:00Z', '2026-07-05T10:24:00Z');
+        $this->postIn($otherProfile, 'at-08:51', '2026-07-05T08:51:00Z', '2026-07-05T10:38:00Z');
+    }
 
-        self::assertCount(2, $recorded['queries'], 'a full windowed page must never fall back');
-        self::assertSame([$firstEntry->getGuid(), $secondEntry->getGuid()], $this->guids($recorded['rows']));
+    /** @param list<string> $guids */
+    #[DataProvider('provideNetworkListOrders')]
+    public function testANetworkListsAndPagesItsPostsByPublishTime(ListOrder $order, array $guids): void
+    {
+        $this->seedPostsFetchedOutOfOrder();
+
+        $firstPage = $this->repository()->listForUser($this->blueskyQuery(2, $order));
+        $cursor = $this->cursorAfterIn(EntryListSort::PostedAt, $firstPage[1]);
+        $secondPage = $this->repository()->listForUser($this->blueskyQuery(2, $order, $cursor));
+
+        self::assertSame($guids, [...$this->guids($firstPage), ...$this->guids($secondPage)]);
+    }
+
+    /** @return iterable<string, array{ListOrder, list<string>}> */
+    public static function provideNetworkListOrders(): iterable
+    {
+        yield 'newest first' => [ListOrder::NewestFirst, ['at-10:30', 'at-10:20', 'at-10:05', 'at-08:51']];
+        yield 'oldest first' => [ListOrder::OldestFirst, ['at-08:51', 'at-10:05', 'at-10:20', 'at-10:30']];
+    }
+
+    public function testANetworkPostWithoutAPastPublishTimeCountsAsPublishedAtItsFetch(): void
+    {
+        [$profile] = $this->secondSubscription(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        $this->postIn($profile, 'future', '2099-01-01T00:00:00Z', '2026-07-05T10:00:00Z');
+        $this->postIn($profile, 'undated', null, '2026-07-05T10:10:00Z');
+        $this->postIn($profile, 'dated', '2026-07-05T10:05:00Z', '2026-07-05T10:20:00Z');
+
+        self::assertSame(
+            ['undated', 'dated', 'future'],
+            $this->guids($this->repository()->listForUser($this->blueskyQuery())),
+        );
+    }
+
+    /** A window is cut by effective date, so it could hold a page and still miss a post published later. */
+    public function testANetworkListIsNeverWindowed(): void
+    {
+        $this->seedPostsFetchedOutOfOrder();
+
+        $rows = $this->repositoryWithWindow(1)->listForUser($this->blueskyQuery(limit: 1));
+
+        self::assertSame(['at-10:30'], $this->guids($rows));
     }
 
     public function testACopyOutsideTheNetworkNeverHidesTheNetworksOwnCopy(): void

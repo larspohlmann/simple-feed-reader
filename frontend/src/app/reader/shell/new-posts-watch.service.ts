@@ -12,6 +12,8 @@ import { ListContext } from '../state/list-context';
 import { ListPage } from '../state/list-page';
 import { NewPosts, findNewPosts, findNewRows, newestPostId } from '../state/new-posts';
 import { RefreshService } from '../state/refresh.service';
+import { isSocialFeed } from '../state/social-sections';
+import { SubscriptionRows } from '../state/subscription-rows';
 import { ListArrivals } from './list-arrivals.service';
 
 /** The server rebuilds its list cache each minute (docs/list-cache.md), so a page read sooner may still be the old one. */
@@ -45,6 +47,7 @@ export class NewPostsWatch {
   private readonly api = inject(ReaderApi);
   private readonly list = inject(ListContext);
   private readonly arrivals = inject(ListArrivals);
+  private readonly subscriptions = inject(SubscriptionRows);
   private readonly zone = inject(NgZone);
   private readonly refresh = inject(RefreshService);
   private readonly preferences = inject(ListPreferences);
@@ -122,17 +125,25 @@ export class NewPostsWatch {
   /** What the route's list lacks; null while that is nothing, or the reader closed the notice. */
   readonly pending: Signal<NewPosts | null> = computed(() => this.findNewPostsIn(this.freshPage()));
 
-  /** Puts the waiting posts above the list. More of them than a page leave a gap below, so the list then loads anew. */
+  /** Puts the waiting posts above the list. More of them than a page leave a gap below, so the list then loads anew,
+   *  as does a list by publish time, where a waiting post can belong between older ones (#3326). */
   show(): void {
     const fresh = this.freshPage();
     if (fresh === null) return;
-    if (this.pending()?.more) this.list.entries.reload();
+    if (this.pending()?.more || this.listsNetworkPosts()) this.list.entries.reload();
     else this.list.entries.prepend(findNewRows(fresh.page, this.newestShownId()), fresh.readAt);
   }
 
   /** Closes the notice for as long as the reader stays in this list. */
   dismiss(): void {
     this.closed.set(true);
+  }
+
+  private listsNetworkPosts(): boolean {
+    const selection = this.list.selection();
+    if (selection.kind === 'network') return true;
+    const feed = selection.kind === 'subscription' ? this.subscriptions.find(selection.id) : null;
+    return feed !== null && isSocialFeed(feed);
   }
 
   private findNewPostsIn(fresh: FreshPage | null): NewPosts | null {

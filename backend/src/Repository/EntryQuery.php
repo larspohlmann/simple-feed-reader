@@ -33,6 +33,9 @@ final readonly class EntryQuery
 
     public bool $mutedOnly;
 
+    /** Whether the list holds one network's posts only, which list by publish time (#3326). */
+    public bool $listsNetworkPosts;
+
     /** The one rule whose muted entries a muted list narrows to (#2649); null lists every rule's. */
     public ?int $mutedRuleId;
 
@@ -55,11 +58,17 @@ final readonly class EntryQuery
         $this->unreadOnly = false;
         $this->mutedOnly = false;
         $this->mutedRuleId = null;
+        $this->listsNetworkPosts = $networkScope !== null;
     }
 
     public function ordering(): EntryListOrdering
     {
-        return new EntryListOrdering(EntryListSort::forView($this->view, $this->labelScope), $this->order);
+        $sort = EntryListSort::forView($this->view, $this->labelScope);
+        if ($sort === EntryListSort::PublishedDate && $this->listsNetworkPosts) {
+            $sort = EntryListSort::PostedAt;
+        }
+
+        return new EntryListOrdering($sort, $this->order);
     }
 
     public function hidesExcludedFeeds(): bool
@@ -78,11 +87,7 @@ final readonly class EntryQuery
      */
     public function isDateOrderedFanIn(): bool
     {
-        if ($this->subscriptionId !== null) {
-            return false;
-        }
-
-        return $this->view->isChronological();
+        return $this->subscriptionId === null && $this->ordering()->sort === EntryListSort::PublishedDate;
     }
 
     /** One subscription's chronological list, the shape that walks that feed's roots by index. */
@@ -107,6 +112,12 @@ final readonly class EntryQuery
     public function withUnreadOnly(): self
     {
         return clone($this, ['unreadOnly' => true]);
+    }
+
+    #[\NoDiscard]
+    public function withNetworkPosts(): self
+    {
+        return clone($this, ['listsNetworkPosts' => true]);
     }
 
     #[\NoDiscard]

@@ -13,10 +13,16 @@ import { ReaderApi } from '../reader-api';
 import { ListItem } from '../state/list-item';
 import { ListPage } from '../state/list-page';
 import { RefreshService } from '../state/refresh.service';
+import { SubscriptionRows } from '../state/subscription-rows';
+import { makeSubscription } from '../testing/subscription.factory';
 import { ListArrivals } from './list-arrivals.service';
 import { LIST_CACHE_CATCH_UP_MS, NewPostsWatch } from './new-posts-watch.service';
 
 const ALL_ITEMS: Selection = { kind: 'all', unread: false };
+const FEEDS = new Map([
+  [1, makeSubscription({ id: 1, social: { network: 'bluesky', kind: 'home', accountId: 4 } })],
+  [2, makeSubscription({ id: 2 })],
+]);
 
 function rows(...ids: number[]): ListItem[] {
   return ids.map((id) => anEntry({ id }));
@@ -96,6 +102,7 @@ describe('NewPostsWatch (#3295)', () => {
         ...provideRouteListForTest({ items, loading, loadedAt, prepend, reload }, selection),
         ...provideConnectivityForTest(offline),
         { provide: ListArrivals, useValue: { mark: arrivalMark } },
+        { provide: SubscriptionRows, useValue: { find: (id: number) => FEEDS.get(id) ?? null } },
         { provide: ReaderApi, useValue: { entries: readPage } },
         { provide: RefreshService, useValue: { running: refreshing } },
         { provide: ListPreferences, useValue: { ready: preferencesReady } },
@@ -451,6 +458,35 @@ describe('NewPostsWatch (#3295)', () => {
 
       expect(reload).toHaveBeenCalledTimes(1);
       expect(prepend).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Selection]>([
+      ['a network', { kind: 'network', network: 'bluesky', unread: false }],
+      ['a network feed', { kind: 'subscription', id: 1, unread: false }],
+    ])(
+      'loads the list of %s anew, where a new post can belong between older ones (#3326)',
+      async (_list, networkList) => {
+        selection.set(networkList);
+        await settle();
+        await moveMark();
+        expect(watch.pending()).toEqual({ count: 2, more: false });
+
+        watch.show();
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(prepend).not.toHaveBeenCalled();
+      },
+    );
+
+    it('puts them above the list of an ordinary feed', async () => {
+      selection.set({ kind: 'subscription', id: 2, unread: false });
+      await settle();
+      await moveMark();
+
+      watch.show();
+
+      expect(prepend).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('does nothing with none on offer', async () => {

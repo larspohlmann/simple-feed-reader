@@ -71,11 +71,33 @@ final class EntryQueryTest extends TestCase
         self::assertTrue((new EntryQuery(1, EntryView::Unread, tagId: 3))->isDateOrderedFanIn());
     }
 
-    public function testANetworkScopedChronologicalViewStillFansIn(): void
+    public function testANetworksChronologicalViewSortsByPostTimeAndIsNotDateOrdered(): void
     {
-        $query = new EntryQuery(1, EntryView::Unread, networkScope: NetworkScope::whole(SocialNetwork::Bluesky));
+        foreach ([EntryView::All, EntryView::Unread] as $view) {
+            $query = new EntryQuery(1, $view, networkScope: NetworkScope::whole(SocialNetwork::Bluesky));
 
-        self::assertTrue($query->isDateOrderedFanIn());
+            self::assertSame(EntryListSort::PostedAt, $query->ordering()->sort);
+            self::assertFalse($query->isDateOrderedFanIn());
+        }
+    }
+
+    public function testANetworkFeedSortsByPostTimeAndStillWalksItsRoots(): void
+    {
+        $query = (new EntryQuery(1, EntryView::All, subscriptionId: 5))->withNetworkPosts();
+
+        self::assertSame(EntryListSort::PostedAt, $query->ordering()->sort);
+        self::assertTrue($query->isDateOrderedSubscription());
+    }
+
+    public function testANetworksFavoritesKeepTheirMarkSort(): void
+    {
+        $favorites = new EntryQuery(
+            1,
+            EntryView::Favorites,
+            networkScope: NetworkScope::whole(SocialNetwork::Bluesky),
+        );
+
+        self::assertSame(EntryListSort::FavoritedAt, $favorites->ordering()->sort);
     }
 
     public function testASingleSubscriptionScopeNeverFansIn(): void
