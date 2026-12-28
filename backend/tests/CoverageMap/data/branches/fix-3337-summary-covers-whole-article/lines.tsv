@@ -1,0 +1,10 @@
+src/Service/Curation/Summary/Factory/SummaryCompletionRequestFactory.php	eb5e6b80fdeaa5628ba87d9610533a7b93ac8e81
+	__construct()	26-28
+	create()	30-47
+	formatLanguageRule()	49-54
+	tests/Controller/Api/EntrySummaryControllerTest.php	28,32,34-46,51-53
+	tests/Controller/Api/LinkSummaryControllerTest.php	28,32,34-46,51-53
+	tests/Controller/Api/OpenedPagePrivacyTest.php	28,32,34-46,51-53
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	28
+	tests/Service/Curation/Summary/SummaryCompletionRequestFactoryTest.php	28,32,34-46,51-53
+	tests/Service/Curation/Summary/SummaryWriterTest.php	28,32,34-46,51-53
