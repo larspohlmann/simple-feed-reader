@@ -15,18 +15,27 @@ use App\Service\Sourcing\Discovery\Model\DiscoveredFeedModel;
 /**
  * Looks for a feed under the conventional paths of a page that named none, for sites that refuse their HTML to
  * non-browsers but serve the feed (reddit refuses /r/<name>/, not /r/<name>/.rss). The guesses go out together over
- * the SSRF-guarded concurrent fetcher: one round trip, not seven timeouts.
+ * the SSRF-guarded concurrent fetcher: one round trip, not eight timeouts.
  */
 final readonly class WellKnownFeedProbe
 {
     /**
      * The conventional feed paths, most likely first. `.rss` leads because it is
      * the convention of the site class this probe exists for; the rest are the
-     * common CMS defaults.
+     * common CMS defaults. `?type=9818` is the RSS page type of TYPO3's news extension.
      *
      * @var list<string>
      */
-    private const array SUFFIXES = ['.rss', 'feed', 'rss', 'rss.xml', 'feed.xml', 'atom.xml', 'index.xml'];
+    private const array SUFFIXES = [
+        '.rss',
+        'feed',
+        'rss',
+        'rss.xml',
+        'feed.xml',
+        'atom.xml',
+        'index.xml',
+        '?type=9818',
+    ];
 
     public function __construct(
         private BatchFeedFetcherInterface $fetcher,
