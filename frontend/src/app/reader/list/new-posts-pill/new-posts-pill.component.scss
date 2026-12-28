@@ -1,3 +1,4 @@
+@use '../../../theme/frost';
 @use '../../../theme/glass-rim';
 @use '../../../theme/tap-target';
 
@@ -18,7 +19,8 @@
   font-weight: 400;
   line-height: var(--lh-normal);
 
-  @include glass-rim.filled(var(--surface-2), var(--border), control);
+  @include frost.frosted(var(--surface-2), 80%);
+  @include glass-rim.ring(var(--border), control);
 }
 
 .show,
@@ -64,10 +66,10 @@
   border-inline-start: 1px solid var(--border);
   border-start-end-radius: var(--radius-pill);
   border-end-end-radius: var(--radius-pill);
-  color: var(--text-muted);
+  color: inherit;
 
   app-icon {
-    opacity: 0.75;
+    opacity: 0.6;
   }
 }
 

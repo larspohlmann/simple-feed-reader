@@ -1250,10 +1250,10 @@ The offer over an open list to show the posts that arrived since it loaded: one 
 
 | Property | Value |
 |---|---|
-| Box | `--radius-pill`, `--surface-2`, the rim `glass-rim.filled(var(--surface-2), var(--border), control)`, shadow `0 4px 16px rgb(0 0 0 / 16%)` |
+| Box | `--radius-pill`, slightly see-through glass (#3308): `frost.frosted(var(--surface-2), 80%)`, the rim `glass-rim.ring(var(--border), control)`, shadow `0 4px 16px rgb(0 0 0 / 16%)`. At 80 % the text keeps 5:1 over a white picture in dark |
 | Text | `--fs-sm`, `--lh-normal`, `--text-primary` |
 | Show button | `arrow_upward` at `--icon-sm` in `--accent`, `--space-2` before the text |
-| Close button | `close` at `--icon-sm` in `--text-muted` at 75 % opacity, behind a 1px `--border` divider |
+| Close button | `close` at `--icon-sm` in `--text-primary` at 60 % opacity, which holds over a picture where a fixed grey fades; behind a 1px `--border` divider |
 | Hover | each button tints with 7 % of `--text-primary` |
 
 **Placement is the list's.** The pill's host has no box. `<app-entry-list>` hangs it in its `.new-posts` strip:
