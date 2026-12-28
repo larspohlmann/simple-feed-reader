@@ -1,0 +1,16 @@
+src/Service/Library/SavedPosts/Support/SavedFeedUrl.php
+	tests/Service/Library/Subscription/FeedTagMoveTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Dto/Rule/RuleRequestTest.php
+	tests/Repository/DiscussionVoteRepositoryTest.php
+	tests/Repository/ForYouExclusionReadsTest.php
+	tests/Service/Content/LinkCard/EntryLinksTest.php
+	tests/Service/Content/Reader/Slideshow/SlideshowScannerWiringTest.php
+	tests/Service/Curation/StoryAi/FeatureUse/StoryTitlesInUseTest.php
+	tests/Service/Library/Mute/RuleActionHandler/MuteActionHandlerTest.php
+	tests/Service/Operations/PlannedTask/PlannedTaskActivityWiringTest.php
+	tests/Service/Social/Notification/NotificationPollSweepTest.php
+	tests/Service/Social/Social/SocialLikesTest.php
+	tests/Service/Sourcing/Discovery/ShareLinkFeed/SubstackProfileDiscoveryTest.php
+src/Service/Social/BlueskyPost/Support/BlueskyActorKey.php
+	tests/Service/Library/Subscription/FeedTagMoveTest.php
