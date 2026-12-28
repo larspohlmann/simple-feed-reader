@@ -1,0 +1,10 @@
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Http/Problem/ProblemContractTest.php
+	tests/Migrations/Version20261120120000KeysTest.php
+	tests/Service/Curation/Recommendation/Profile/ProfileRunTickTest.php
+	tests/Service/Curation/Trending/Model/TrendingStoryCardModelTest.php
+	tests/Service/Library/ListCache/ReaderWritesTest.php
+	tests/Service/Operations/Backup/EntryMediaBackupRoundTripTest.php
+	tests/Service/Operations/Worker/CleanUpEntriesTest.php
+	tests/Service/Outbound/Mail/Settings/MailConnectionTesterTest.php
+	tests/Service/Social/Notification/NotificationContextLookupTest.php

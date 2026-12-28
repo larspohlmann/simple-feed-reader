@@ -26,7 +26,7 @@ final readonly class FirstFetchRecorder
 {
     /**
      * Bounds the subscribe request, not retention: a whole-archive feed (841 items in #384) would make it crawl.
-     * What is cut arrives on the next refresh with the same effective date.
+     * A dated entry that is cut arrives on the next refresh with the same effective date.
      */
     private const int FIRST_FETCH_MAX_ENTRIES = 200;
 
@@ -75,7 +75,7 @@ final readonly class FirstFetchRecorder
 
     /**
      * The newest FIRST_FETCH_MAX_ENTRIES entries, newest publication first and a null date last; usort is stable, so
-     * ties keep the feed's order. Sorted even under the cap: EntryIngestor persists in array order.
+     * ties keep the feed's order.
      */
     private function newest(ParsedFeedModel $document): ParsedFeedModel
     {
