@@ -292,12 +292,18 @@ article {
 }
 
 /* The .nav actions carry the shared list-action look (see _list-action.scss).
-   On a phone they drop their labels and become bordered icon buttons, sitting
-   tighter than the spaced text links. */
-@media (width <= bp.$bp-sm) {
+   In a narrower pane they drop their labels and become bordered icon buttons,
+   sitting tighter than the spaced text links. */
+@container article-page (width <= #{bp.$container-article-bar-compact}) {
   .nav {
     gap: var(--space-1);
     min-width: 0;
+  }
+}
+
+@container article-page (width <= #{bp.$container-article-bar-seven-icons}) {
+  .share-in-corner-when-narrow {
+    display: none;
   }
 }
 

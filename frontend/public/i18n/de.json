@@ -2365,6 +2365,7 @@
       "quotesOther": "{{count}} Zitate"
     },
     "refreshArticle": "Artikel neu laden",
+    "findFeeds": "Feeds finden",
     "readingTime": "≈ {{minutes}} Min.",
     "fallback": {
       "transport": "Der vollständige Artikel konnte nicht geladen werden – es wird die Zusammenfassung des Feeds angezeigt.",

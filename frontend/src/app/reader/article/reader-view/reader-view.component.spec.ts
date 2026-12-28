@@ -19,7 +19,14 @@ import { EntryBodyService, EntryBodyState } from '../content/entry-body.service'
 import { articleScrollKey } from '../../scroll/list-scroll-memory';
 import { entryPageKey } from '../reading/article-page-key';
 import { EntryArticlePage } from './entry-article-page';
-import { ArticleSiteDto, ChapterDto, EntryDto, ReaderContent, TranscriptDto } from '../../models';
+import {
+  ArticleSiteDto,
+  ChapterDto,
+  EntryDto,
+  ReaderContent,
+  SubscriptionDto,
+  TranscriptDto,
+} from '../../models';
 import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
 import { ReaderModeService } from '../content/reader-mode.service';
 import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
@@ -77,6 +84,9 @@ import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
+import { SubscriptionRows } from '../../state/subscription-rows';
+import { RefreshActions } from '../../shell/refresh-actions.service';
+import { aSubscription } from '../../../../testing/subscription-testing';
 import { quoteOf, selectContents } from '../../../../testing/article-selection-testing';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
@@ -220,6 +230,7 @@ let loadMock: jest.Mock;
 let reloadMock: jest.Mock;
 let relatedArticlesMock: jest.Mock;
 let fakeBody: FakeEntryBodyService;
+const discoverFeeds = jest.fn();
 
 function mount(testEntry: EntryDto) {
   const fixture = TestBed.createComponent(ReaderViewComponent);
@@ -259,6 +270,7 @@ describe('ReaderViewComponent', () => {
     relatedArticlesMock = jest.fn(() =>
       of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0, story: null }),
     );
+    discoverFeeds.mockReset();
     fakeBody = new FakeEntryBodyService();
     fakeBody.setDefault(1, DEFAULT_BODY);
     TestBed.configureTestingModule({
@@ -277,6 +289,7 @@ describe('ReaderViewComponent', () => {
         { provide: ReaderApi, useValue: {} },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
+        { provide: RefreshActions, useValue: { discoverFeeds } },
         {
           provide: SummaryAvailabilityService,
           useValue: { summaries: signal(NO_SUMMARY_AVAILABILITY).asReadonly(), apply: jest.fn() },
@@ -628,6 +641,72 @@ describe('ReaderViewComponent', () => {
       expect(element.querySelector('app-article-site')).toBeNull();
       expect(flat(element)).not.toContain('via');
     });
+  });
+
+  describe('finding feeds (#3310)', () => {
+    const findFeeds = (open: EntryDto): HTMLButtonElement | null =>
+      (mount(open).nativeElement as HTMLElement).querySelector('.nav [aria-label="Find feeds"]');
+    const subscribeSavedFeed = (social: SubscriptionDto['social'] = null) =>
+      TestBed.inject(SubscriptionRows).stored.set([
+        aSubscription({ id: 1, sourceFormat: 'saved', social }),
+      ]);
+
+    it('looks on the site an aggregator’s article lives on', () => {
+      fakeBody.seedSite(1, { name: 'A blog', url: 'https://blog.test/post', iconUrl: null });
+
+      findFeeds(entry())!.click();
+
+      expect(discoverFeeds.mock.calls).toEqual([['https://blog.test/post']]);
+    });
+
+    it('looks on the site of a saved article', () => {
+      subscribeSavedFeed();
+
+      findFeeds(entry({ url: 'https://saved.test/read' }))!.click();
+
+      expect(discoverFeeds.mock.calls).toEqual([['https://saved.test/read']]);
+    });
+
+    it('is absent on an article of its site’s own feed', () => {
+      TestBed.inject(SubscriptionRows).stored.set([aSubscription({ id: 1 })]);
+
+      expect(findFeeds(entry())).toBeNull();
+    });
+
+    it('is absent on a post saved from a network', () => {
+      subscribeSavedFeed({ network: 'bluesky', kind: 'saved', accountId: null });
+
+      expect(findFeeds(entry())).toBeNull();
+    });
+
+    it('is absent on a saved article without an address', () => {
+      subscribeSavedFeed();
+
+      expect(findFeeds(entry({ url: null }))).toBeNull();
+    });
+
+    it('moves Share to the corner of a narrow pane only where Find feeds joins the bar', () => {
+      const barShare = (open: EntryDto): Element =>
+        (mount(open).nativeElement as HTMLElement).querySelector('.nav app-share-button')!;
+      fakeBody.seedSite(1, { name: 'A blog', url: 'https://blog.test/post', iconUrl: null });
+      fakeBody.setDefault(2, DEFAULT_BODY);
+
+      expect(barShare(entry({ id: 1 })).classList).toContain('share-in-corner-when-narrow');
+      expect(barShare(entry({ id: 2 })).classList).not.toContain('share-in-corner-when-narrow');
+    });
+  });
+
+  it('gives every toolbar button a tooltip with its spoken name (#3310)', () => {
+    loadMock.mockReturnValue(of<ReaderContent>(aReaderArticle()));
+    fakeBody.seedSite(1, { name: 'A blog', url: 'https://blog.test/post', iconUrl: null });
+    const buttons = [
+      ...(mount(entry()).nativeElement as HTMLElement).querySelectorAll('.nav button'),
+    ];
+
+    expect(buttons).toHaveLength(7);
+    expect(buttons.map((button) => button.getAttribute('title'))).toEqual(
+      buttons.map((button) => button.getAttribute('aria-label')),
+    );
   });
 
   describe('the meta line author', () => {

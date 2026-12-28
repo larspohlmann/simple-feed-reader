@@ -42,7 +42,7 @@
 
 // Icon-only actions get the sidebar chevron treatment: a full tap target around
 // a smaller bordered glyph box, kept while pending dots stand in for the icon.
-@mixin icon-only-box($action) {
+@mixin icon-only($action) {
   #{$action} {
     align-items: center;
     justify-content: center;
@@ -61,24 +61,24 @@
 
     @include glass-rim.ring(var(--border), control);
   }
+
+  #{$action} .txt {
+    display: none;
+  }
 }
 
 // Every list-header action switches form together, with no per-action exception (#1127).
 @container list-header (width <= #{bp.$container-list-header-compact}) {
-  @include icon-only-box('.list-header .list-action');
-
-  .list-header .list-action .txt {
-    display: none;
-  }
+  @include icon-only('.list-header .list-action');
 }
 
-// The reader view's nav has no list-header container and opts in per action.
-@media (width <= bp.$bp-sm) {
-  @include icon-only-box('.list-action.mobile-icon-only');
+@container article-page (width <= #{bp.$container-article-bar-compact}) {
+  @include icon-only('app-pane-bar .list-action');
+}
 
-  .list-action.mobile-icon-only .txt {
-    display: none;
-  }
+// The article footer's follow-story bell sits in no bar and opts in by itself.
+@media (width <= bp.$bp-sm) {
+  @include icon-only('.list-action.mobile-icon-only');
 }
 
 @media (prefers-reduced-motion: reduce) {

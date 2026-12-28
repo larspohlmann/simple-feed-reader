@@ -1,0 +1,11 @@
+<button
+  appListAction
+  type="button"
+  [attr.aria-label]="'reader.findFeeds' | transloco"
+  [attr.title]="'reader.findFeeds' | transloco"
+  appNeedsServer
+  (click)="refresh.discoverFeeds(url())"
+>
+  <app-icon name="rss_feed" size="sm" />
+  <span class="txt">{{ 'reader.findFeeds' | transloco }}</span>
+</button>

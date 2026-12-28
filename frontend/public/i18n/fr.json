@@ -2365,6 +2365,7 @@
       "quotesOther": "{{count}} citations"
     },
     "refreshArticle": "Recharger l'article",
+    "findFeeds": "Trouver des flux",
     "readingTime": "≈ {{minutes}} min",
     "fallback": {
       "transport": "Impossible de charger le texte intégral — affichage du résumé du flux.",

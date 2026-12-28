@@ -28,6 +28,7 @@ import {
 } from '../../../../testing/article-page-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { ShareButtonComponent } from '../share/share-button.component';
+import { RefreshActions } from '../../shell/refresh-actions.service';
 import { articleScrollKey } from '../../scroll/list-scroll-memory';
 import { linkPageKey } from '../reading/article-page-key';
 import {
@@ -93,6 +94,7 @@ describe('LinkReaderComponent', () => {
   const saving = signal<{ url: string; mark: PageMark } | null>(null);
   const save = jest.fn();
   const showArticleOf = jest.fn(() => Subscription.EMPTY);
+  const discoverFeeds = jest.fn();
   const offline = signal(false);
   let replies: Subject<ReaderContent>;
   let loadTarget: jest.Mock;
@@ -105,6 +107,7 @@ describe('LinkReaderComponent', () => {
     offline.set(false);
     save.mockReset();
     showArticleOf.mockClear();
+    discoverFeeds.mockReset();
     installMockResizeObserver();
     replies = new Subject<ReaderContent>();
     loadTarget = jest.fn(() => replies);
@@ -117,6 +120,7 @@ describe('LinkReaderComponent', () => {
       providers: [
         ...provideConnectivityForTest(offline),
         { provide: PageArticleSwap, useValue: { saving, save, showArticleOf } },
+        { provide: RefreshActions, useValue: { discoverFeeds } },
         provideAccountIdentity(),
         OpenLinkTitle,
         {
@@ -201,6 +205,28 @@ describe('LinkReaderComponent', () => {
     const share = fixture.debugElement.query(By.directive(ShareButtonComponent))
       .componentInstance as ShareButtonComponent;
     expect(share.url()).toBe('https://news.test/story');
+  });
+
+  const findFeeds = (fixture: ComponentFixture<LinkReaderComponent>): void =>
+    elementOf(fixture)
+      .querySelector<HTMLButtonElement>('.nav button[aria-label="Find feeds"]')!
+      .click();
+
+  it('finds feeds for the linked page', () => {
+    const fixture = mount();
+
+    findFeeds(fixture);
+
+    expect(discoverFeeds).toHaveBeenCalledWith(FIRST_LINK.url);
+  });
+
+  it('still finds feeds when the page could not be loaded', () => {
+    const fixture = mount();
+    reply(fixture, linkedPageFailure);
+
+    findFeeds(fixture);
+
+    expect(discoverFeeds).toHaveBeenCalledWith(FIRST_LINK.url);
   });
 
   it('renders the extracted page', async () => {
@@ -442,16 +468,26 @@ describe('LinkReaderComponent', () => {
       expect(save).toHaveBeenCalledWith(FIRST_LINK, mark);
     });
 
-    it('orders each pair as the article view does', () => {
+    it('orders Find feeds and each pair as the article view does', () => {
       const fixture = mount();
       reply(fixture, linkedPage);
-      const marks = (region: string) =>
-        [...elementOf(fixture).querySelectorAll(`${region} button.flag-toggle`)].map((each) =>
+      const labels = (buttons: string) =>
+        [...elementOf(fixture).querySelectorAll(buttons)].map((each) =>
           each.getAttribute('aria-label'),
         );
 
-      expect(marks('.nav')).toEqual(['Keep', 'Favorite']);
-      expect(marks('.corner-actions')).toEqual(['Favorite', 'Keep']);
+      expect(labels('.nav button').slice(-3)).toEqual(['Find feeds', 'Keep', 'Favorite']);
+      expect(labels('.corner-actions button.flag-toggle')).toEqual(['Favorite', 'Keep']);
+    });
+
+    it('gives every toolbar button a tooltip with its spoken name (#3310)', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const buttons = [...elementOf(fixture).querySelectorAll('.nav button')];
+
+      expect(buttons.map((button) => button.getAttribute('title'))).toEqual(
+        buttons.map((button) => button.getAttribute('aria-label')),
+      );
     });
 
     it('saves it from the corner too', () => {
