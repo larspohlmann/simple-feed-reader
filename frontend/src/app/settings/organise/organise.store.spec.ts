@@ -635,6 +635,17 @@ describe('OrganiseStore', () => {
       expect(store.networks()).toEqual(['bluesky']);
     });
 
+    it('keeps a ticked network offered when its last feed goes', () => {
+      const { store, subsSignal } = makeWithMutableSubscriptions(WITH_NETWORKS);
+      store.tagFilter.set(new Set(['bluesky']));
+
+      subsSignal.set(SUBS);
+      expect(store.networks()).toEqual(['bluesky']);
+
+      store.tagFilter.set(new Set());
+      expect(store.networks()).toEqual([]);
+    });
+
     it('opens and closes the networks with everything else', () => {
       const store = make(WITH_NETWORKS);
 

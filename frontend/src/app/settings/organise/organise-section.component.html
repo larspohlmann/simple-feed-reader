@@ -310,7 +310,7 @@
           (tagDragMoved)="moveTagDrag($event)"
           (tagDragEnded)="endTagDrag()"
         >
-          @if (node.children.length > 0) {
+          @if (showsChildren(node)) {
             <div class="children">
               @for (child of node.children; track child.group.key) {
                 <ng-container *ngTemplateOutlet="panel; context: { $implicit: child }" />

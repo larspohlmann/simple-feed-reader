@@ -377,6 +377,32 @@ describe('OrganiseSectionComponent', () => {
     expect(store.tagFilter()).toEqual(new Set(['bluesky']));
   });
 
+  const shownGroupKeys = () =>
+    fixture.debugElement
+      .queryAll(By.directive(OrganiseTagGroupComponent))
+      .map((panel) => (panel.componentInstance as OrganiseTagGroupComponent).group().key);
+
+  it('shows the subgroups of a network only while the network is open', async () => {
+    const search = makeSubscription({
+      id: 20,
+      social: { network: 'bluesky', kind: 'search', accountId: 1, query: 'a' },
+    });
+    const { store } = await renderWithMocks([...SUBS, search]);
+
+    expect(shownGroupKeys()).toEqual([TECH.id, 'bluesky', 'untagged']);
+
+    store.toggleGroup('bluesky');
+    fixture.detectChanges();
+
+    expect(shownGroupKeys()).toEqual([TECH.id, 'bluesky', 'bluesky/search', 'untagged']);
+  });
+
+  it('shows a child tag under a closed tag', async () => {
+    await renderWithMocks(SUBS, [TECH, { ...WORLD, parentId: TECH.id }]);
+
+    expect(shownGroupKeys()).toEqual([TECH.id, WORLD.id, 'untagged']);
+  });
+
   // Selection and filtering are separate state on the store; a bulk write must
   // reach every SELECTED feed, including one the current filter hides. Acting
   // on filteredSubscriptions()/visibleIds() instead would silently drop it.

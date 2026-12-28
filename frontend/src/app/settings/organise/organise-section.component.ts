@@ -27,7 +27,7 @@ import { IconButtonDirective } from '../../shared/icon-button/icon-button.direct
 import { stepMenu } from '../../shared/menu-keys';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
-import { OrganiseStore, OrganiseGroup, GroupKey } from './organise.store';
+import { OrganiseStore, OrganiseGroup, OrganiseGroupNode, GroupKey } from './organise.store';
 import { OrganiseTagGroupComponent } from './organise-tag-group.component';
 import { OrganiseFeedRowComponent } from './organise-feed-row.component';
 import { UnhealthyFeedRowComponent } from './health/unhealthy-feed-row.component';
@@ -252,6 +252,12 @@ export class OrganiseSectionComponent implements OnInit {
 
   protected depthOf(tag: TagDto): number {
     return this.hierarchy().depthOf(tag.id);
+  }
+
+  /** A closed network is one line; a tag shows the tags below it either way. */
+  protected showsChildren({ group, children }: OrganiseGroupNode): boolean {
+    if (children.length === 0) return false;
+    return group.network === null || this.store.isExpanded(group.key);
   }
 
   protected cueOf(group: OrganiseGroup): TagDropMark['kind'] | null {

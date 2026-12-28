@@ -516,6 +516,16 @@ describe('OrganiseTagGroupComponent', () => {
       ]);
     });
 
+    it('keeps the order of its rows, which a tag group lets drag change', async () => {
+      const sortingDisabled = () => query('.feeds').injector.get(CdkDropList).sortingDisabled;
+
+      await render(BLUESKY_GROUP);
+      expect(sortingDisabled()).toBe(true);
+
+      await render(GROUP);
+      expect(sortingDisabled()).toBe(false);
+    });
+
     it('takes no feed', async () => {
       await render(BLUESKY_GROUP);
       const lists = fixture.debugElement

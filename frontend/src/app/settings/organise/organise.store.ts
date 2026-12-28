@@ -10,7 +10,7 @@ import { TagsStore } from '../../reader/state/tags.store';
 import { toggled } from '../../core/toggled-set';
 import { SubscriptionDto, TagDto } from '../../reader/models';
 import { networkOf } from '../../reader/state/social-sections';
-import { SocialNetworkName } from '../../core/social-network';
+import { SOCIAL_NETWORKS, SocialNetworkName } from '../../core/social-network';
 import { NetworkGroupKey, OrganiseNetwork, networkFeeds } from './network-feeds';
 
 /** A tag, a network, one of its feed kinds, or the untagged bucket, which sits last. */
@@ -121,12 +121,13 @@ export class OrganiseStore {
 
   private readonly allNetworkFeeds = computed(() => networkFeeds(this.subs.subscriptions()));
 
-  /** The networks that hold a feed, whatever the filter shows. */
-  readonly networks = computed<SocialNetworkName[]>(() =>
-    this.allNetworkFeeds()
-      .filter((entry) => entry.parentKey === null)
-      .map((entry) => entry.network.name),
-  );
+  /** The networks that hold a feed, whatever the filter shows, and those the tag filter has ticked. */
+  readonly networks = computed<SocialNetworkName[]>(() => {
+    const holding = new Set(this.allNetworkFeeds().map((entry) => entry.network.name));
+    const ticked = this.tagFilter();
+
+    return SOCIAL_NETWORKS.filter((network) => holding.has(network) || ticked.has(network));
+  });
 
   readonly filterActive = computed(
     () => this.titleFilter().trim() !== '' || this.tagFilter().size > 0,

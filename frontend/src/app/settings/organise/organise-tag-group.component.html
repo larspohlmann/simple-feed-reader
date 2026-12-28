@@ -60,7 +60,7 @@
       }}</span>
 
       <span class="acts">
-        @if (ownOrder()) {
+        @if (hasOwnOrder()) {
           <button
             type="button"
             appIconButton
@@ -112,7 +112,7 @@
       class="feeds"
       cdkDropList
       [cdkDropListData]="group()"
-      [cdkDropListSortingDisabled]="!ownOrder()"
+      [cdkDropListSortingDisabled]="!hasOwnOrder()"
       [cdkDropListEnterPredicate]="acceptsFeeds"
       [cdkDropListSortPredicate]="allowsSortAt"
       (cdkDropListDropped)="onFeedDropped($event)"
@@ -122,7 +122,7 @@
           <app-organise-feed-row
             [subscription]="s"
             [sortable]="!dragDisabled()"
-            [reorderable]="ownOrder() && !store.filterActive()"
+            [reorderable]="hasOwnOrder() && !store.filterActive()"
             [hideTagId]="group().tag?.id ?? null"
             [attr.data-test]="dragDisabled() ? 'arrows-only' : null"
             [selected]="store.selectedIds().has(s.id)"

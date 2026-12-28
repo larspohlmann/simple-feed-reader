@@ -98,7 +98,7 @@ export class OrganiseTagGroupComponent {
   );
 
   /** A network's feeds keep the sidebar's order, which this page cannot change. */
-  protected readonly ownOrder = computed(() => this.group().network === null);
+  protected readonly hasOwnOrder = computed(() => this.group().network === null);
 
   protected readonly acceptsFeeds = (drag: CdkDrag): boolean => {
     const { tag, network } = this.group();
@@ -140,7 +140,7 @@ export class OrganiseTagGroupComponent {
   }
 
   protected canMoveFeed(index: number, offset: number): boolean {
-    if (!this.ownOrder()) return false;
+    if (!this.hasOwnOrder()) return false;
     const members = this.group().subscriptions;
     const target = index + offset;
     if (target < 0 || target >= members.length) return false;
@@ -190,7 +190,7 @@ export class OrganiseTagGroupComponent {
    *  The template also disables the arrows/drag handle under a filter; this
    *  is the defense in depth. */
   private persistOrder(ids: number[]): void {
-    if (this.store.filterActive() || !this.ownOrder()) return;
+    if (this.store.filterActive() || !this.hasOwnOrder()) return;
     const tag = this.group().tag;
     if (tag === null) {
       this.manage.reorderUntagged(ids);

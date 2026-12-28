@@ -11,6 +11,7 @@ follows them.
 - **Groups:** tags, then one group per network that has feeds (Bluesky, Mastodon, Lemmy), then Untagged. A network holds
   its subgroups, Searches and Feeds (Communities on Lemmy), each only while it has feeds, and below them the account
   feeds and the saved feed. A network without feeds has no group.
+  A closed network is one line; its subgroups show once it is open.
 - **Untagged** holds the feeds with no tag and no network.
 - **A tagged network feed** shows under its tag and in its network, as in the sidebar.
 - **Every feed is somewhere:** an empty saved feed of a network stays listed, in its network, though the sidebar hides it.
@@ -20,6 +21,7 @@ follows them.
   takes no network feed.
 - **Tags filter** lists the networks that have feeds, after "Untagged" and before the tags. Its "Untagged" means the
   same as the group. A title or tag filter hides groups and subgroups without a match, as it does for tags.
+  A ticked network keeps its box when its last feed goes.
 - **Expand all, collapse all** and the remembered open groups cover networks and subgroups.
 - **Look:** the tag panel as it is. A network is led by its logo, a subgroup by its sidebar glyph. For screen readers a
   subgroup's controls name the network too: "Bluesky – Searches".
