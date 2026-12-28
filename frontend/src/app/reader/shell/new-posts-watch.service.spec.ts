@@ -474,7 +474,7 @@ describe('NewPostsWatch (#3295)', () => {
 
         watch.show();
 
-        expect(replaceWith).toHaveBeenCalledTimes(1);
+        expect(replaceWith.mock.calls).toEqual([[pageOf(7, 6, 5), expect.any(String), rows(7, 6)]]);
         expect(prepend).not.toHaveBeenCalled();
       },
     );

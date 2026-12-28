@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   Observable,
   Subject,
@@ -9,6 +10,7 @@ import {
   from,
   map,
   of,
+  scan,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -66,7 +68,7 @@ export class EntriesStore {
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
   private readonly batches = accountSignal<readonly ReadonlySet<number>[]>([]);
-  /** The lead ids of each batch put above the loaded list since, the latest first (#3300). */
+  /** The lead ids of each batch of new posts, the latest first (#3300). */
   readonly arrivedBatches = this.batches.asReadonly();
   /** Where the first page came from and how long it took; a later page never replaces it. */
   readonly listDebug = accountSignal<ListDebug | null>(null);
@@ -74,6 +76,10 @@ export class EntriesStore {
   readonly matchedWords = this.searchMatches.words;
   private readonly landedLists = new Subject<LandedList>();
   readonly listLanded: Observable<LandedList> = this.landedLists.asObservable();
+  /** How many first pages have landed or failed to; unlike `loading`, it also moves when one lands without a load. */
+  readonly landings = toSignal(this.listLanded.pipe(scan((count) => count + 1, 0)), {
+    initialValue: 0,
+  });
 
   private readonly query = accountSignal<EntryQuery | null>(null);
   /** The list request on the wire, cancelled once a newer load or another account supersedes it: a stale
@@ -117,9 +123,13 @@ export class EntriesStore {
     });
   }
 
-  private land(query: EntryQuery, { page, stored }: FirstPage): void {
+  private land(
+    query: EntryQuery,
+    { page, stored }: FirstPage,
+    arrived: readonly ListItem[] = [],
+  ): void {
     const held = this.rows.cached(page.items);
-    this.batches.set([]);
+    this.batches.set(arrived.length > 0 ? [collectLeadIds(arrived)] : []);
     this.keep(held, this.unlisted());
     const ids = held.flatMap((item) => item.ids);
     if (stored) this.adoptStoredStates(page, ids);
@@ -202,18 +212,18 @@ export class EntriesStore {
     const arrived = this.cachedWithState(items);
     const arrivedIds = new Set(arrived.flatMap((item) => item.ids));
     const others = this.heldItems().filter((item) => !item.ids.some((id) => arrivedIds.has(id)));
-    this.batches.update((batches) => [new Set(items.map((item) => leadOf(item).id)), ...batches]);
+    this.batches.update((batches) => [collectLeadIds(items), ...batches]);
     this.keep([...arrived, ...others], this.unlisted());
     this.loadedAt.set(readAt);
   }
 
   /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
-  replaceWith(page: ListPage, readAt: string): void {
+  replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[] = []): void {
     const query = this.query();
     if (query === null) return;
     this.abandonRequests();
     this.loadedAt.set(readAt);
-    this.land(query, { page, stored: false });
+    this.land(query, { page, stored: false }, arrived);
   }
 
   loadMore(): void {
@@ -336,6 +346,10 @@ export class EntriesStore {
     this.unlisted.set(unlisted);
     this.rows.hold(this, new Set([...items, ...unlisted].flatMap((item) => item.ids)));
   }
+}
+
+function collectLeadIds(items: readonly ListItem[]): ReadonlySet<number> {
+  return new Set(items.map((item) => leadOf(item).id));
 }
 
 /** The list row a detail copy holds: an entry's record is shared, so it never carries the body. */

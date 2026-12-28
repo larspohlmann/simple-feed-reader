@@ -141,6 +141,7 @@ function mountAnother(over: Record<string, unknown> = {}): ComponentFixture<Entr
   const inputs = {
     title: 'All items',
     items: [entry(1), entry(2)],
+    landings: 0,
     loading: false,
     loadingMore: false,
     error: null,
@@ -3501,28 +3502,12 @@ describe('EntryListComponent', () => {
       expect(fill(fixture)).toBe('50');
     });
 
-    it('takes the total afresh on each load', () => {
+    it('takes the total afresh when another first page lands', () => {
       const fixture = mount(pagedList);
       const scroller = layOut(fixture, 100, 1100);
       scrollTo(fixture, scroller, 0);
 
-      fixture.componentRef.setInput('loading', true);
-      fixture.detectChanges();
-      scrollTo(fixture, scroller, 0);
-      fixture.componentRef.setInput('loading', false);
-      fixture.componentRef.setInput('titleCount', { value: 20, counts: 'items' });
-      fixture.detectChanges();
-      scrollTo(fixture, scroller, 1300);
-
-      expect(fill(fixture)).toBe('81.25');
-    });
-
-    it('takes the total afresh when a page read elsewhere takes the place of the list (#3328)', () => {
-      const fixture = mount(pagedList);
-      const scroller = layOut(fixture, 100, 1100);
-      scrollTo(fixture, scroller, 0);
-
-      fixture.componentRef.setInput('arrivedBatches', []);
+      fixture.componentRef.setInput('landings', 1);
       fixture.componentRef.setInput('titleCount', { value: 20, counts: 'items' });
       fixture.detectChanges();
       scrollTo(fixture, scroller, 1300);

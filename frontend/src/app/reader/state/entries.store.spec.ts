@@ -664,15 +664,25 @@ describe('EntriesStore', () => {
 
     it('is the list from then on, with no list request', () => {
       store.prepend([entry(3)], READ_AT);
-
+      const landings = store.landings();
       store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT);
 
       expect(listedIds()).toEqual([9, 8]);
       expect(store.arrivedBatches()).toEqual([]);
+      expect(store.landings()).toBe(landings + 1);
       expect(store.nextCursor()).toBe('C2');
       expect(store.loadedAt()).toBe(READ_AT);
       expect(store.loading()).toBe(false);
       ctrl.expectNone((request) => request.url === listUrl);
+    });
+
+    it('keeps its arrived rows apart as the only batch (#3330)', () => {
+      store.prepend([entry(3)], READ_AT);
+      const page = { items: [entry(9), entry(2), entry(8), entry(1)], nextCursor: null };
+
+      store.replaceWith(page, READ_AT, [entry(9), entry(8)]);
+
+      expect(store.arrivedBatches()).toEqual([new Set([9, 8])]);
     });
 
     it('drops a later page of the old list still on the wire', () => {

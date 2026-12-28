@@ -1,4 +1,4 @@
-import { Signal, computed, effect } from '@angular/core';
+import { Signal, computed, linkedSignal } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { ListItem } from '../../state/list-item';
 import { TitleCount } from '../list-header/list-header.component';
@@ -11,15 +11,17 @@ export interface EstimatedListBottomOptions {
   readonly hasMore: Signal<boolean>;
   readonly titleCount: Signal<TitleCount>;
   readonly isSearch: Signal<boolean>;
-  readonly loading: Signal<boolean>;
-  readonly arrivedBatches: Signal<readonly ReadonlySet<number>[]>;
+  readonly landings: Signal<number>;
+}
+
+interface LandedTotal {
+  readonly landings: number;
+  readonly total: number | null;
 }
 
 /** Where a paged list would end with every entry loaded (#1392): the progress rail's
- *  content end for the list. Built in a field initializer, for its effect. */
+ *  content end for the list. */
 export class EstimatedListBottom {
-  private highestTotal = 0;
-
   /** The header's count, unless a search (which has none) or nothing is counted yet. */
   private readonly headerTotal = computed(() => {
     const count = this.options.titleCount().value;
@@ -35,14 +37,14 @@ export class EstimatedListBottom {
     loadedTotal: this.options.hasMore() ? null : this.options.items().length,
   }));
 
-  private readonly _resetOnLoadEdge = effect(() => {
-    this.options.loading();
-    this.highestTotal = 0;
-  });
-
-  /** A first page put in place of the list lands without a load, but with a fresh, empty set of batches. */
-  private readonly _resetOnLanding = effect(() => {
-    if (this.options.arrivedBatches().length === 0) this.highestTotal = 0;
+  /** The highest count since the first page landed: reading lowers an unread count
+   *  while the read rows stay on screen. */
+  private readonly heldTotal = linkedSignal<LandedTotal, number | null>({
+    source: () => ({ landings: this.options.landings(), total: this.headerTotal() }),
+    computation: ({ landings, total }, previous) =>
+      previous?.source.landings === landings
+        ? Math.max(previous.value ?? 0, total ?? 0) || null
+        : total,
   });
 
   constructor(private readonly options: EstimatedListBottomOptions) {}
@@ -56,15 +58,8 @@ export class EstimatedListBottom {
       rowsBottom: scroller.toContentY(slots[slots.length - 1].getBoundingClientRect().bottom),
       shownEntries: layout.shownEntries,
       renderedEntries: layout.renderedEntries,
-      totalEntries: layout.loadedTotal ?? this.raiseHeldTotal(layout.headerTotal),
+      totalEntries: layout.loadedTotal ?? this.heldTotal(),
       complete: layout.complete,
     });
   };
-
-  /** Keeps the highest count since the load began: reading lowers an unread count
-   *  while the read rows stay on screen. */
-  private raiseHeldTotal(headerTotal: number | null): number | null {
-    this.highestTotal = Math.max(this.highestTotal, headerTotal ?? 0);
-    return this.highestTotal > 0 ? this.highestTotal : null;
-  }
 }

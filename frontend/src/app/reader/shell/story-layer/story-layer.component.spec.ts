@@ -60,6 +60,7 @@ class EntryListStubComponent {
   readonly loading = input(false);
   readonly mutating = input(false);
   readonly loadingMore = input(false);
+  readonly landings = input(0);
   readonly error = input<unknown>(null);
   readonly hasMore = input(false);
   readonly canMarkAllRead = input(false);
@@ -115,6 +116,7 @@ describe('StoryLayerComponent (#2329)', () => {
     loading: signal(false),
     mutating: signal(false),
     loadingMore: signal(false),
+    landings: signal(0),
     error: signal(null),
     nextCursor: signal<string | null>(null),
   };
