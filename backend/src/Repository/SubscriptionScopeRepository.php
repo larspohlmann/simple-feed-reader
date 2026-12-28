@@ -105,16 +105,14 @@ final class SubscriptionScopeRepository extends ServiceEntityRepository
 
     public function isOnNetwork(int $userId, int $subscriptionId): bool
     {
-        $networked = $this->createQueryBuilder('s')
-            ->select('s.id')
-            ->join('s.feed', 'f')
-            ->andWhere('s.id = :subscriptionId')->setParameter('subscriptionId', $subscriptionId)
-            ->andWhere('s.user = :userId')->setParameter('userId', $userId)
-            ->andWhere('f.network IS NOT NULL')
-            ->getQuery()
-            ->getOneOrNullResult();
-
-        return $networked !== null;
+        return ExistenceQuery::hasAnyRow(
+            $this->createQueryBuilder('s')
+                ->select('s.id')
+                ->join('s.feed', 'f')
+                ->andWhere('s.id = :subscriptionId')->setParameter('subscriptionId', $subscriptionId)
+                ->andWhere('s.user = :userId')->setParameter('userId', $userId)
+                ->andWhere('f.network IS NOT NULL'),
+        );
     }
 
     private function inFeedGroupQueryBuilder(int $userId, FeedGroup $group): QueryBuilder

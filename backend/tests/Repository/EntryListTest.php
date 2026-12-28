@@ -593,10 +593,7 @@ final class EntryListTest extends DbTestCase
         $userId = $this->user->requireId();
 
         $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites, limit: 2));
-        $cursor = new EntryCursor(
-            EntryListSort::FavoritedAt->requireInstant($page1[1]),
-            $page1[1]->entry->requireId(),
-        );
+        $cursor = $this->cursorAfterIn(EntryListSort::FavoritedAt, $page1[1]);
         $page2 = $this->repository()->listForUser(
             new EntryQuery($userId, view: EntryView::Favorites, cursor: $cursor, limit: 2),
         );
@@ -742,11 +739,11 @@ final class EntryListTest extends DbTestCase
         $firstPage = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
         self::assertSame(['network-liked', 'upvoted'], $this->guids($firstPage));
         $secondPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($firstPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $firstPage[1]), limit: 2),
         );
         self::assertSame(['locally-liked', 'liked-elsewhere'], $this->guids($secondPage));
         $lastPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($secondPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $secondPage[1]), limit: 2),
         );
         self::assertSame([], $lastPage);
         self::assertSame(4, $this->repository()->countLikedForUser($userId));
@@ -800,7 +797,7 @@ final class EntryListTest extends DbTestCase
 
         $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
         $page2 = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($page1[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterIn(EntryListSort::LikedAt, $page1[1]), limit: 2),
         );
 
         self::assertSame(['third', 'second'], $this->guids($page1));
@@ -975,9 +972,9 @@ final class EntryListTest extends DbTestCase
         );
     }
 
-    private function cursorAfterLike(EntryListRow $row): EntryCursor
+    private function cursorAfterIn(EntryListSort $sort, EntryListRow $row): EntryCursor
     {
-        return new EntryCursor(EntryListSort::LikedAt->requireInstant($row), $row->entry->requireId());
+        return new EntryCursor($sort->requireInstant($row), $row->entry->requireId());
     }
 
     public function testAnEntryWithoutAStateRowCarriesNoMarks(): void
@@ -1225,39 +1222,20 @@ final class EntryListTest extends DbTestCase
         $this->postIn($profile, 'at-10:30', '2026-07-05T10:30:00Z', '2026-07-05T10:36:00Z');
         $this->postIn($otherProfile, 'at-10:05', '2026-07-05T10:05:00Z', '2026-07-05T10:39:00Z');
         $this->postIn($profile, 'at-10:20', '2026-07-05T10:20:00Z', '2026-07-05T10:24:00Z');
-        $this->postIn($otherProfile, 'at-08:51', '2026-07-05T08:51:00Z', '2026-07-05T10:27:00Z');
+        $this->postIn($otherProfile, 'at-08:51', '2026-07-05T08:51:00Z', '2026-07-05T10:38:00Z');
     }
 
     /** @param list<string> $guids */
     #[DataProvider('provideNetworkListOrders')]
-    public function testANetworkListsItsPostsByPublishTime(ListOrder $order, array $guids): void
+    public function testANetworkListsAndPagesItsPostsByPublishTime(ListOrder $order, array $guids): void
     {
         $this->seedPostsFetchedOutOfOrder();
 
-        self::assertSame(
-            $guids,
-            $this->guids($this->repository()->listForUser($this->blueskyQuery(order: $order))),
-        );
-    }
+        $firstPage = $this->repository()->listForUser($this->blueskyQuery(2, $order));
+        $cursor = $this->cursorAfterIn(EntryListSort::PostedAt, $firstPage[1]);
+        $secondPage = $this->repository()->listForUser($this->blueskyQuery(2, $order, $cursor));
 
-    /** @param list<string> $guids */
-    #[DataProvider('provideNetworkListOrders')]
-    public function testANetworkListPagesByPublishTime(ListOrder $order, array $guids): void
-    {
-        $this->seedPostsFetchedOutOfOrder();
-        $paged = [];
-        $cursor = null;
-
-        do {
-            $rows = $this->repository()->listForUser($this->blueskyQuery(1, $order, $cursor));
-            $paged = [...$paged, ...$this->guids($rows)];
-            $cursor = $rows === [] ? null : new EntryCursor(
-                EntryListSort::PostedAt->requireInstant($rows[0]),
-                $rows[0]->entry->requireId(),
-            );
-        } while ($cursor !== null && \count($paged) <= \count($guids));
-
-        self::assertSame($guids, $paged);
+        self::assertSame($guids, [...$this->guids($firstPage), ...$this->guids($secondPage)]);
     }
 
     /** @return iterable<string, array{ListOrder, list<string>}> */

@@ -63,9 +63,10 @@ final readonly class EntryQuery
 
     public function ordering(): EntryListOrdering
     {
-        $sort = $this->isOrderedByPostTime()
-            ? EntryListSort::PostedAt
-            : EntryListSort::forView($this->view, $this->labelScope);
+        $sort = EntryListSort::forView($this->view, $this->labelScope);
+        if ($sort === EntryListSort::PublishedDate && $this->listsNetworkPosts) {
+            $sort = EntryListSort::PostedAt;
+        }
 
         return new EntryListOrdering($sort, $this->order);
     }
@@ -86,13 +87,13 @@ final readonly class EntryQuery
      */
     public function isDateOrderedFanIn(): bool
     {
-        return $this->subscriptionId === null && $this->isDateOrdered();
+        return $this->subscriptionId === null && $this->ordering()->sort === EntryListSort::PublishedDate;
     }
 
     /** One subscription's chronological list, the shape that walks that feed's roots by index. */
     public function isDateOrderedSubscription(): bool
     {
-        return $this->subscriptionId !== null && $this->isDateOrdered();
+        return $this->subscriptionId !== null && $this->view->isChronological();
     }
 
     #[\NoDiscard]
@@ -159,15 +160,5 @@ final readonly class EntryQuery
     public function isNarrowed(): bool
     {
         return $this->tagId !== null || $this->networkScope !== null || $this->feedGroup !== null;
-    }
-
-    private function isDateOrdered(): bool
-    {
-        return $this->view->isChronological() && !$this->listsNetworkPosts;
-    }
-
-    private function isOrderedByPostTime(): bool
-    {
-        return $this->view->isChronological() && $this->listsNetworkPosts;
     }
 }

@@ -50,7 +50,7 @@ enum EntryListSort
     /**
      * The DQL expression this sort orders and keyset-filters on. Both aliases
      * (`e` for the entry, `es` for the caller's state row) are present in the
-     * shared list-row query builder, so either is safe to name here. A computed sort's expression holds subqueries:
+     * shared list-row query builder, so either is safe to name here. A computed sort's expression may hold subqueries:
      * each copy in one query needs its own $aliasPrefix, as DQL refuses a repeated alias.
      */
     public function orderColumn(string $aliasPrefix = ''): string

@@ -81,15 +81,15 @@ final class EntryQueryTest extends TestCase
         }
     }
 
-    public function testANetworkFeedsChronologicalViewSortsByPostTimeAndIsNotDateOrdered(): void
+    public function testANetworkFeedSortsByPostTimeAndStillWalksItsRoots(): void
     {
         $query = (new EntryQuery(1, EntryView::All, subscriptionId: 5))->withNetworkPosts();
 
         self::assertSame(EntryListSort::PostedAt, $query->ordering()->sort);
-        self::assertFalse($query->isDateOrderedSubscription());
+        self::assertTrue($query->isDateOrderedSubscription());
     }
 
-    public function testAnOrdinaryFeedAndASavedViewOfANetworkKeepTheirSort(): void
+    public function testANetworksFavoritesKeepTheirMarkSort(): void
     {
         $favorites = new EntryQuery(
             1,
@@ -97,10 +97,6 @@ final class EntryQueryTest extends TestCase
             networkScope: NetworkScope::whole(SocialNetwork::Bluesky),
         );
 
-        self::assertSame(
-            EntryListSort::PublishedDate,
-            (new EntryQuery(1, EntryView::All, subscriptionId: 5))->ordering()->sort,
-        );
         self::assertSame(EntryListSort::FavoritedAt, $favorites->ordering()->sort);
     }
 

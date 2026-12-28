@@ -70,19 +70,8 @@ final class EntryListSortTest extends TestCase
 
     public function testTheLikedViewSortsByItsNewestLike(): void
     {
-        $computedSortInstant = new \DateTimeImmutable('2026-11-09T14:00:00Z');
-        $row = $this->row(computedSortInstant: $computedSortInstant);
-
         self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked, null));
-        self::assertSame($computedSortInstant, EntryListSort::LikedAt->requireInstant($row));
         self::assertStringStartsWith('LATEST_INSTANT(es.likedAt, (SELECT MAX(', EntryListSort::LikedAt->orderColumn());
-    }
-
-    public function testTheLikedSortRejectsARowWithoutItsLikeInstant(): void
-    {
-        $this->expectException(\LogicException::class);
-
-        EntryListSort::LikedAt->requireInstant($this->row());
     }
 
     public function testTheLabeledViewSortsByItsLatestLabel(): void
@@ -95,9 +84,9 @@ final class EntryListSortTest extends TestCase
     #[DataProvider('provideComputedSorts')]
     public function testAComputedSortReadsTheComputedInstant(EntryListSort $sort): void
     {
-        $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z');
+        $computedInstant = new \DateTimeImmutable('2026-12-24T10:00:00Z');
 
-        self::assertSame($labeledAt, $sort->requireInstant($this->row(computedSortInstant: $labeledAt)));
+        self::assertSame($computedInstant, $sort->requireInstant($this->row(computedSortInstant: $computedInstant)));
     }
 
     #[DataProvider('provideComputedSorts')]
@@ -111,12 +100,13 @@ final class EntryListSortTest extends TestCase
     /** @return iterable<string, array{EntryListSort}> */
     public static function provideComputedSorts(): iterable
     {
+        yield 'the latest like' => [EntryListSort::LikedAt];
         yield 'the latest label' => [EntryListSort::LabeledAt];
         yield 'one label' => [EntryListSort::ScopedLabelAt];
         yield 'the post time' => [EntryListSort::PostedAt];
     }
 
-    public function testOnlyThePostTimeTheLikeAndTheLabelSortsAreComputed(): void
+    public function testOnlyTheSortsWithoutAColumnAreComputed(): void
     {
         self::assertSame(
             [

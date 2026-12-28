@@ -89,6 +89,8 @@ asked for it does not see it. So a tap reloads nothing (#3300):
   above read" leaves nothing above or below it. When the only new row leaves by itself, un-favourited for instance, it
   stays until the next reload, as the other dividers of the list do.
 - **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
+- **A network's list or a network feed's reloads too** (#3326): it goes by publish time, so a new post can belong between
+  older ones, or past the page that was read.
 - **"100+ new posts" reloads the list.** More posts than one page holds would leave a gap between the new ones and the
   old, and nothing in the list would say so.
 - **Any reload of the list** (a refresh, another order, coming back later) lays everything out as one list again,
