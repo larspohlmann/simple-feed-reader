@@ -133,7 +133,7 @@ export class NewPostsWatch {
   readonly pending: Signal<NewPosts | null> = computed(() => this.findNewPostsIn(this.freshPage()));
 
   /** Puts the waiting posts above the list. More of them than a page leave a gap below, so their page then takes the
-   *  list's place, as in a list by publish time, where a waiting post can belong between older ones (#3326). */
+   *  list's place, as in a list by publish time: a new post can sort past that page, and only its cursor leads there (#3326). */
   show(): void {
     const fresh = this.freshPage();
     if (fresh === null) return;

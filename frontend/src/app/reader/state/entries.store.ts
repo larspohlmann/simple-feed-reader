@@ -126,10 +126,10 @@ export class EntriesStore {
   private land(
     query: EntryQuery,
     { page, stored }: FirstPage,
-    arrived: readonly ListItem[] = [],
+    batches: readonly ReadonlySet<number>[] = [],
   ): void {
     const held = this.rows.cached(page.items);
-    this.batches.set(arrived.length > 0 ? [collectLeadIds(arrived)] : []);
+    this.batches.set(batches);
     this.keep(held, this.unlisted());
     const ids = held.flatMap((item) => item.ids);
     if (stored) this.adoptStoredStates(page, ids);
@@ -217,13 +217,17 @@ export class EntriesStore {
     this.loadedAt.set(readAt);
   }
 
-  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again.
+   *  Its `arrived` rows go on top of the others (#3334). */
   replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[] = []): void {
     const query = this.query();
     if (query === null) return;
     this.abandonRequests();
     this.loadedAt.set(readAt);
-    this.land(query, { page, stored: false }, arrived);
+    const arrivedIds = collectLeadIds(arrived);
+    const items = [...arrived, ...itemsWithout(page.items, arrivedIds)];
+    const batches = arrived.length > 0 ? [arrivedIds] : [];
+    this.land(query, { page: { ...page, items }, stored: false }, batches);
   }
 
   loadMore(): void {
@@ -252,7 +256,7 @@ export class EntriesStore {
   /** `items` less the ones a row holds already: a post put above the list can sort below its last row. */
   private unheld(items: readonly ListItem[]): ListItem[] {
     const heldIds = new Set(this.heldItems().flatMap((item) => item.ids));
-    return items.filter((item) => !heldIds.has(leadOf(item).id));
+    return itemsWithout(items, heldIds);
   }
 
   /** The entry with `id`: its listed row, else the unlisted one held for it. */
@@ -346,6 +350,10 @@ export class EntriesStore {
     this.unlisted.set(unlisted);
     this.rows.hold(this, new Set([...items, ...unlisted].flatMap((item) => item.ids)));
   }
+}
+
+function itemsWithout(items: readonly ListItem[], leadIds: ReadonlySet<number>): ListItem[] {
+  return items.filter((item) => !leadIds.has(leadOf(item).id));
 }
 
 function collectLeadIds(items: readonly ListItem[]): ReadonlySet<number> {

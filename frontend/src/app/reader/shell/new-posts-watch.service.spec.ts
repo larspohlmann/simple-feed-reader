@@ -465,7 +465,7 @@ describe('NewPostsWatch (#3295)', () => {
       ['a network', { kind: 'network', network: 'bluesky', unread: false }],
       ['a network feed', { kind: 'subscription', id: 1, unread: false }],
     ])(
-      'puts their page in place of the list of %s, where a new post can belong between older ones (#3326)',
+      'puts their page in place of the list of %s, whose later pages can hold new posts too (#3326)',
       async (_list, networkList) => {
         selection.set(networkList);
         await settle();

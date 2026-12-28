@@ -676,12 +676,13 @@ describe('EntriesStore', () => {
       ctrl.expectNone((request) => request.url === listUrl);
     });
 
-    it('keeps its arrived rows apart as the only batch (#3330)', () => {
+    it('puts all its arrived rows on top, as the only batch (#3334)', () => {
       store.prepend([entry(3)], READ_AT);
-      const page = { items: [entry(9), entry(2), entry(8), entry(1)], nextCursor: null };
+      const page = { items: [entry(2), entry(9), entry(1), entry(8)], nextCursor: null };
 
       store.replaceWith(page, READ_AT, [entry(9), entry(8)]);
 
+      expect(listedIds()).toEqual([9, 8, 2, 1]);
       expect(store.arrivedBatches()).toEqual([new Set([9, 8])]);
     });
 
