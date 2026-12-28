@@ -6,6 +6,7 @@ import { ListArrivals } from './list-arrivals.service';
 import { ListCover } from './list-cover';
 import { ListHeading } from './list-heading.service';
 import { ListReload } from './list-reload.service';
+import { NewPostsImages } from './new-posts-images.service';
 import { NewPostsWatch } from './new-posts-watch.service';
 import { ReaderRouteState } from './reader-route-state.service';
 
@@ -27,5 +28,6 @@ export function provideRouteList(): Provider[] {
     ListArrivals,
     ListReload,
     NewPostsWatch,
+    NewPostsImages,
   ];
 }

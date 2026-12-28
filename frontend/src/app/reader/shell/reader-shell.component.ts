@@ -35,6 +35,7 @@ import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
 import { RefreshActions } from './refresh-actions.service';
 import { ListReload } from './list-reload.service';
+import { NewPostsImages } from './new-posts-images.service';
 import { NewPostsWatch } from './new-posts-watch.service';
 import { PageArticleSwap } from './page-article-swap.service';
 import { OpenLinkTitle } from './open-link-title';
@@ -59,7 +60,7 @@ import { SearchNavigation } from '../query/search-navigation.service';
 import { ListOrderService } from '../list/list-order.service';
 import { ListPreferences } from '../list/list-preferences.service';
 import { ListScrollReset } from '../scroll/list-scroll-reset';
-import { SubscriptionTagDto, TagDto } from '../models';
+import { TagDto } from '../models';
 import { ReaderHeaderComponent } from './header/reader-header.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { EntryListComponent } from '../list/entry-list/entry-list.component';
@@ -213,12 +214,9 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Feed tags keyed by subscription id — feeds the tag pills on entries and the
    *  article view without threading tags through each entry DTO. */
-  readonly feedTags = computed(() => {
-    const tagsBySubscription = new Map<number, SubscriptionTagDto[]>();
-    for (const subscription of this.subs.subscriptions())
-      tagsBySubscription.set(subscription.id, subscription.tags);
-    return tagsBySubscription;
-  });
+  readonly feedTags = computed(
+    () => new Map(this.subs.subscriptions().map(({ id, tags }) => [id, tags])),
+  );
   readonly paneMode = computed(() => this.layout.mode() === 'pane' && this.screen.isWide());
   readonly searchPane = computed(
     () =>
@@ -350,6 +348,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly listReload = inject(ListReload);
   protected readonly newPosts = inject(NewPostsWatch);
+  private readonly newPostsImages = inject(NewPostsImages);
 
   private readonly _closeDrawerOnNavigation = closeDrawerOnNavigation(this.sidebarOpen, () =>
     this.setSidebarOpen(false),

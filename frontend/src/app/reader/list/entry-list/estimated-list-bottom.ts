@@ -12,6 +12,7 @@ export interface EstimatedListBottomOptions {
   readonly titleCount: Signal<TitleCount>;
   readonly isSearch: Signal<boolean>;
   readonly loading: Signal<boolean>;
+  readonly arrivedBatches: Signal<readonly ReadonlySet<number>[]>;
 }
 
 /** Where a paged list would end with every entry loaded (#1392): the progress rail's
@@ -37,6 +38,11 @@ export class EstimatedListBottom {
   private readonly _resetOnLoadEdge = effect(() => {
     this.options.loading();
     this.highestTotal = 0;
+  });
+
+  /** A first page put in place of the list lands without a load, but with a fresh, empty set of batches. */
+  private readonly _resetOnLanding = effect(() => {
+    if (this.options.arrivedBatches().length === 0) this.highestTotal = 0;
   });
 
   constructor(private readonly options: EstimatedListBottomOptions) {}

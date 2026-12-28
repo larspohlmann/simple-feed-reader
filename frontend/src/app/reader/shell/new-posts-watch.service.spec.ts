@@ -43,7 +43,7 @@ describe('NewPostsWatch (#3295)', () => {
   const preferencesReady = signal(true);
   let readPage: jest.Mock<Observable<ListPage>, [EntryQuery]>;
   const prepend = jest.fn();
-  const reload = jest.fn();
+  const replaceWith = jest.fn();
   let watch: NewPostsWatch;
 
   /** Runs the effects, then lets a read that answered at once land: a resource takes its answer in a microtask. */
@@ -95,11 +95,11 @@ describe('NewPostsWatch (#3295)', () => {
     preferencesReady.set(true);
     readPage = jest.fn<Observable<ListPage>, [EntryQuery]>(() => of(pageOf(7, 6, 5)));
     prepend.mockClear();
-    reload.mockClear();
+    replaceWith.mockClear();
     TestBed.configureTestingModule({
       providers: [
         NewPostsWatch,
-        ...provideRouteListForTest({ items, loading, loadedAt, prepend, reload }, selection),
+        ...provideRouteListForTest({ items, loading, loadedAt, prepend, replaceWith }, selection),
         ...provideConnectivityForTest(offline),
         { provide: ListArrivals, useValue: { mark: arrivalMark } },
         { provide: SubscriptionRows, useValue: { find: (id: number) => FEEDS.get(id) ?? null } },
@@ -445,10 +445,11 @@ describe('NewPostsWatch (#3295)', () => {
       watch.show();
 
       expect(prepend.mock.calls).toEqual([[rows(7, 6), '2026-12-27T14:00:00Z']]);
-      expect(reload).not.toHaveBeenCalled();
+      expect(replaceWith).not.toHaveBeenCalled();
     });
 
-    it('loads the list anew when they fill the page, which would leave a gap below them', async () => {
+    it('puts their page in place of the list when they fill it, which would leave a gap below them', async () => {
+      jest.setSystemTime(new Date('2026-12-27T14:00:00Z'));
       readPage.mockReturnValue(of(pageOf(9, 8, 7)));
       await settle();
       await moveMark();
@@ -456,7 +457,7 @@ describe('NewPostsWatch (#3295)', () => {
 
       watch.show();
 
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(replaceWith.mock.calls).toEqual([[pageOf(9, 8, 7), '2026-12-27T14:00:00Z']]);
       expect(prepend).not.toHaveBeenCalled();
     });
 
@@ -464,7 +465,7 @@ describe('NewPostsWatch (#3295)', () => {
       ['a network', { kind: 'network', network: 'bluesky', unread: false }],
       ['a network feed', { kind: 'subscription', id: 1, unread: false }],
     ])(
-      'loads the list of %s anew, where a new post can belong between older ones (#3326)',
+      'puts their page in place of the list of %s, where a new post can belong between older ones (#3326)',
       async (_list, networkList) => {
         selection.set(networkList);
         await settle();
@@ -473,7 +474,7 @@ describe('NewPostsWatch (#3295)', () => {
 
         watch.show();
 
-        expect(reload).toHaveBeenCalledTimes(1);
+        expect(replaceWith).toHaveBeenCalledTimes(1);
         expect(prepend).not.toHaveBeenCalled();
       },
     );
@@ -486,7 +487,15 @@ describe('NewPostsWatch (#3295)', () => {
       watch.show();
 
       expect(prepend).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(replaceWith).not.toHaveBeenCalled();
+    });
+
+    it('tells which rows wait', async () => {
+      await settle();
+      expect(watch.waitingRows()).toEqual([]);
+
+      await moveMark();
+      expect(watch.waitingRows()).toEqual(rows(7, 6));
     });
 
     it('does nothing with none on offer', async () => {
@@ -495,7 +504,7 @@ describe('NewPostsWatch (#3295)', () => {
       watch.show();
 
       expect(prepend).not.toHaveBeenCalled();
-      expect(reload).not.toHaveBeenCalled();
+      expect(replaceWith).not.toHaveBeenCalled();
     });
   });
 

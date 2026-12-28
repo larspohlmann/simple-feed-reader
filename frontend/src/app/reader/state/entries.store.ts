@@ -99,25 +99,10 @@ export class EntriesStore {
     // the cursor is dropped, so no pagination can extend the stale list.
     this.nextCursor.set(null);
     this.loading.set(true);
-    // A fresh top-of-list load abandons any pagination still on the wire.
-    this.loadingMore.set(false);
-    this.failure.clear();
+    this.abandonRequests();
     this.loadedAt.set(wireTimestamp(new Date()));
-    this.listRequest?.unsubscribe();
     this.listRequest = this.firstPage(query).subscribe({
-      next: ({ page, stored }) => {
-        const held = this.rows.cached(page.items);
-        this.batches.set([]);
-        this.keep(held, this.unlisted());
-        const ids = held.flatMap((item) => item.ids);
-        if (stored) this.adoptStoredStates(page, ids);
-        else this.states.refresh(ids);
-        this.nextCursor.set(page.nextCursor);
-        this.listDebug.set(page.debug ?? null);
-        this.searchMatches.replaceWith(page);
-        this.loading.set(false);
-        this.landedLists.next({ query, page });
-      },
+      next: (firstPage) => this.land(query, firstPage),
       error: (error: HttpErrorResponse) => {
         // Drop the retained rows: loading ends here, so they would un-dim and
         // turn interactive again while belonging to a view the user has left.
@@ -130,6 +115,20 @@ export class EntriesStore {
         this.landedLists.next({ query, page: null });
       },
     });
+  }
+
+  private land(query: EntryQuery, { page, stored }: FirstPage): void {
+    const held = this.rows.cached(page.items);
+    this.batches.set([]);
+    this.keep(held, this.unlisted());
+    const ids = held.flatMap((item) => item.ids);
+    if (stored) this.adoptStoredStates(page, ids);
+    else this.states.refresh(ids);
+    this.nextCursor.set(page.nextCursor);
+    this.listDebug.set(page.debug ?? null);
+    this.searchMatches.replaceWith(page);
+    this.loading.set(false);
+    this.landedLists.next({ query, page });
   }
 
   private firstPage(query: EntryQuery): Observable<FirstPage> {
@@ -159,11 +158,16 @@ export class EntriesStore {
   }
 
   private dropList(): void {
-    this.listRequest?.unsubscribe();
+    this.abandonRequests();
     this.query.set(null);
     this.nextCursor.set(null);
     this.listDebug.set(null);
     this.loading.set(false);
+  }
+
+  /** Drops the list request or the later page on the wire, and the failure of the last one. */
+  private abandonRequests(): void {
+    this.listRequest?.unsubscribe();
     this.loadingMore.set(false);
     this.failure.clear();
   }
@@ -201,6 +205,15 @@ export class EntriesStore {
     this.batches.update((batches) => [new Set(items.map((item) => leadOf(item).id)), ...batches]);
     this.keep([...arrived, ...others], this.unlisted());
     this.loadedAt.set(readAt);
+  }
+
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
+  replaceWith(page: ListPage, readAt: string): void {
+    const query = this.query();
+    if (query === null) return;
+    this.abandonRequests();
+    this.loadedAt.set(readAt);
+    this.land(query, { page, stored: false });
   }
 
   loadMore(): void {

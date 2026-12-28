@@ -36,19 +36,24 @@ export class SpringJump {
     inject(DestroyRef).onDestroy(() => this.stop());
   }
 
-  /** `content` is what dips on arrival. */
-  start(scroller: ScrollHost, content: HTMLElement, destination: number): void {
+  /** `content` is what dips on arrival, which resolves the promise; a jump the user takes over never does. */
+  start(scroller: ScrollHost, content: HTMLElement, destination: number): Promise<void> {
     this.stop();
     if (this.reduceMotion) {
       scroller.scrollTop = destination;
-      return;
+      return Promise.resolve();
     }
     const jump = this.planJump(scroller, content, destination);
-    if (jump.distance === 0) return;
-    this.zone.runOutsideAngular(() => {
-      this.listenForTakeover();
-      this.run(jump, scroller, content);
-    });
+    if (jump.distance === 0) return Promise.resolve();
+    return new Promise((resolve) =>
+      this.zone.runOutsideAngular(() => {
+        this.listenForTakeover();
+        this.run(jump, scroller, (arrivedAt) => {
+          dipOnSpring(content, jump.arrivalSpeed, arrivedAt);
+          resolve();
+        });
+      }),
+    );
   }
 
   readonly stop = (): void => {
@@ -80,7 +85,7 @@ export class SpringJump {
     return { from, distance, duration, arrivalSpeed: Math.sign(distance) * speed };
   }
 
-  private run(jump: Jump, scroller: ScrollHost, content: HTMLElement): void {
+  private run(jump: Jump, scroller: ScrollHost, onLanded: (at: number) => void): void {
     const advance = (now: number, startedAt: number): void => {
       const elapsed = Math.min(now - startedAt, jump.duration);
       scroller.scrollTop = positionAt(jump, elapsed);
@@ -89,7 +94,7 @@ export class SpringJump {
         return;
       }
       this.stop();
-      dipOnSpring(content, jump.arrivalSpeed, startedAt + jump.duration);
+      onLanded(startedAt + jump.duration);
     };
     this.frame = this.view.requestAnimationFrame((now) => advance(now, now));
   }

@@ -60,8 +60,21 @@ describe('SpringJump (#2932, #2935, #2970)', () => {
 
   function startJump(from: number, destination: number): FakeScroller {
     const scroller = new FakeScroller(from);
-    TestBed.inject(SpringJump).start(scroller as unknown as ScrollHost, content, destination);
+    void TestBed.inject(SpringJump).start(scroller as unknown as ScrollHost, content, destination);
     return scroller;
+  }
+
+  /** Starts a jump to the top and tells whether it has reported its arrival yet. */
+  function startReportedJump(from: number): () => Promise<boolean> {
+    let arrived = false;
+    const scroller = new FakeScroller(from) as unknown as ScrollHost;
+    void TestBed.inject(SpringJump)
+      .start(scroller, content, 0)
+      .then(() => (arrived = true));
+    return async () => {
+      await Promise.resolve();
+      return arrived;
+    };
   }
 
   function playFrame(): void {
@@ -182,11 +195,36 @@ describe('SpringJump (#2932, #2935, #2970)', () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it('goes there at once under reduced motion', () => {
+  it('reports its arrival, and not before', async () => {
+    const hasArrived = startReportedJump(5000);
+    playFrame();
+    playFrame();
+    expect(await hasArrived()).toBe(false);
+
+    playToEnd();
+    expect(await hasArrived()).toBe(true);
+  });
+
+  it('reports no arrival once the user has taken over', async () => {
+    const hasArrived = startReportedJump(5000);
+    playFrame();
+
+    window.dispatchEvent(new Event('wheel'));
+    playToEnd();
+
+    expect(await hasArrived()).toBe(false);
+  });
+
+  it('reports its arrival at once when already at the destination', async () => {
+    expect(await startReportedJump(0)()).toBe(true);
+  });
+
+  it('goes there at once under reduced motion', async () => {
     window.matchMedia = jest.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia;
     const scroller = startJump(5000, 0);
 
     expect(scroller.scrollTop).toBe(0);
     expect(frames.size).toBe(0);
+    expect(await startReportedJump(5000)()).toBe(true);
   });
 });

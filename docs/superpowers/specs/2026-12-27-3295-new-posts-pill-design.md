@@ -89,9 +89,10 @@ asked for it does not see it. So a tap reloads nothing (#3300):
   above read" leaves nothing above or below it. When the only new row leaves by itself, un-favourited for instance, it
   stays until the next reload, as the other dividers of the list do.
 - **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
-- **A network's list or a network feed's reloads too** (#3326): it goes by publish time, so a new post can belong between
-  older ones, or past the page that was read.
-- **"100+ new posts" reloads the list.** More posts than one page holds would leave a gap between the new ones and the
+- **In a network's list or a network feed's the page read takes the list's place** (#3326, #3328): it goes by publish
+  time, so a new post can belong between older ones. The list is not fetched again, so in an
+  unread list a post read since that page was taken still shows, as a read row.
+- **"100+ new posts" does the same.** More posts than one page holds would leave a gap between the new ones and the
   old, and nothing in the list would say so.
 - **Any reload of the list** (a refresh, another order, coming back later) lays everything out as one list again,
   without the divider.
@@ -118,7 +119,8 @@ after that is read when the reader is back.
 - The reader's own marks on Favorites, Kept, Liked and Viewed move the total too, and counts that land after the list
   on a manual refresh move either trigger. Each costs up to two reads that find nothing.
 - A first page is about 38 KB on the wire (188 KB of JSON).
-- The page read serves the count and the tap, which costs no request of its own unless it reloads ("100+").
+- The page read serves the count and the tap, which does not fetch the list again.
+- The first six pictures of the new posts load while the pill shows (#3328).
 - A failed read changes nothing on screen; the second read or the next change tries again. Only when both
   reads of a change fail does the pill go.
 

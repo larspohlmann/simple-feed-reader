@@ -650,6 +650,52 @@ describe('EntriesStore', () => {
     });
   });
 
+  describe('a first page read elsewhere, put in place of the list (#3328)', () => {
+    const READ_AT = '2026-12-28T14:00:00Z';
+    const listUrl = 'https://api.test/api/entries';
+    const listedIds = () => store.entries().map((listedEntry) => listedEntry.id);
+
+    beforeEach(() => {
+      store.load({ view: 'all' });
+      ctrl
+        .expectOne((request) => request.url === listUrl)
+        .flush({ entries: [entry(2), entry(1)], nextCursor: 'C1' });
+    });
+
+    it('is the list from then on, with no list request', () => {
+      store.prepend([entry(3)], READ_AT);
+
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: 'C2' }, READ_AT);
+
+      expect(listedIds()).toEqual([9, 8]);
+      expect(store.arrivedBatches()).toEqual([]);
+      expect(store.nextCursor()).toBe('C2');
+      expect(store.loadedAt()).toBe(READ_AT);
+      expect(store.loading()).toBe(false);
+      ctrl.expectNone((request) => request.url === listUrl);
+    });
+
+    it('drops a later page of the old list still on the wire', () => {
+      store.loadMore();
+      const laterPage = ctrl.expectOne((request) => request.params.get('cursor') === 'C1');
+
+      store.replaceWith({ items: [entry(9)], nextCursor: 'C2' }, READ_AT);
+
+      expect(laterPage.cancelled).toBe(true);
+      expect(store.loadingMore()).toBe(false);
+    });
+
+    it('asks for the state of its rows again', () => {
+      const stateUrl = 'https://api.test/api/entries/state';
+      ctrl.match((request) => request.url === stateUrl);
+
+      store.replaceWith({ items: [entry(9), entry(8)], nextCursor: null }, READ_AT);
+
+      const asked = ctrl.match((request) => request.url === stateUrl);
+      expect(asked.map(({ request }) => request.body)).toEqual([{ ids: [9, 8] }]);
+    });
+  });
+
   it('appends on loadMore and terminates on a null cursor', () => {
     store.load({ view: 'unread' });
     ctrl

@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setVisibility } from '../src/testing/visibility-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { boxOf, rightEdge } from './support/geometry';
+import { stubImageHost } from './support/images';
 import {
   countsJson,
   entryWire,
@@ -22,6 +23,7 @@ const CACHE_CATCH_UP_MS = 90_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
+const imageOf = (id: number) => `https://images.test/${id}.png`;
 
 interface GrowingList {
   /** Puts this many newer posts on top of the server's list, and counts them. */
@@ -38,7 +40,8 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
   const buildEntries = () =>
     Array.from({ length: newestId }, (_, index) => {
       const id = newestId - index;
-      return entryWire({ id, title: titleOf(id), source: FEED_TITLE });
+      const imageUrl = id > SHOWN_ENTRIES ? imageOf(id) : null;
+      return entryWire({ id, title: titleOf(id), source: FEED_TITLE, imageUrl });
     });
 
   // A feed at its cap: every arrival pushes an old post out, so its count stands (#3297).
@@ -68,6 +71,7 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
       });
     },
   );
+  await stubImageHost(page, 'images.test');
   await stubMovingChangeMarker(page);
 
   const catchUp = () => {
@@ -153,6 +157,67 @@ test('offers the posts that arrived and shows them from the top', async ({ page 
   expect((await boxOf(divider)).y).toBeLessThan((await boxOf(row(page, 30))).y);
   expect(pageReads()).toBe(0);
   await expect(pill(page)).toHaveCount(0);
+  await expect.poll(() => pageScrollY(page)).toBe(0);
+});
+
+test('scrolls up to the posts instead of jumping (#3328)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  await openList(page);
+  await scrollPageTo(page, 1500);
+  list.arrive(2);
+  await tick(page);
+  await expect(showButton(page, '2 new posts')).toBeVisible();
+
+  await page.evaluate((newestTitle) => {
+    const seen: { top: number; shown: boolean }[] = [];
+    Object.assign(window, { seen });
+    addEventListener('scroll', () => {
+      const shown = document.querySelector('.rows')!.textContent.includes(newestTitle);
+      seen.push({ top: scrollY, shown });
+    });
+  }, titleOf(32));
+  await showButton(page, '2 new posts').click();
+  await expect(row(page, 32)).toBeInViewport();
+  await expect.poll(() => pageScrollY(page)).toBe(0);
+
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: { top: number; shown: boolean }[] }).seen,
+  );
+  const onTheWay = seen.filter(({ top }) => top > 0 && top < 1500);
+  expect(onTheWay.length).toBeGreaterThan(3);
+  expect(onTheWay.filter(({ shown }) => shown)).toEqual([]);
+});
+
+test('has the pictures of the new posts before they are asked for (#3328)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://images.test/')) requested.push(request.url());
+  });
+  await openList(page);
+
+  list.arrive(2);
+  await tick(page);
+  await expect(showButton(page, '2 new posts')).toBeVisible();
+  await expect.poll(() => new Set(requested)).toEqual(new Set([31, 32].map(imageOf)));
+  await expect(row(page, 32)).toHaveCount(0);
+});
+
+test('shows a full page of new posts without a request (#3328)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  await openList(page);
+  await scrollPageTo(page, 600);
+  list.arrive(PAGE_SIZE);
+  await tick(page);
+  await expect(showButton(page, '100+ new posts')).toBeVisible();
+
+  const pageReads = countPageReads(page);
+  await showButton(page, '100+ new posts').click();
+
+  await expect(row(page, SHOWN_ENTRIES + PAGE_SIZE)).toBeInViewport();
+  await expect(row(page, SHOWN_ENTRIES)).toHaveCount(0);
+  await expect(page.locator('app-list-divider')).toHaveCount(0);
+  expect(pageReads()).toBe(0);
   await expect.poll(() => pageScrollY(page)).toBe(0);
 });
 

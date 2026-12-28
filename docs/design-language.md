@@ -646,7 +646,7 @@ instead: `spring(700, 40)`, 2.7 % overshoot, settled in `0.32s` (#2963, #2966). 
   card, clear of `--loading-overlay-top` and `--loading-overlay-bottom` (#2963). A list
   insets it at `list-chrome.$header-edge`, the header's current lower edge, not
   `$header-clear`, which reserves the tallest header and left the card low on a scrolled phone.
-- **A smooth jump runs into the spring as one motion (#2932, #2935, #2970):** back to top, a
+- **A smooth jump runs into the spring as one motion (#2932, #2935, #2970):** back to top, the new posts pill (#3328), a
   contents or related-articles jump in an article, a category jump on Discover. `SpringJump`
   (`shared/scroll-host/spring-jump.service.ts`, provided by the component that jumps) drives the
   scroll itself, 0.3 to 0.6s by distance, and arrives at the speed `--spring-impulse` launches
@@ -1270,7 +1270,11 @@ and leaves on a 0.15 s fade.
 The list hides it while it loads, while a refresh runs, while the pull-to-refresh tray is out and under an error
 banner. Only the route's list has one; a story's list passes no `newPosts`.
 
-**After a tap** the new posts stand above the list's rows, parted by an `<app-list-divider>` "Earlier posts" (#3300).
+**A tap** scrolls up with the back-to-top button's jump (#3328). The posts, read before the pill showed, go in on
+arrival, so no row moves under the running scroll; a jump the reader takes over adds nothing, and the pill stays.
+The new posts then stand above the list's rows, parted by an `<app-list-divider>` "Earlier posts" (#3300). In a network's
+list, or with "100+ new posts", the page read takes the list's place instead; neither fetches the list again. While the pill
+shows, `NewPostsImages` loads the first six pictures ahead.
 
 **Accessibility.** The box is a polite status region. The show button is named by its text, the close button "Dismiss".
 After either, the list moves focus to its title, since the pill and the focused button are gone.
