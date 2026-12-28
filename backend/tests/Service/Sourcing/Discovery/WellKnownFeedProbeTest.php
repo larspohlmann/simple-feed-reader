@@ -71,6 +71,14 @@ final class WellKnownFeedProbeTest extends KernelTestCase
             'https://www.radiohamburg.de/',
             'https://www.radiohamburg.de/rss.xml',
         ];
+        yield 'the TYPO3 news feed of a home page' => [
+            'https://www.duh.de/',
+            'https://www.duh.de/?type=9818',
+        ];
+        yield 'the TYPO3 news feed of a section page' => [
+            'https://www.duh.de/aktuell/nachrichten',
+            'https://www.duh.de/aktuell/nachrichten/?type=9818',
+        ];
     }
 
     #[DataProvider('pageUrls')]
@@ -100,8 +108,8 @@ final class WellKnownFeedProbeTest extends KernelTestCase
         $fetcher = $this->fetcher();
         self::assertNull($this->probe($fetcher)->probe($page));
 
-        // The whole walk goes out together — one round trip, not seven — so a
-        // slow host cannot hold the subscribe request for seven timeouts.
+        // The whole walk goes out together — one round trip, not eight — so a
+        // slow host cannot hold the subscribe request for eight timeouts.
         self::assertSame([
             $page . '.rss',
             $page . 'feed',
@@ -110,6 +118,7 @@ final class WellKnownFeedProbeTest extends KernelTestCase
             $page . 'feed.xml',
             $page . 'atom.xml',
             $page . 'index.xml',
+            $page . '?type=9818',
         ], $fetcher->fetchedUrls);
     }
 
