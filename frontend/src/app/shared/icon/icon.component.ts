@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type IconSize = 'text' | 'xs' | 'sm' | 'dense' | 'md' | 'lg' | 'xl' | '2xl';
+export type IconSize = 'text' | 'xs' | 'sm' | 'dense' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 
 /**
  * Maps the named size onto its token. Kept here so no consumer writes a px.
@@ -25,6 +25,7 @@ export const ICON_SIZE_TOKEN: Record<IconSize, string> = {
   lg: 'var(--icon-lg)',
   xl: 'var(--icon-xl)',
   '2xl': 'var(--icon-2xl)',
+  '3xl': 'var(--icon-3xl)',
 };
 
 /* The size lands on the host rather than the glyph span so the two consumers

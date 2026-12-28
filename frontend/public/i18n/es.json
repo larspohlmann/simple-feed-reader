@@ -1588,7 +1588,7 @@
       "noRecentItems": "No hay entradas recientes",
       "subscribe": "Suscribirse",
       "alreadySubscribed": "Ya suscrito: abrir el feed",
-      "noneFound": "No se encontraron feeds en esa dirección.",
+      "tryAgain": "Reintentar",
       "preview": "Vista previa",
       "hidePreview": "Ocultar vista previa",
       "previewUnavailable": "Vista previa no disponible",
@@ -1600,14 +1600,36 @@
       "contentFull": "Texto completo",
       "contentSummary": "Solo resumen",
       "contentTitles": "Solo títulos",
-      "failure": {
-        "blocked": "Este sitio bloquea el acceso automatizado; no es posible suscribirse.",
-        "throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
-        "unreachable": "No se pudo acceder al sitio; comprueba la dirección o vuelve a intentarlo más tarde.",
-        "not_scrapable": "Esta página no ofrece feed y no se detectó ninguna lista de artículos; no es posible suscribirse.",
-        "too_large": "Este feed supera el tamaño que acepta el lector; no es posible suscribirse."
-      },
-      "failGeneric": "No es posible suscribirse a esta página."
+      "noFeed": {
+        "none_found": {
+          "title": "No se encontró ningún feed",
+          "text": "Ni esta página ni su sitio ofrecen un feed."
+        },
+        "not_scrapable": {
+          "title": "No se encontró ningún feed",
+          "text": "Esta página no ofrece ningún feed y no se detectó ninguna lista de artículos."
+        },
+        "blocked": {
+          "title": "No se puede añadir este sitio",
+          "text": "Bloquea el acceso automatizado."
+        },
+        "unreachable": {
+          "title": "No se pudo acceder al sitio",
+          "text": "Comprueba la dirección o vuelve a intentarlo más tarde."
+        },
+        "throttled": {
+          "title": "El sitio está limitando las solicitudes",
+          "text": "Espera un momento y vuelve a intentarlo."
+        },
+        "too_large": {
+          "title": "No se puede añadir este feed",
+          "text": "Supera el tamaño que acepta el lector."
+        },
+        "unknown": {
+          "title": "No se puede añadir esta página",
+          "text": "La búsqueda no dio con ningún feed utilizable."
+        }
+      }
     },
     "openUrl": {
       "title": "Abrir una página web",

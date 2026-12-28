@@ -49,3 +49,21 @@
   color: var(--text-secondary);
   font-size: var(--fs-lg);
 }
+
+:host(.blocking) {
+  background: color-mix(in srgb, var(--panel-bg, var(--surface-2)) 72%, transparent);
+
+  .card {
+    --rim-base: var(--border-strong);
+
+    padding: var(--space-5) var(--space-7);
+  }
+
+  .label {
+    color: var(--text-primary);
+  }
+}
+
+:host(.blocking.shown) {
+  pointer-events: auto;
+}

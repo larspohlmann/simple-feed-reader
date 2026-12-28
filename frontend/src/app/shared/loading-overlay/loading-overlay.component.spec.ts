@@ -51,6 +51,21 @@ describe('LoadingOverlayComponent', () => {
     expect(svg.getAttribute('width')).toBe('42');
   });
 
+  it('takes the clicks of what it covers only while blocking and shown', () => {
+    const fixture = mount();
+    expect((fixture.nativeElement as HTMLElement).classList).not.toContain('blocking');
+
+    fixture.componentRef.setInput('blocking', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).classList).toContain('blocking');
+    expect(
+      declarationsFor(
+        'shared/loading-overlay/loading-overlay.component.scss',
+        ':host(.blocking.shown)',
+      ),
+    ).toEqual([{ 'pointer-events': 'auto' }]);
+  });
+
   describe('the card centres in the visible stretch below the header (#2963)', () => {
     it('holds the card on a stage inside the host', () => {
       const host = mount().nativeElement as HTMLElement;

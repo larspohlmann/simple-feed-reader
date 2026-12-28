@@ -1588,7 +1588,7 @@
       "noRecentItems": "Aucun article récent",
       "subscribe": "S'abonner",
       "alreadySubscribed": "Déjà abonné — ouvrir le flux",
-      "noneFound": "Aucun flux trouvé à cette adresse.",
+      "tryAgain": "Réessayer",
       "preview": "Aperçu",
       "hidePreview": "Masquer l'aperçu",
       "previewUnavailable": "Aperçu indisponible",
@@ -1600,14 +1600,36 @@
       "contentFull": "Texte intégral",
       "contentSummary": "Résumé uniquement",
       "contentTitles": "Titres uniquement",
-      "failure": {
-        "blocked": "Ce site bloque les accès automatisés — impossible de s'y abonner.",
-        "throttled": "Ce site limite les requêtes en ce moment — patientez un instant et réessayez.",
-        "unreachable": "Le site est injoignable — vérifiez l'adresse ou réessayez plus tard.",
-        "not_scrapable": "Cette page ne propose aucun flux et aucune liste d'articles n'a pu être détectée — impossible de s'y abonner.",
-        "too_large": "Ce flux dépasse la taille acceptée par le lecteur — impossible de s'y abonner."
-      },
-      "failGeneric": "Impossible de s'abonner à cette page."
+      "noFeed": {
+        "none_found": {
+          "title": "Aucun flux trouvé",
+          "text": "Ni cette page ni son site ne proposent de flux."
+        },
+        "not_scrapable": {
+          "title": "Aucun flux trouvé",
+          "text": "Cette page ne propose aucun flux, et aucune liste d'articles n'a pu être détectée."
+        },
+        "blocked": {
+          "title": "Impossible d'ajouter ce site",
+          "text": "Il bloque les accès automatisés."
+        },
+        "unreachable": {
+          "title": "Site injoignable",
+          "text": "Vérifiez l'adresse ou réessayez plus tard."
+        },
+        "throttled": {
+          "title": "Le site limite les requêtes",
+          "text": "Patientez un instant, puis réessayez."
+        },
+        "too_large": {
+          "title": "Impossible d'ajouter ce flux",
+          "text": "Il dépasse la taille acceptée par le lecteur."
+        },
+        "unknown": {
+          "title": "Impossible d'ajouter cette page",
+          "text": "La recherche n'a donné aucun flux utilisable."
+        }
+      }
     },
     "openUrl": {
       "title": "Ouvrir une page web",

@@ -53,7 +53,7 @@ test('Add feed warns, and offers no subscribe, for a site that cannot be scraped
   await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
 
   // A warning appears; no Subscribe control is offered anywhere in the dialog.
-  await expect(dialog.getByRole('alert')).toContainText("couldn't be reached", { timeout: 30_000 });
+  await expect(dialog.getByRole('alert')).toContainText('Site not reached', { timeout: 30_000 });
   await expect(dialog.getByRole('button', { name: 'Subscribe' })).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();

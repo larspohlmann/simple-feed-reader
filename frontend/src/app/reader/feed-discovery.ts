@@ -38,7 +38,7 @@ export interface FeedPreview {
 /**
  * Why the scraper fallback could not turn an HTML page into a feed. Enumerated for
  * editor support, but stays an open string since the backend's reason set is open —
- * `failureText()` renders a generic warning for anything outside the known set.
+ * `noFeedAnswerFor()` gives a generic answer for anything outside the known set.
  */
 export type ScrapeFailureReason =
   'blocked' | 'throttled' | 'unreachable' | 'not_scrapable' | 'too_large' | (string & {});
