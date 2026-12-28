@@ -48,7 +48,7 @@ final class EntryIngestorTest extends DbTestCase
         return EntryIngestors::withPlatformRules($this->entityManager, new MockClock('2026-09-21 12:00:00'), $rules);
     }
 
-    private function parsedEntryAt(string $guid, string $url): ParsedEntryModel
+    private function parsedEntryAt(string $guid, string $url, ?\DateTimeImmutable $publishedAt = null): ParsedEntryModel
     {
         return new ParsedEntryModel(
             guid: $guid,
@@ -57,7 +57,7 @@ final class EntryIngestorTest extends DbTestCase
             author: null,
             summary: null,
             contentHtml: '<p>body</p>',
-            publishedAt: null,
+            publishedAt: $publishedAt,
         );
     }
 
@@ -566,14 +566,10 @@ final class EntryIngestorTest extends DbTestCase
     {
         $feed = $this->feed();
         $parsed = new ParsedFeedModel(null, null, null, null, array_map(
-            static fn (string $guid, ?string $publishedAt): ParsedEntryModel => new ParsedEntryModel(
-                guid: $guid,
-                url: 'https://example.com/' . $guid,
-                headline: Headline::fromFeed($guid),
-                author: null,
-                summary: null,
-                contentHtml: '<p>body</p>',
-                publishedAt: $publishedAt === null ? null : new \DateTimeImmutable($publishedAt),
+            fn (string $guid, ?string $publishedAt): ParsedEntryModel => $this->parsedEntryAt(
+                $guid,
+                'https://example.com/' . $guid,
+                $publishedAt === null ? null : new \DateTimeImmutable($publishedAt),
             ),
             array_keys($publishedAtByGuid),
             array_values($publishedAtByGuid),

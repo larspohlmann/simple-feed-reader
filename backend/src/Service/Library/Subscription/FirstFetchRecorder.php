@@ -26,7 +26,7 @@ final readonly class FirstFetchRecorder
 {
     /**
      * Bounds the subscribe request, not retention: a whole-archive feed (841 items in #384) would make it crawl.
-     * What is cut arrives on the next refresh with the same effective date.
+     * A dated entry that is cut arrives on the next refresh with the same effective date.
      */
     private const int FIRST_FETCH_MAX_ENTRIES = 200;
 

@@ -79,17 +79,16 @@ final readonly class EntryIngestor
     }
 
     /**
-     * Entries of one fetch share their effective date, so lists fall back to the id, highest first (#3324).
+     * Entries of one fetch mostly share their effective date, and lists then show the highest id first (#3324).
      *
-     * @param list<Entry> $created in document order, which entries of one date keep in the list
+     * @param list<Entry> $created in document order
      */
     private function persistOldestFirst(array $created): void
     {
-        $oldestFirst = array_reverse($created);
-        usort($oldestFirst, static fn (Entry $left, Entry $right): int
-            => self::publishedOrFetchedAt($left) <=> self::publishedOrFetchedAt($right));
+        usort($created, static fn (Entry $left, Entry $right): int
+            => self::publishedOrFetchedAt($right) <=> self::publishedOrFetchedAt($left));
 
-        foreach ($oldestFirst as $entry) {
+        foreach (array_reverse($created) as $entry) {
             $this->entityManager->persist($entry);
         }
     }

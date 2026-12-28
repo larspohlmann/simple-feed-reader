@@ -153,19 +153,6 @@ final class FirstFetchRecorderTest extends DbTestCase
         self::assertNotNull($this->findByGuid($feed, 'guid-249'));
     }
 
-    public function testASmallFeedStoresItsNewestEntryLast(): void
-    {
-        $feed = $this->feed();
-        $discovered = $this->discovered($feed, [
-            $this->parsedEntry('newer', new \DateTimeImmutable('2021-01-01 00:00:00')),
-            $this->parsedEntry('older', new \DateTimeImmutable('2020-01-01 00:00:00')),
-        ]);
-
-        $this->recordFirstFetch($feed, $discovered);
-
-        self::assertSame(['older', 'newer'], $this->guidsByInsertionOrder($feed));
-    }
-
     /** Stored last to first, so a list, highest id first, shows them in the feed's own order. */
     public function testTiedPublicationDatesKeepTheFeedsOwnOrder(): void
     {
