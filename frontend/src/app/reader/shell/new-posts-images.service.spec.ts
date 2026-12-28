@@ -1,12 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { anEntry } from '../../../testing/entry-testing';
+import { aLinkCard, anEntry } from '../../../testing/entry-testing';
+import { aThreadPost } from '../../../testing/thread-testing';
 import { setVisibility } from '../../../testing/visibility-testing';
 import {
   COVER_BOX_SIZES,
   FULL_COLUMN_SIZES,
   SPLIT_SIDE_IMAGE_SIZES,
 } from '../list/rendition-sizes';
+import { EntryDto } from '../models';
 import { ReadingLayout, ReadingLayoutService } from '../reading-layout.service';
 import { ListItem } from '../state/list-item';
 import { NewPostsImages } from './new-posts-images.service';
@@ -90,6 +92,52 @@ describe('NewPostsImages (#3328)', () => {
 
     expect(images.map((image) => image.sizes)).toEqual(sizes);
     expect(images[0].srcset).toBe('https://images.test/s.jpg 200w, https://images.test/l.jpg 900w');
+  });
+
+  describe('of a link share, whose card has a picture of its own (#3332)', () => {
+    const CARD_IMAGE = 'https://news.test/card.jpg';
+    const linkShare = (overrides: Partial<EntryDto> = {}) =>
+      anEntry({
+        id: 9,
+        imageUrl: imageOf(9),
+        share: 'link',
+        linkCards: [aLinkCard({ imageUrl: CARD_IMAGE })],
+        ...overrides,
+      });
+
+    it("loads the card's in the magazine, which shows no other", () => {
+      offer(linkShare(), linkShare({ id: 8, imageUrl: null, thread: [aThreadPost()] }));
+
+      expect(loadedUrls()).toEqual([CARD_IMAGE]);
+    });
+
+    it("loads the card's file alone, not a width of the post's own picture", () => {
+      offer(linkShare({ imageRenditions: [{ url: imageOf(9), width: 900 }] }));
+
+      expect(images[0].srcset).toBe('');
+    });
+
+    it('loads none for a card without one', () => {
+      offer(linkShare({ linkCards: [aLinkCard({ imageUrl: null })] }));
+
+      expect(images).toEqual([]);
+    });
+
+    it("loads the post's own in the list", () => {
+      mode.set('list');
+      offer(linkShare());
+
+      expect(loadedUrls()).toEqual([imageOf(9)]);
+    });
+
+    it("loads the post's own while its card is not there yet, or when the post is no link share", () => {
+      offer(
+        linkShare({ linkCards: [] }),
+        linkShare({ id: 8, imageUrl: imageOf(8), share: 'media' }),
+      );
+
+      expect(loadedUrls()).toEqual([9, 8].map(imageOf));
+    });
   });
 
   it('waits until a hidden tab is back', () => {
