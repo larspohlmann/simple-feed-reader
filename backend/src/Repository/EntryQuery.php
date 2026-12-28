@@ -33,6 +33,9 @@ final readonly class EntryQuery
 
     public bool $mutedOnly;
 
+    /** Whether the list holds one network's posts only, which list by publish time (#3326). */
+    public bool $listsNetworkPosts;
+
     /** The one rule whose muted entries a muted list narrows to (#2649); null lists every rule's. */
     public ?int $mutedRuleId;
 
@@ -55,11 +58,16 @@ final readonly class EntryQuery
         $this->unreadOnly = false;
         $this->mutedOnly = false;
         $this->mutedRuleId = null;
+        $this->listsNetworkPosts = $networkScope !== null;
     }
 
     public function ordering(): EntryListOrdering
     {
-        return new EntryListOrdering(EntryListSort::forView($this->view, $this->labelScope), $this->order);
+        $sort = $this->isOrderedByPostTime()
+            ? EntryListSort::PostedAt
+            : EntryListSort::forView($this->view, $this->labelScope);
+
+        return new EntryListOrdering($sort, $this->order);
     }
 
     public function hidesExcludedFeeds(): bool
@@ -78,17 +86,13 @@ final readonly class EntryQuery
      */
     public function isDateOrderedFanIn(): bool
     {
-        if ($this->subscriptionId !== null) {
-            return false;
-        }
-
-        return $this->view->isChronological();
+        return $this->subscriptionId === null && $this->isDateOrdered();
     }
 
     /** One subscription's chronological list, the shape that walks that feed's roots by index. */
     public function isDateOrderedSubscription(): bool
     {
-        return $this->subscriptionId !== null && $this->view->isChronological();
+        return $this->subscriptionId !== null && $this->isDateOrdered();
     }
 
     #[\NoDiscard]
@@ -107,6 +111,12 @@ final readonly class EntryQuery
     public function withUnreadOnly(): self
     {
         return clone($this, ['unreadOnly' => true]);
+    }
+
+    #[\NoDiscard]
+    public function withNetworkPosts(): self
+    {
+        return clone($this, ['listsNetworkPosts' => true]);
     }
 
     #[\NoDiscard]
@@ -149,5 +159,15 @@ final readonly class EntryQuery
     public function isNarrowed(): bool
     {
         return $this->tagId !== null || $this->networkScope !== null || $this->feedGroup !== null;
+    }
+
+    private function isDateOrdered(): bool
+    {
+        return $this->view->isChronological() && !$this->listsNetworkPosts;
+    }
+
+    private function isOrderedByPostTime(): bool
+    {
+        return $this->view->isChronological() && $this->listsNetworkPosts;
     }
 }

@@ -6,6 +6,7 @@ namespace App\Http;
 
 use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
+use App\Repository\SubscriptionScopeRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\Model\ListPageModel;
@@ -19,11 +20,18 @@ final readonly class EntryListPageJson implements EntryListPagesInterface
         private EntryListRepository $entryList,
         private EntryListRowEnricher $enricher,
         private EntryPage $entryPage,
+        private SubscriptionScopeRepository $subscriptionScopes,
     ) {
     }
 
     public function buildPage(EntryQuery $query): ListPageModel
     {
+        if (
+            $query->subscriptionId !== null
+            && $this->subscriptionScopes->isOnNetwork($query->userId, $query->subscriptionId)
+        ) {
+            $query = $query->withNetworkPosts();
+        }
         $rows = $this->enricher->enrichContent($this->entryList->listForUser($query), $query->userId);
         $page = $this->entryPage->from($rows, $query->limit, $query->ordering()->sort);
 

@@ -7,13 +7,15 @@ namespace App\Repository;
 use App\Enum\EntryView;
 
 /**
- * Which instant a keyset list orders by: effectiveDate, except histories and marks, ordered by when they happened.
+ * Which instant a keyset list orders by: effectiveDate, except a network's posts, ordered by when they were published,
+ * and histories and marks, ordered by when they happened.
  * The ORDER BY column, the keyset predicate and the next cursor's instant all come from here, or cursor and list
  * drift.
  */
 enum EntryListSort
 {
     case PublishedDate;
+    case PostedAt;
     case ViewedAt;
     case SharedAt;
     case FavoritedAt;
@@ -23,6 +25,10 @@ enum EntryListSort
     case ScopedLabelAt;
 
     public const string SORT_INSTANT = 'sortInstant';
+
+    /** A missing or future publish time counts as the fetch, as EntryEffectiveDate has it: nothing outranks it. */
+    private const string POSTED_AT = 'CASE WHEN e.dates.publishedAt <= e.dates.createdAt'
+        . ' THEN e.dates.publishedAt ELSE e.dates.createdAt END';
 
     /**
      * The sort every date-ordered list shares, and the fallback for a view
@@ -51,6 +57,7 @@ enum EntryListSort
     {
         return match ($this) {
             self::PublishedDate => 'e.dates.effectiveDate',
+            self::PostedAt => self::POSTED_AT,
             self::ViewedAt => 'es.viewedAt',
             self::SharedAt => 'esh.sharedAt',
             self::FavoritedAt => 'es.favoritedAt',
@@ -65,7 +72,7 @@ enum EntryListSort
     public function isComputed(): bool
     {
         return match ($this) {
-            self::LikedAt, self::LabeledAt, self::ScopedLabelAt => true,
+            self::PostedAt, self::LikedAt, self::LabeledAt, self::ScopedLabelAt => true,
             default => false,
         };
     }
@@ -96,7 +103,7 @@ enum EntryListSort
             self::KeptAt => $row->marks->keptAt ?? throw new \LogicException(
                 'A kept entry list row must carry a keptAt instant.',
             ),
-            self::LikedAt, self::LabeledAt, self::ScopedLabelAt => $row->marks->computedSortInstant
+            self::PostedAt, self::LikedAt, self::LabeledAt, self::ScopedLabelAt => $row->marks->computedSortInstant
                 ?? throw new \LogicException('A row of a computed sort must carry its computedSortInstant.'),
         };
     }

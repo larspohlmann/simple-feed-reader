@@ -92,16 +92,16 @@ final class EntryListSortTest extends TestCase
         self::assertStringContainsString(':labelScopeId', EntryListSort::ScopedLabelAt->orderColumn());
     }
 
-    #[DataProvider('provideLabelSorts')]
-    public function testALabelSortReadsTheComputedInstant(EntryListSort $sort): void
+    #[DataProvider('provideComputedSorts')]
+    public function testAComputedSortReadsTheComputedInstant(EntryListSort $sort): void
     {
         $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z');
 
         self::assertSame($labeledAt, $sort->requireInstant($this->row(computedSortInstant: $labeledAt)));
     }
 
-    #[DataProvider('provideLabelSorts')]
-    public function testALabelSortRejectsARowWithoutItsLabelInstant(EntryListSort $sort): void
+    #[DataProvider('provideComputedSorts')]
+    public function testAComputedSortRejectsARowWithoutItsInstant(EntryListSort $sort): void
     {
         $this->expectException(\LogicException::class);
 
@@ -109,16 +109,22 @@ final class EntryListSortTest extends TestCase
     }
 
     /** @return iterable<string, array{EntryListSort}> */
-    public static function provideLabelSorts(): iterable
+    public static function provideComputedSorts(): iterable
     {
         yield 'the latest label' => [EntryListSort::LabeledAt];
         yield 'one label' => [EntryListSort::ScopedLabelAt];
+        yield 'the post time' => [EntryListSort::PostedAt];
     }
 
-    public function testOnlyTheLikeAndLabelSortsAreComputed(): void
+    public function testOnlyThePostTimeTheLikeAndTheLabelSortsAreComputed(): void
     {
         self::assertSame(
-            [EntryListSort::LikedAt, EntryListSort::LabeledAt, EntryListSort::ScopedLabelAt],
+            [
+                EntryListSort::PostedAt,
+                EntryListSort::LikedAt,
+                EntryListSort::LabeledAt,
+                EntryListSort::ScopedLabelAt,
+            ],
             array_values(array_filter(
                 EntryListSort::cases(),
                 static fn (EntryListSort $sort): bool => $sort->isComputed(),
