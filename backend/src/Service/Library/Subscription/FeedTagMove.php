@@ -105,7 +105,7 @@ final readonly class FeedTagMove
     }
 
     /**
-     * The user's untagged feeds in "Feeds" list order, without the moved feed —
+     * The user's untagged feeds on no network in "Feeds" list order, without the moved feed —
      * the siblings it joins when it loses its last tag. Derived from the feeds
      * the sidebar already loads rather than a query of its own.
      *
@@ -116,6 +116,7 @@ final readonly class FeedTagMove
         $untagged = array_filter(
             $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All),
             static fn (Subscription $feed): bool => $feed->getTags()->isEmpty()
+                && null === $feed->getFeed()->getNetwork()
                 && $feed->requireId() !== $subscriptionId,
         );
         usort(
