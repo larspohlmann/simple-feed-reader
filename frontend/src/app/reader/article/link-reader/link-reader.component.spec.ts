@@ -480,6 +480,16 @@ describe('LinkReaderComponent', () => {
       expect(marks('.corner-actions')).toEqual(['Favorite', 'Keep']);
     });
 
+    it('puts Find feeds before Keep and Favorite in the toolbar', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const labels = [...elementOf(fixture).querySelectorAll('.nav button')].map((each) =>
+        each.getAttribute('aria-label'),
+      );
+
+      expect(labels.slice(-3)).toEqual(['Find feeds', 'Keep', 'Favorite']);
+    });
+
     it('saves it from the corner too', () => {
       const fixture = mount();
       reply(fixture, linkedPage);

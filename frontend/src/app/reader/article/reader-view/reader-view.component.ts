@@ -41,6 +41,9 @@ import { PostActionsView } from '../../entry-social';
 import { SocialCountsService } from '../social-counts/social-counts.service';
 import { ArticlePostActions } from '../post-actions/article-post-actions.service';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { SubscriptionRows } from '../../state/subscription-rows';
+import { isSavedArticlesFeed } from '../../state/social-sections';
+import { FindFeedsButtonComponent } from '../find-feeds/find-feeds-button.component';
 import { CommentsService } from '../entry-comments/comments.service';
 import { CommentsForecast } from '../entry-comments/comments-forecast';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
@@ -100,6 +103,7 @@ const LEMMY_ACTIONS: PostActionsView = {
     EntryDiscussionLinkComponent,
     RelatedArticlesComponent,
     RelatedArticlesLinkComponent,
+    FindFeedsButtonComponent,
     ArticlePageComponent,
     ArticlePageSlotDirective,
   ],
@@ -178,6 +182,13 @@ export class ReaderViewComponent implements OnChanges {
   protected readonly readerMode = inject(ReaderModeService);
   private readonly language = inject(LanguageService);
   protected readonly source = inject(ArticleSource);
+  private readonly subscriptionRows = inject(SubscriptionRows);
+  protected readonly feedSearchUrl = computed(() => {
+    const site = this.source.articleSite();
+    if (site) return site.url;
+    const row = this.subscriptionRows.find(this.entry().subscriptionId);
+    return row && isSavedArticlesFeed(row) ? this.entry().url : null;
+  });
   private readonly entryPage = inject(EntryArticlePage);
   protected readonly audio = this.entryPage.audio;
   private readonly autoplay = inject(ListAutoplayCoordinator);

@@ -4,6 +4,7 @@
   [backLabel]="backLabelKeys[returnsTo()] | transloco"
   [trailing]="trailingParts"
   [partsPending]="partsPending()"
+  [shareInCornerOnPhone]="feedSearchUrl() !== null"
   (back)="back.emit()"
   (openOriginal)="openOriginal.emit()"
 >
@@ -24,6 +25,9 @@
         (mode() === 'reader' ? 'reader.readerView' : 'reader.original') | transloco
       }}</span>
     </button>
+  }
+  @if (feedSearchUrl(); as url) {
+    <app-find-feeds-button pageBarFlags [url]="url" />
   }
   <button
     pageBarFlags

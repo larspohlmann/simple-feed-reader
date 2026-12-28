@@ -299,6 +299,10 @@ article {
     gap: var(--space-1);
     min-width: 0;
   }
+
+  .share-in-corner-on-phone {
+    display: none;
+  }
 }
 
 /* The page's one way on when it cannot be read here: <app-button variant="primary">'s

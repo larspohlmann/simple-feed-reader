@@ -41,7 +41,11 @@
       </button>
     }
     @if (shareUrl(); as url) {
-      <app-share-button [url]="url" [title]="source.shareTitle()" />
+      <app-share-button
+        [class.share-in-corner-on-phone]="shareInCornerOnPhone()"
+        [url]="url"
+        [title]="source.shareTitle()"
+      />
     }
     <ng-content select="[pageBarFlags]" />
   </div>
