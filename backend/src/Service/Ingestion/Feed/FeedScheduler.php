@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Service\Ingestion\Feed;
 
 use App\Entity\Feed;
+use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
+use App\Service\Ingestion\Feed\PrivateFeedKind\PrivateFeedKindInterface;
 use App\Service\Outbound\Fetch\HostThrottle;
 use Symfony\Component\Clock\ClockInterface;
 
@@ -14,6 +16,7 @@ final readonly class FeedScheduler
     private const int FLOOR_MINUTES = 5;
     private const int SOCIAL_FLOOR_MINUTES = 15;
     private const int CEILING_MINUTES = 120;       // 2 h
+    private const int TIMELINE_CEILING_MINUTES = 15;
     private const int FAILURE_CAP_MINUTES = 10080; // 7 days
     private const int FAILURES_UNTIL_GONE = 30;
     private const int MAX_BACKOFF_EXPONENT = 9;
@@ -22,6 +25,7 @@ final readonly class FeedScheduler
     public function __construct(
         private ClockInterface $clock,
         private HostThrottle $hostThrottle,
+        private PrivateFeedKindInterface $privateFeedKind,
     ) {
     }
 
@@ -31,7 +35,7 @@ final readonly class FeedScheduler
     public function recordSuccess(Feed $feed, int $newEntryCount): void
     {
         // New entries reset to the floor at once, not by halving, or a burst blocks the top of All items (#643).
-        $interval = $newEntryCount > 0 ? self::pickFloorMinutes($feed) : $this->grownInterval($feed);
+        $interval = $newEntryCount > 0 ? $this->pickFloorMinutes($feed) : $this->grownInterval($feed);
 
         $now = $this->clock->now();
         $feed->recordSuccessfulFetch($now, $interval);
@@ -94,7 +98,7 @@ final readonly class FeedScheduler
     {
         return (int) min(
             self::FAILURE_CAP_MINUTES,
-            max($feed->getFetchIntervalMinutes(), self::pickFloorMinutes($feed))
+            max($feed->getFetchIntervalMinutes(), $this->pickFloorMinutes($feed))
                 * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
         );
     }
@@ -103,13 +107,30 @@ final readonly class FeedScheduler
     private function grownInterval(Feed $feed): int
     {
         $minutes = $feed->getFetchIntervalMinutes();
+        $grownMinutes = $minutes + intdiv($minutes + 1, 2);
 
-        return max(self::pickFloorMinutes($feed), min(self::CEILING_MINUTES, $minutes + intdiv($minutes + 1, 2)));
+        return max($this->pickFloorMinutes($feed), min($this->pickCeilingMinutes($feed), $grownMinutes));
     }
 
-    /** A private social feed costs its account an API call per poll, so it polls at most every 15 minutes. */
-    private static function pickFloorMinutes(Feed $feed): int
+    /** A poll of a private feed costs its account an API call, so only the busiest kinds poll as often as RSS. */
+    private function pickFloorMinutes(Feed $feed): int
     {
-        return SourceFormat::isSocial($feed->getSourceFormat()) ? self::SOCIAL_FLOOR_MINUTES : self::FLOOR_MINUTES;
+        if (!SourceFormat::isSocial($feed->getSourceFormat())) {
+            return self::FLOOR_MINUTES;
+        }
+
+        return $this->isTimeline($feed) || SocialFeedKind::CustomFeed === $this->privateFeedKind->findKind($feed)
+            ? self::FLOOR_MINUTES
+            : self::SOCIAL_FLOOR_MINUTES;
+    }
+
+    private function pickCeilingMinutes(Feed $feed): int
+    {
+        return $this->isTimeline($feed) ? self::TIMELINE_CEILING_MINUTES : self::CEILING_MINUTES;
+    }
+
+    private function isTimeline(Feed $feed): bool
+    {
+        return \in_array($this->privateFeedKind->findKind($feed), SocialFeedKind::timelines(), true);
     }
 }
