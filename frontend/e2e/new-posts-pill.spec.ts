@@ -22,6 +22,7 @@ const CACHE_CATCH_UP_MS = 90_000;
 const SPACE_3 = 12;
 
 const titleOf = (id: number) => `New posts fixture ${id}`;
+const imageOf = (id: number) => `https://images.test/${id}.svg`;
 
 interface GrowingList {
   /** Puts this many newer posts on top of the server's list, and counts them. */
@@ -38,7 +39,8 @@ async function stubGrowingList(page: Page): Promise<GrowingList> {
   const buildEntries = () =>
     Array.from({ length: newestId }, (_, index) => {
       const id = newestId - index;
-      return entryWire({ id, title: titleOf(id), source: FEED_TITLE });
+      const imageUrl = id > SHOWN_ENTRIES ? imageOf(id) : null;
+      return entryWire({ id, title: titleOf(id), source: FEED_TITLE, imageUrl });
     });
 
   // A feed at its cap: every arrival pushes an old post out, so its count stands (#3297).
@@ -182,6 +184,43 @@ test('scrolls up to the posts instead of jumping (#3328)', async ({ page }) => {
   const onTheWay = seen.filter(({ top }) => top > 0 && top < 1500);
   expect(onTheWay.length).toBeGreaterThan(3);
   expect(onTheWay.filter(({ shown }) => shown)).toEqual([]);
+});
+
+test('has the pictures of the new posts before they are asked for (#3328)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  const requested: string[] = [];
+  await page.route('https://images.test/**', (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="680" height="380"/>',
+    });
+  });
+  await openList(page);
+
+  list.arrive(2);
+  await tick(page);
+  await expect(showButton(page, '2 new posts')).toBeVisible();
+  await expect.poll(() => new Set(requested)).toEqual(new Set([31, 32].map(imageOf)));
+  await expect(row(page, 32)).toHaveCount(0);
+});
+
+test('shows a full page of new posts without a request (#3328)', async ({ page }) => {
+  const list = await stubGrowingList(page);
+  await openList(page);
+  await scrollPageTo(page, 600);
+  list.arrive(PAGE_SIZE);
+  await tick(page);
+  await expect(showButton(page, '100+ new posts')).toBeVisible();
+
+  const pageReads = countPageReads(page);
+  await showButton(page, '100+ new posts').click();
+
+  await expect(row(page, SHOWN_ENTRIES + PAGE_SIZE)).toBeInViewport();
+  await expect(row(page, SHOWN_ENTRIES)).toHaveCount(0);
+  await expect(page.locator('app-list-divider')).toHaveCount(0);
+  expect(pageReads()).toBe(0);
+  await expect.poll(() => pageScrollY(page)).toBe(0);
 });
 
 test('closes for as long as the list is open', async ({ page }) => {

@@ -402,7 +402,7 @@ export class EntryListComponent {
     this.scrolling.landAtTop();
   }
 
-  /** The posts join above the rows, or a reload lands at the remembered offset: the list goes to its top first. */
+  /** The posts go in on arrival, so no row moves under the running scroll. */
   onShowNewPosts(): void {
     this.scrolling.scrollToTop(() => this.showNewPosts.emit());
     this.header()?.focusTitle();

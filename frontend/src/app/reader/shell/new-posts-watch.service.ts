@@ -9,6 +9,7 @@ import { queryFromSelection } from '../query/entry-query';
 import { Selection, listKey, watchesNewPosts } from '../query/query';
 import { ReaderApi } from '../reader-api';
 import { ListContext } from '../state/list-context';
+import { ListItem } from '../state/list-item';
 import { ListPage } from '../state/list-page';
 import { NewPosts, findNewPosts, findNewRows, newestPostId } from '../state/new-posts';
 import { RefreshService } from '../state/refresh.service';
@@ -122,16 +123,24 @@ export class NewPostsWatch {
       isOut && previous?.source.loadedAt === loadedAt ? previous.value : fresh,
   });
 
+  /** The rows the route's list lacks, the first to show first. */
+  readonly waitingRows: Signal<readonly ListItem[]> = computed(() => {
+    const fresh = this.freshPage();
+    return fresh === null ? [] : findNewRows(fresh.page, this.newestShownId());
+  });
+
   /** What the route's list lacks; null while that is nothing, or the reader closed the notice. */
   readonly pending: Signal<NewPosts | null> = computed(() => this.findNewPostsIn(this.freshPage()));
 
-  /** Puts the waiting posts above the list. More of them than a page leave a gap below, so the list then loads anew,
-   *  as does a list by publish time, where a waiting post can belong between older ones (#3326). */
+  /** Puts the waiting posts above the list. More of them than a page leave a gap below, so their page then takes the
+   *  list's place, as in a list by publish time, where a waiting post can belong between older ones (#3326). */
   show(): void {
     const fresh = this.freshPage();
     if (fresh === null) return;
-    if (this.pending()?.more || this.listsNetworkPosts()) this.list.entries.reload();
-    else this.list.entries.prepend(findNewRows(fresh.page, this.newestShownId()), fresh.readAt);
+    const { entries } = this.list;
+    if (this.pending()?.more || this.listsNetworkPosts()) {
+      entries.replaceWith(fresh.page, fresh.readAt);
+    } else entries.prepend(this.waitingRows(), fresh.readAt);
   }
 
   /** Closes the notice for as long as the reader stays in this list. */
