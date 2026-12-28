@@ -16,7 +16,9 @@ use App\Service\Curation\Summary\Support\SummaryText;
 final readonly class SummaryCompletionRequestFactory
 {
     private const string ROLE = 'You summarize an article for a reader deciding whether to read it.'
-        . ' Write one paragraph of 60 to 80 words that puts the most important point first.'
+        . ' Write one paragraph of 60 to 80 words. Its first sentence gives the most important point;'
+        . ' the other sentences give what the middle and the end of the article add to it.'
+        . ' Where a later passage says more about something than an earlier one, follow the later passage.'
         . ' Begin with the substance: no preamble such as "This article" or "The author", no heading, no list,'
         . ' no Markdown, no opinion of your own and nothing the article does not say.'
         . ' Reply with the summary alone.';
