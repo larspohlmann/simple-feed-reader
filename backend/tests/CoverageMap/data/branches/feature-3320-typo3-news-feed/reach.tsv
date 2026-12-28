@@ -1,0 +1,16 @@
+src/Enum/Support/BackedValues.php
+	tests/Controller/Api/TrendingCountControllerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Controller/Api/TrendingCountControllerTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Doctrine/UserDefaultLabelListenerTest.php
+	tests/PhpStan/ControllerMutatesNoEntityRuleTest.php
+	tests/Repository/MutedEntryMembershipReadsTest.php
+	tests/Repository/MutedEntryTrendingReadsTest.php
+	tests/Repository/UserIdentityRepositoryTest.php
+	tests/Repository/YourStreamSettingsRepositoryTest.php
+	tests/Service/Curation/Ai/AiProviderConfiguratorTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationWinnerRankerTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/EntryShareLineTest.php
+	tests/Service/Social/Notification/NotificationRefreshTest.php
+	tests/Service/Sourcing/Discovery/ShareLinkFeed/ApplePodcastShowDiscoveryTest.php
