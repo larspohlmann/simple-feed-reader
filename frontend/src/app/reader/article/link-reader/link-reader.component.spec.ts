@@ -490,6 +490,16 @@ describe('LinkReaderComponent', () => {
       expect(labels.slice(-3)).toEqual(['Find feeds', 'Keep', 'Favorite']);
     });
 
+    it('gives every toolbar button a tooltip with its spoken name (#3310)', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const buttons = [...elementOf(fixture).querySelectorAll('.nav button')];
+
+      expect(buttons.map((button) => button.getAttribute('title'))).toEqual(
+        buttons.map((button) => button.getAttribute('aria-label')),
+      );
+    });
+
     it('saves it from the corner too', () => {
       const fixture = mount();
       reply(fixture, linkedPage);

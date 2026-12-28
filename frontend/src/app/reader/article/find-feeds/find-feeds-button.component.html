@@ -1,8 +1,8 @@
 <button
   appListAction
-  class="mobile-icon-only"
   type="button"
   [attr.aria-label]="'reader.findFeeds' | transloco"
+  [attr.title]="'reader.findFeeds' | transloco"
   appNeedsServer
   (click)="refresh.discoverFeeds(url())"
 >

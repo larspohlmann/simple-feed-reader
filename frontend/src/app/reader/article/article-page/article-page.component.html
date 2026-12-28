@@ -30,9 +30,9 @@
     @if (source.canRefresh()) {
       <button
         appListAction
-        class="mobile-icon-only"
         type="button"
         [attr.aria-label]="'reader.refreshArticle' | transloco"
+        [attr.title]="'reader.refreshArticle' | transloco"
         appNeedsServer
         (click)="source.reload()"
       >
@@ -42,7 +42,7 @@
     }
     @if (shareUrl(); as url) {
       <app-share-button
-        [class.share-in-corner-on-phone]="shareInCornerOnPhone()"
+        [class.share-in-corner-when-narrow]="shareInCornerWhenNarrow()"
         [url]="url"
         [title]="source.shareTitle()"
       />

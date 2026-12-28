@@ -4,20 +4,21 @@
   [backLabel]="backLabelKeys[returnsTo()] | transloco"
   [trailing]="trailingParts"
   [partsPending]="partsPending()"
-  [shareInCornerOnPhone]="feedSearchUrl() !== null"
+  [shareInCornerWhenNarrow]="feedSearchUrl() !== null"
   (back)="back.emit()"
   (openOriginal)="openOriginal.emit()"
 >
   @if (readerMode.canToggle()) {
+    @let toggleLabel =
+      (mode() === 'reader' ? 'reader.showOriginal' : 'reader.showReader') | transloco;
     <button
       pageBarLead
       appListAction
-      class="mode mobile-icon-only"
+      class="mode"
       type="button"
       [attr.aria-pressed]="mode() === 'reader'"
-      [attr.aria-label]="
-        (mode() === 'reader' ? 'reader.showOriginal' : 'reader.showReader') | transloco
-      "
+      [attr.aria-label]="toggleLabel"
+      [attr.title]="toggleLabel"
       (click)="toggleMode()"
     >
       <app-icon [name]="mode() === 'reader' ? 'chrome_reader_mode' : 'public'" size="sm" />
@@ -32,9 +33,9 @@
   <button
     pageBarFlags
     appListAction
-    class="mobile-icon-only"
     type="button"
     [attr.aria-label]="'reader.labels.menu' | transloco"
+    [attr.title]="'reader.labels.menu' | transloco"
     [appLabelButton]="e"
     [appLabelButtonBusy]="!e.stateLoaded"
   >
@@ -44,9 +45,9 @@
   <button
     pageBarFlags
     appListAction
-    class="mobile-icon-only"
     type="button"
     [attr.aria-label]="'reader.keep' | transloco"
+    [attr.title]="'reader.keep' | transloco"
     [appFlagToggle]="e.isKept"
     [appFlagToggleBusy]="!e.stateLoaded"
     (click)="actions.keep(e)"
@@ -57,9 +58,9 @@
   <button
     pageBarFlags
     appListAction
-    class="mobile-icon-only"
     type="button"
     [attr.aria-label]="'reader.favorite' | transloco"
+    [attr.title]="'reader.favorite' | transloco"
     [appFlagToggle]="e.isFavorite"
     [appFlagToggleBusy]="!e.stateLoaded"
     (click)="actions.favorite(e)"

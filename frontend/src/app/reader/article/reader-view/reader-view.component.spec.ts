@@ -684,6 +684,29 @@ describe('ReaderViewComponent', () => {
 
       expect(findFeeds(entry({ url: null }))).toBeNull();
     });
+
+    it('moves Share to the corner of a narrow pane only where Find feeds joins the bar', () => {
+      const barShare = (open: EntryDto): Element =>
+        (mount(open).nativeElement as HTMLElement).querySelector('.nav app-share-button')!;
+      fakeBody.seedSite(1, { name: 'A blog', url: 'https://blog.test/post', iconUrl: null });
+      fakeBody.setDefault(2, DEFAULT_BODY);
+
+      expect(barShare(entry({ id: 1 })).classList).toContain('share-in-corner-when-narrow');
+      expect(barShare(entry({ id: 2 })).classList).not.toContain('share-in-corner-when-narrow');
+    });
+  });
+
+  it('gives every toolbar button a tooltip with its spoken name (#3310)', () => {
+    loadMock.mockReturnValue(of<ReaderContent>(aReaderArticle()));
+    fakeBody.seedSite(1, { name: 'A blog', url: 'https://blog.test/post', iconUrl: null });
+    const buttons = [
+      ...(mount(entry()).nativeElement as HTMLElement).querySelectorAll('.nav button'),
+    ];
+
+    expect(buttons).toHaveLength(7);
+    expect(buttons.map((button) => button.getAttribute('title'))).toEqual(
+      buttons.map((button) => button.getAttribute('aria-label')),
+    );
   });
 
   describe('the meta line author', () => {

@@ -10,7 +10,7 @@ import {
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
 
-async function openFixtureArticle(page: Page, entry: ReturnType<typeof entryWire>) {
+async function stubFixtureArticle(page: Page, entry: ReturnType<typeof entryWire>) {
   await stubOneFeedReader(page, 'Fixture feed');
   await stubOneArticle(page, entry, '<p>Feed body.</p>');
   await page.route('**/api/entries/*/reader', (route) =>
@@ -22,24 +22,34 @@ async function openFixtureArticle(page: Page, entry: ReturnType<typeof entryWire
   );
 }
 
-async function expectUncutBar(page: Page, lastLabels: string[]) {
+async function openArticle(page: Page): Promise<void> {
+  await page.goto('/?subscription=1');
   await page.getByText('Fixture entry 1', { exact: true }).click();
-  const actions = page.locator('app-reader-view .bar .nav button').filter({ visible: true });
-  await expect(actions).toHaveCount(6);
+  await expect(page.locator('app-reader-view .bar .nav')).toBeVisible();
   await settleAnimations(page.locator('html'));
+}
 
+const barButtons = (page: Page) =>
+  page.locator('app-reader-view .bar .nav button').filter({ visible: true });
+
+async function expectUncutBar(page: Page, lastLabels: string[]) {
+  const actions = barButtons(page);
+  await expect(actions).toHaveCount(6);
+
+  const pane = (await page.locator('app-reader-view app-article-page').boundingBox())!;
   const boxes = await actions.evaluateAll((buttons) =>
     buttons.map((button) => {
-      const { width, height, right } = button.getBoundingClientRect();
-      return { label: button.getAttribute('aria-label'), width, height, right };
+      const { width, height, top, right } = button.getBoundingClientRect();
+      return { label: button.getAttribute('aria-label'), width, height, top, right };
     }),
   );
 
   expect(boxes.slice(-lastLabels.length).map(({ label }) => label)).toEqual(lastLabels);
-  for (const { label, width, height, right } of boxes) {
+  for (const { label, width, height, top, right } of boxes) {
     expect.soft(width, `${label} width`).toBeCloseTo(44, 0);
     expect.soft(height, `${label} height`).toBeCloseTo(44, 0);
-    expect.soft(right, `${label} right edge`).toBeLessThanOrEqual(375);
+    expect.soft(top, `${label} top`).toBeCloseTo(boxes[0].top, 0);
+    expect.soft(right, `${label} right edge`).toBeLessThanOrEqual(pane.x + pane.width);
   }
 }
 
@@ -50,8 +60,8 @@ for (const { name, isKept } of [
   test(`the full article bar of ${name} entry stays one uncut row on a phone (#3152)`, async ({
     page,
   }) => {
-    await openFixtureArticle(page, entryWire({ id: 1, isKept }));
-    await page.goto('/?subscription=1');
+    await stubFixtureArticle(page, entryWire({ id: 1, isKept }));
+    await openArticle(page);
 
     await expectUncutBar(page, ['Labels', 'Keep', 'Favorite']);
   });
@@ -59,13 +69,13 @@ for (const { name, isKept } of [
 
 async function openAggregatorArticle(page: Page) {
   const entry = entryWire({ id: 1 });
-  await openFixtureArticle(page, entry);
+  await stubFixtureArticle(page, entry);
   await page.route(`**/api/entries/${entry.id}`, (route) => {
     const detail = entryDetailJson(entry, '<p>Feed body.</p>');
     const articleSite = { name: 'A blog', url: 'https://blog.test/', iconUrl: null };
     return route.fulfill({ json: { ...detail, entry: { ...detail.entry, articleSite } } });
   });
-  await page.goto('/?subscription=1');
+  await openArticle(page);
 }
 
 test('the bar of an article on another site trades Share for Find feeds on a phone (#3310)', async ({
@@ -82,10 +92,46 @@ test.describe('above the phone width', () => {
 
   test('that bar keeps Share beside Find feeds (#3310)', async ({ page }) => {
     await openAggregatorArticle(page);
-    await page.getByText('Fixture entry 1', { exact: true }).click();
 
     const bar = page.locator('app-reader-view .bar .nav');
     await expect(bar.getByRole('button', { name: 'Find feeds' })).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Share' })).toBeVisible();
+  });
+});
+
+test.describe('in a pane narrower than its window', () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test('the bar of an article on another site stays one uncut row (#3310)', async ({ page }) => {
+    await openAggregatorArticle(page);
+
+    await expectUncutBar(page, ['Find feeds', 'Labels', 'Keep', 'Favorite']);
+  });
+
+  test('the bar of a kept entry stays one uncut row (#3310)', async ({ page }) => {
+    await stubFixtureArticle(page, entryWire({ id: 1, isKept: true }));
+    await openArticle(page);
+
+    await expectUncutBar(page, ['Labels', 'Keep', 'Favorite']);
+  });
+});
+
+test.describe('in a wide pane', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('every bar button shows its label on one line (#3310)', async ({ page }) => {
+    await openAggregatorArticle(page);
+
+    await expect(barButtons(page)).toHaveCount(7);
+    const lines = await barButtons(page)
+      .locator('.txt')
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          return text.getClientRects().length;
+        }),
+      );
+    expect(lines).toEqual(Array(7).fill(1));
   });
 });
