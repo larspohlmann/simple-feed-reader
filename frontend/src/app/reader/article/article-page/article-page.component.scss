@@ -301,7 +301,7 @@ article {
   }
 }
 
-@container article-page (width <= #{bp.$bp-sm}) {
+@container article-page (width <= #{bp.$container-article-bar-seven-icons}) {
   .share-in-corner-when-narrow {
     display: none;
   }

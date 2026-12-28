@@ -32,9 +32,12 @@ async function openArticle(page: Page): Promise<void> {
 const barButtons = (page: Page) =>
   page.locator('app-reader-view .bar .nav button').filter({ visible: true });
 
-async function expectUncutBar(page: Page, lastLabels: string[]) {
+const PAGE_ACTIONS = ['Show original feed content', 'Reload article'];
+const ENTRY_FLAGS = ['Labels', 'Keep', 'Favorite'];
+
+async function expectUncutBar(page: Page, labels: string[]) {
   const actions = barButtons(page);
-  await expect(actions).toHaveCount(6);
+  await expect(actions).toHaveCount(labels.length);
 
   const pane = (await page.locator('app-reader-view app-article-page').boundingBox())!;
   const boxes = await actions.evaluateAll((buttons) =>
@@ -44,7 +47,7 @@ async function expectUncutBar(page: Page, lastLabels: string[]) {
     }),
   );
 
-  expect(boxes.slice(-lastLabels.length).map(({ label }) => label)).toEqual(lastLabels);
+  expect(boxes.map(({ label }) => label)).toEqual(labels);
   for (const { label, width, height, top, right } of boxes) {
     expect.soft(width, `${label} width`).toBeCloseTo(44, 0);
     expect.soft(height, `${label} height`).toBeCloseTo(44, 0);
@@ -63,7 +66,7 @@ for (const { name, isKept } of [
     await stubFixtureArticle(page, entryWire({ id: 1, isKept }));
     await openArticle(page);
 
-    await expectUncutBar(page, ['Labels', 'Keep', 'Favorite']);
+    await expectUncutBar(page, [...PAGE_ACTIONS, 'Share', ...ENTRY_FLAGS]);
   });
 }
 
@@ -83,7 +86,7 @@ test('the bar of an article on another site trades Share for Find feeds on a pho
 }) => {
   await openAggregatorArticle(page);
 
-  await expectUncutBar(page, ['Find feeds', 'Labels', 'Keep', 'Favorite']);
+  await expectUncutBar(page, [...PAGE_ACTIONS, 'Find feeds', ...ENTRY_FLAGS]);
   await expect(page.locator('app-reader-view .corner-share')).toBeVisible();
 });
 
@@ -102,17 +105,19 @@ test.describe('above the phone width', () => {
 test.describe('in a pane narrower than its window', () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
-  test('the bar of an article on another site stays one uncut row (#3310)', async ({ page }) => {
+  test('the bar of an article on another site keeps Share in one uncut row (#3310)', async ({
+    page,
+  }) => {
     await openAggregatorArticle(page);
 
-    await expectUncutBar(page, ['Find feeds', 'Labels', 'Keep', 'Favorite']);
+    await expectUncutBar(page, [...PAGE_ACTIONS, 'Share', 'Find feeds', ...ENTRY_FLAGS]);
   });
 
   test('the bar of a kept entry stays one uncut row (#3310)', async ({ page }) => {
     await stubFixtureArticle(page, entryWire({ id: 1, isKept: true }));
     await openArticle(page);
 
-    await expectUncutBar(page, ['Labels', 'Keep', 'Favorite']);
+    await expectUncutBar(page, [...PAGE_ACTIONS, 'Share', ...ENTRY_FLAGS]);
   });
 });
 

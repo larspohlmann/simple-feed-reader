@@ -34,7 +34,7 @@ A site already subscribed to keeps the button: the dialog says "Already subscrib
   seven buttons, and an iPad in portrait leaves the pane 428px, where Favorite was cut off before this change. Lars chose
   this over an icon-only Find feeds, knowing that a 1024px split view then shows icons on every article.
 - **Narrow pane.** An entry's bar holds six 44px buttons, 356px of a 375px screen; a seventh needs 404px. Where the button
-  joins an entry's bar and the pane is a phone's width (`$bp-sm`) or less, Share leaves the bar; the Share disc in the
+  joins an entry's bar and the pane is 26rem (416px) or narrower, Share leaves the bar; the Share disc in the
   corner stays.
 
 ## Not built
