@@ -90,7 +90,7 @@ asked for it does not see it. So a tap reloads nothing (#3300):
   stays until the next reload, as the other dividers of the list do.
 - **"Mark all read" covers the new posts**: the list counts as loaded when their page was read.
 - **In a network's list or a network feed's the page read takes the list's place** (#3326, #3328): it goes by publish
-  time, so a new post can belong between older ones. The list is not fetched again, so in an
+  time, so a new post can sort past that page, and only the page's cursor leads there. The list is not fetched again, so in an
   unread list a post read since that page was taken still shows, as a read row. All its
   new posts go on top of the divider, also one that belongs further down: on Bluesky an older post is often published
   after the ones that just arrived (#3334). The next reload sorts them in.
