@@ -1,0 +1,72 @@
+src/Service/Ingestion/Feed/Model/PollPaceModel.php
+	tests/Command/RefreshFeedsCommandTest.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/RefreshControllerTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterBlueskyTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTimelineTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerOrphanSweepTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php
+	tests/Service/Ingestion/Refresh/UnstorableFeedPostponerTest.php
+	tests/Service/Library/Reading/CopyReadStatePropagatorTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/RefreshDueFeedsTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardDrainTest.php
+	tests/Service/Curation/Recommendation/Run/ProviderCallHeartbeat/ProviderCallHeartbeatWiringTest.php
+	tests/Service/Curation/StoryAi/StoryAiRunsTest.php
+	tests/Service/Ingestion/Refresh/Pass/RefreshPassTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/Label/RuleActionHandler/LabelActionHandlerTest.php
+	tests/Service/Library/ListCache/ListContentWritesTest.php
+	tests/Service/Library/Reading/EntryShareRecorderTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Library/Rule/RuleProgressTest.php
+	tests/Service/Library/Search/FeatureUse/SavedSearchesInUseTest.php
+	tests/Service/Operations/Worker/RefreshDueFeedsTest.php
+	tests/Service/Outbound/Fetch/OutboundUserAgentWiringTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Social/Social/Model/SocialFeedAddressModel.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+src/Service/Social/Social/PrivateFeedKindByAddress.php
+	tests/Command/RefreshFeedsCommandTest.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/RefreshControllerTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterBlueskyTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTimelineTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerOrphanSweepTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php
+	tests/Service/Ingestion/Refresh/UnstorableFeedPostponerTest.php
+	tests/Service/Library/Reading/CopyReadStatePropagatorTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/RefreshDueFeedsTest.php
+src/Service/Social/Social/Support/SocialFeedClassifier.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+src/Service/Social/Social/Support/SocialFeedUrl.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
