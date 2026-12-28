@@ -13,8 +13,7 @@ import { networkOf } from '../../reader/state/social-sections';
 import { SocialNetworkName } from '../../core/social-network';
 import { NetworkGroupKey, OrganiseNetwork, networkFeeds } from './network-feeds';
 
-/** A group is one tag, a network or one of its feed kinds, or the untagged bucket that
- *  always sits last. */
+/** A tag, a network, one of its feed kinds, or the untagged bucket, which sits last. */
 export type GroupKey = number | 'untagged' | NetworkGroupKey;
 export type OrganiseView = 'tree' | 'list';
 /** The column the flat list sorts on. */

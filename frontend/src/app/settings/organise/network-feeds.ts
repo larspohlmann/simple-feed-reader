@@ -32,7 +32,7 @@ export function networkFeeds(subscriptions: readonly SubscriptionDto[]): Network
   const sections = buildSocialSections(subscriptions, [], NO_UNREAD_TOTALS);
 
   return SOCIAL_NETWORKS.flatMap((network) =>
-    entriesOf(
+    buildNetworkEntries(
       network,
       sections.find((section) => section.network === network),
       // The section's own `saved` leaves an empty one out; this page lists it.
@@ -43,7 +43,7 @@ export function networkFeeds(subscriptions: readonly SubscriptionDto[]): Network
   );
 }
 
-function entriesOf(
+function buildNetworkEntries(
   network: SocialNetworkName,
   section: SocialSection | undefined,
   savedFeeds: readonly SubscriptionDto[],
@@ -53,7 +53,7 @@ function entriesOf(
     ...savedFeeds,
   ];
   const kinds = NETWORK_FEED_KINDS_IN_ORDER.map((feedKind) =>
-    feedKindEntry(network, feedKind, [...(section?.groups[feedKind].subscriptions ?? [])]),
+    buildFeedKindEntry(network, feedKind, [...(section?.groups[feedKind].subscriptions ?? [])]),
   ).filter((entry) => entry.members.length > 0);
   const members = [...direct, ...kinds.flatMap((entry) => entry.members)];
   if (members.length === 0) return [];
@@ -68,7 +68,7 @@ function entriesOf(
   return [head, ...kinds];
 }
 
-function feedKindEntry(
+function buildFeedKindEntry(
   network: SocialNetworkName,
   feedKind: NetworkFeedKind,
   subscriptions: SubscriptionDto[],

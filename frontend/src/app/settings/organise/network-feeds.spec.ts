@@ -36,6 +36,16 @@ describe('networkFeeds', () => {
     expect(entries[1].members).toEqual([search]);
   });
 
+  it("keeps the sidebar's order right under a network", () => {
+    const home = social(1, { network: 'mastodon', kind: 'home', accountId: 1 });
+    const list = social(2, { network: 'mastodon', kind: 'list', accountId: 1 });
+    const saved = makeNetworkSavedFeed('mastodon', { id: 3, feedId: 3 });
+
+    const entries = networkFeeds([saved, list, home]);
+
+    expect(entries[0].subscriptions).toEqual([home, list, saved]);
+  });
+
   it('keeps an empty saved feed, also as the only feed of its network', () => {
     const saved = makeNetworkSavedFeed('mastodon', { entryCount: 0 });
 

@@ -54,8 +54,15 @@ describe('OrganiseStore', () => {
     sub(13, 'Untagged feed'),
   ];
 
-  function make(subscriptions: SubscriptionDto[] = SUBS, tags: TagDto[] = TAGS): OrganiseStore {
+  function make(
+    subscriptions: SubscriptionDto[] = SUBS,
+    tags: TagDto[] = TAGS,
+    remembered: GroupKey[] = [],
+  ): OrganiseStore {
     localStorage.clear();
+    if (remembered.length > 0) {
+      localStorage.setItem('sfr.organise.expanded', JSON.stringify(remembered));
+    }
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -641,17 +648,7 @@ describe('OrganiseStore', () => {
     });
 
     it('still opens the tags remembered before networks had groups', () => {
-      localStorage.clear();
-      localStorage.setItem('sfr.organise.expanded', '[1]');
-      TestBed.configureTestingModule({
-        providers: [
-          OrganiseStore,
-          { provide: SubscriptionsStore, useValue: { subscriptions: signal(WITH_NETWORKS) } },
-          { provide: TagsStore, useValue: { tags: signal(TAGS) } },
-        ],
-      });
-
-      const store = TestBed.inject(OrganiseStore);
+      const store = make(WITH_NETWORKS, TAGS, [1]);
 
       expect(store.isExpanded(1)).toBe(true);
       expect(store.isExpanded('bluesky')).toBe(false);
