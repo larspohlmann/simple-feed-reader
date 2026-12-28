@@ -1250,10 +1250,10 @@ The offer over an open list to show the posts that arrived since it loaded: one 
 
 | Property | Value |
 |---|---|
-| Box | `--radius-pill`, `--surface-2`, the rim `glass-rim.filled(var(--surface-2), var(--border), control)`, shadow `0 4px 16px rgb(0 0 0 / 16%)` |
+| Box | `--radius-pill`, slightly see-through glass (#3308): `frost.frosted(var(--surface-2), 80%)`, the rim `glass-rim.ring(var(--border), control)`, shadow `0 4px 16px rgb(0 0 0 / 16%)`. At 80 % the text keeps 5:1 over a white picture in dark |
 | Text | `--fs-sm`, `--lh-normal`, `--text-primary` |
 | Show button | `arrow_upward` at `--icon-sm` in `--accent`, `--space-2` before the text |
-| Close button | `close` at `--icon-sm` in `--text-muted` at 75 % opacity, behind a 1px `--border` divider |
+| Close button | `close` at `--icon-sm` in `--text-primary` at 60 % opacity, which holds over a picture where a fixed grey fades; behind a 1px `--border` divider |
 | Hover | each button tints with 7 % of `--text-primary` |
 
 **Placement is the list's.** The pill's host has no box. `<app-entry-list>` hangs it in its `.new-posts` strip:
@@ -3194,8 +3194,8 @@ drops the icons onto a second line without any error.
 gradient rim cannot show a dash. Add-feed's format fact is upper case with `0.03em` letter spacing.
 
 **`<app-new-posts-pill>` is not an `[appPill]`.** An `[appPill]` is one word or one action on one element; this box
-holds two buttons with a divider between them, and floats over the rows, so it needs a shadow and an opaque fill. It
-takes the neutral pill's rim to look like one of the family.
+holds two buttons with a divider between them, and floats over the rows, so it needs a shadow and a frosted fill of
+its own. It takes the neutral pill's rim to look like one of the family.
 
 **A `chip` with a leading icon has `--space-1` more room at its start than after the icon.** Everywhere else an
 icon has the same space on both sides, but the round end makes an even inset look cramped.
