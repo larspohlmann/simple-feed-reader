@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/glass-rim';
+@use '../../theme/icon-lead';
 
 :host {
   display: block;
@@ -22,6 +23,11 @@
   gap: var(--space-2);
   padding: var(--row-pad-y) var(--row-pad-x);
   min-height: var(--tap-target);
+}
+
+// The logo stands in the same column as the other groups' icons.
+.head app-network-logo {
+  @include icon-lead.self-sized(var(--icon-sm));
 }
 
 // A feed held over a header lights it up: the drop lands in that tag.

@@ -12,8 +12,10 @@ import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { TagGlyphComponent } from '../../shared/tag-glyph/tag-glyph.component';
+import { NetworkLogoComponent } from '../../shared/network-logo/network-logo.component';
 import { OrganiseFeedRowComponent } from './organise-feed-row.component';
 import { OrganiseGroup, OrganiseStore } from './organise.store';
+import { OrganiseNetwork } from './network-feeds';
 import { IconButtonDirective } from '../../shared/icon-button/icon-button.directive';
 import { ManageActions } from '../../reader/feeds/manage/manage-actions.service';
 import { TagActions } from '../../reader/feeds/manage/tag-actions.service';
@@ -21,9 +23,16 @@ import { LayoutService } from '../../reader/layout.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto } from '../../reader/models';
 import { isSubscriptionDrag } from '../../reader/drag-payload';
-import { keepsSavedFirst } from '../../reader/state/subscription-derivations';
+import { keepsSavedFirst, untaggedDropPosition } from '../../reader/state/subscription-derivations';
+import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
+import {
+  NETWORK_FEED_KIND_DESCRIPTORS,
+  networkFeedKindLabels,
+  networkOf,
+} from '../../reader/state/social-sections';
 
-/** One tag panel: a header row, its child panels (projected), and -- when open -- its feeds.
+/** One panel, of a tag, a network or Untagged: a header row, its child panels (projected),
+ *  and -- when open -- its feeds.
  *
  *  Two sibling drop lists, never nested: CDK doesn't connect a list inside
  *  another (see sidebar.component.html for the same fix).
@@ -38,6 +47,7 @@ import { keepsSavedFirst } from '../../reader/state/subscription-derivations';
     TranslocoPipe,
     IconComponent,
     TagGlyphComponent,
+    NetworkLogoComponent,
     OrganiseFeedRowComponent,
     CdkDropList,
     CdkDrag,
@@ -69,6 +79,7 @@ export class OrganiseTagGroupComponent {
   protected readonly screen = inject(LayoutService);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  protected readonly feedKindDescriptors = NETWORK_FEED_KIND_DESCRIPTORS;
 
   /** Drag is pointer-only: on a phone it fights the page scroll (the sidebar
    *  needed a long-press guard and a whole Organise mode; the arrows do the
@@ -81,15 +92,19 @@ export class OrganiseTagGroupComponent {
     () => this.screen.isCoarse() || this.store.filterActive(),
   );
 
-  /** The header's own drag source is additionally off for the untagged
-   *  group: it is not a tag, has no position among tags.reorderTags(), and
-   *  always sits last (see GroupKey's comment) — dragging it to "reorder"
-   *  would have nothing to write. */
+  /** A group without a tag has no position among tags.reorderTags() to write. */
   protected readonly headerDragDisabled = computed(
     () => this.dragDisabled() || this.group().tag === null,
   );
 
-  protected readonly acceptsFeeds = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
+  /** A network's feeds keep the sidebar's order, which this page cannot change. */
+  protected readonly hasOwnOrder = computed(() => this.group().network === null);
+
+  protected readonly acceptsFeeds = (drag: CdkDrag): boolean => {
+    const { tag, network } = this.group();
+    if (network !== null || !isSubscriptionDrag(drag.data)) return false;
+    return tag !== null || networkOf(drag.data) === null;
+  };
 
   protected readonly allowsSortAt = (index: number, drag: CdkDrag): boolean =>
     this.group().tag !== null ||
@@ -104,7 +119,16 @@ export class OrganiseTagGroupComponent {
     // this would keep its first language unless a language signal forces a
     // re-evaluation on switch (same trap as reader-shell's `title`, #411/#659).
     this.language.lang();
-    return this.group().tag?.name ?? this.i18n.translate('settings.organise.untagged');
+    const { tag, network } = this.group();
+    if (network !== null) return this.networkLabel(network);
+    return tag?.name ?? this.i18n.translate('settings.organise.untagged');
+  });
+
+  /** A feed kind's controls name its network too: "Searches" alone repeats between networks. */
+  protected readonly controlsName = computed(() => {
+    const network = this.group().network;
+    if (network === null || network.feedKind === null) return this.label();
+    return `${SOCIAL_NETWORK_NAMES[network.name]} – ${this.label()}`;
   });
 
   protected toggle(): void {
@@ -165,7 +189,7 @@ export class OrganiseTagGroupComponent {
    *  The template also disables the arrows/drag handle under a filter; this
    *  is the defense in depth. */
   private persistOrder(ids: number[]): void {
-    if (this.store.filterActive()) return;
+    if (this.store.filterActive() || !this.hasOwnOrder()) return;
     const tag = this.group().tag;
     if (tag === null) {
       this.manage.reorderUntagged(ids);
@@ -182,10 +206,19 @@ export class OrganiseTagGroupComponent {
     source: OrganiseGroup,
     position: number | null,
   ): void {
+    const { tag, subscriptions } = this.group();
     this.manage.moveFeedToTag(subscription, {
       fromTagId: source.tag?.id ?? null,
-      toTagId: this.group().tag?.id ?? null,
-      position,
+      toTagId: tag?.id ?? null,
+      position:
+        tag === null && position !== null
+          ? untaggedDropPosition(subscriptions, position)
+          : position,
     });
+  }
+
+  private networkLabel({ name, feedKind }: OrganiseNetwork): string {
+    if (feedKind === null) return SOCIAL_NETWORK_NAMES[name];
+    return this.i18n.translate(networkFeedKindLabels(feedKind, name).labelKey);
   }
 }

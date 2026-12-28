@@ -5,6 +5,7 @@ import {
   keepsSavedFirst,
   sumEntries,
   suggestedTags,
+  untaggedDropPosition,
   untaggedSubscriptions,
 } from './subscription-derivations';
 import { VisibilitySwitches } from './visibility';
@@ -146,6 +147,26 @@ describe('untaggedSubscriptions', () => {
       tagged,
     ];
     expect(untaggedSubscriptions(untagged).map((subscription) => subscription.id)).toEqual([1, 2]);
+  });
+});
+
+describe('untaggedDropPosition', () => {
+  const saved = makeSubscription({ id: 9, sourceFormat: 'saved' });
+  const one = makeSubscription({ id: 1 });
+  const two = makeSubscription({ id: 2 });
+
+  it('counts below the pinned Saved articles', () => {
+    expect(untaggedDropPosition([saved, one, two], 2)).toBe(1);
+  });
+
+  it('keeps the index without the pin', () => {
+    expect(untaggedDropPosition([one, two], 2)).toBe(2);
+    expect(untaggedDropPosition([makeNetworkSavedFeed('bluesky', { id: 8 }), one], 1)).toBe(1);
+  });
+
+  it('never goes below 0', () => {
+    expect(untaggedDropPosition([saved, one], 0)).toBe(0);
+    expect(untaggedDropPosition([], 0)).toBe(0);
   });
 });
 

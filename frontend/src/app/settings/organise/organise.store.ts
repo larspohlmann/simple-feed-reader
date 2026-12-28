@@ -3,15 +3,18 @@ import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import {
   tagsInTreeOrder,
   titleMatcher,
-  untaggedSubscriptions,
+  untaggedOutsideNetworks,
 } from '../../reader/state/subscription-derivations';
 import { TagHierarchy } from '../../reader/state/tag-hierarchy';
 import { TagsStore } from '../../reader/state/tags.store';
 import { toggled } from '../../core/toggled-set';
 import { SubscriptionDto, TagDto } from '../../reader/models';
+import { networkOf } from '../../reader/state/social-sections';
+import { SOCIAL_NETWORKS, SocialNetworkName } from '../../core/social-network';
+import { NetworkGroupKey, OrganiseNetwork, networkFeeds } from './network-feeds';
 
-/** A group is one tag, or the untagged bucket that always sits last. */
-export type GroupKey = number | 'untagged';
+/** A tag, a network, one of its feed kinds, or the untagged bucket, which sits last. */
+export type GroupKey = number | 'untagged' | NetworkGroupKey;
 export type OrganiseView = 'tree' | 'list';
 /** The column the flat list sorts on. */
 export type OrganiseSortField = 'title' | 'added' | 'checked' | 'updated' | 'due';
@@ -21,13 +24,19 @@ export type GroupState = 'none' | 'some' | 'all';
 
 export interface OrganiseGroup {
   readonly key: GroupKey;
-  /** null for the untagged group. */
+  /** null for a network group and the untagged group. */
   readonly tag: TagDto | null;
-  /** Levels below the top among all tags; 0 for a root and the untagged group. */
+  /** null for a tag and the untagged group. */
+  readonly network: OrganiseNetwork | null;
+  /** The group this one belongs under, whether or not a filter shows it. */
+  readonly parentKey: GroupKey | null;
+  /** Levels below the top; 0 for a root tag, a network and the untagged group. */
   readonly depth: number;
   /** The feeds this group shows, already filtered and in their stored order. */
   readonly subscriptions: SubscriptionDto[];
-  /** How many feeds the group holds before the filter — the header's count. */
+  /** The filtered feeds its checkbox covers: a network's include its subgroups'. */
+  readonly members: SubscriptionDto[];
+  /** How many members there are before the filter — the header's count. */
   readonly totalCount: number;
 }
 
@@ -110,6 +119,16 @@ export class OrganiseStore {
 
   readonly tags: Signal<TagDto[]> = this.tagsStore.tags;
 
+  private readonly allNetworkFeeds = computed(() => networkFeeds(this.subs.subscriptions()));
+
+  /** The networks that hold a feed, whatever the filter shows, and those the tag filter has ticked. */
+  readonly networks = computed<SocialNetworkName[]>(() => {
+    const holding = new Set(this.allNetworkFeeds().map((entry) => entry.network.name));
+    const ticked = this.tagFilter();
+
+    return SOCIAL_NETWORKS.filter((network) => holding.has(network) || ticked.has(network));
+  });
+
   readonly filterActive = computed(
     () => this.titleFilter().trim() !== '' || this.tagFilter().size > 0,
   );
@@ -121,7 +140,9 @@ export class OrganiseStore {
     return this.subs.subscriptions().filter((subscription) => {
       if (matchesTitle !== null && !matchesTitle(subscription)) return false;
       if (tagKeys.size === 0) return true;
-      if (tagKeys.has('untagged') && subscription.tags.length === 0) return true;
+      const untagged = subscription.tags.length === 0 ? 'untagged' : null;
+      const groupBesideTags = networkOf(subscription) ?? untagged;
+      if (groupBesideTags !== null && tagKeys.has(groupBesideTags)) return true;
       return subscription.tags.some((tag) => tagKeys.has(tag.id));
     });
   });
@@ -136,7 +157,10 @@ export class OrganiseStore {
     for (const tag of this.tags()) {
       counts.set(tag.id, feedsInTag(all, tag.id).length);
     }
-    counts.set('untagged', untaggedSubscriptions(all).length);
+    for (const { key, members } of this.allNetworkFeeds()) {
+      counts.set(key, members.length);
+    }
+    counts.set('untagged', untaggedOutsideNetworks(all).length);
 
     return counts;
   });
@@ -147,28 +171,36 @@ export class OrganiseStore {
 
     const orderedTags = tagsInTreeOrder(this.tags());
     const hierarchy = new TagHierarchy(orderedTags);
-    const tagGroups: OrganiseGroup[] = orderedTags.map((tag) => ({
-      key: tag.id,
+    const flatGroup = (
+      key: GroupKey,
+      tag: TagDto | null,
+      subscriptions: SubscriptionDto[],
+    ): OrganiseGroup => ({
+      key,
       tag,
-      depth: hierarchy.depthOf(tag.id),
-      subscriptions: feedsInTag(visible, tag.id),
-      totalCount: totalCounts.get(tag.id) ?? 0,
+      network: null,
+      parentKey: tag?.parentId ?? null,
+      depth: tag === null ? 0 : hierarchy.depthOf(tag.id),
+      subscriptions,
+      members: subscriptions,
+      totalCount: totalCounts.get(key) ?? 0,
+    });
+    const networkGroups: OrganiseGroup[] = networkFeeds(visible).map((entry) => ({
+      ...entry,
+      tag: null,
+      depth: entry.parentKey === null ? 0 : 1,
+      totalCount: totalCounts.get(entry.key) ?? 0,
     }));
 
     const groups: OrganiseGroup[] = [
-      ...tagGroups,
-      {
-        key: 'untagged',
-        tag: null,
-        depth: 0,
-        subscriptions: untaggedSubscriptions(visible),
-        totalCount: totalCounts.get('untagged') ?? 0,
-      },
+      ...orderedTags.map((tag) => flatGroup(tag.id, tag, feedsInTag(visible, tag.id))),
+      ...networkGroups,
+      flatGroup('untagged', null, untaggedOutsideNetworks(visible)),
     ];
 
     // With no filter every tag shows, empty ones included — that IS the
     // arrangement. With a filter, a group that matches nothing is noise.
-    return this.filterActive() ? groups.filter((group) => group.subscriptions.length > 0) : groups;
+    return this.filterActive() ? groups.filter((group) => group.members.length > 0) : groups;
   });
 
   /** `groups()` as a tree: each group under its nearest ancestor the filter still shows. */
@@ -177,11 +209,12 @@ export class OrganiseStore {
     const shownKeys = new Set(groups.map((group) => group.key));
     const tagsById = new Map(this.tags().map((tag) => [tag.id, tag]));
     const shownAncestorOf = (group: OrganiseGroup): GroupKey | null => {
-      let ancestorId = group.tag?.parentId ?? null;
-      while (ancestorId !== null && !shownKeys.has(ancestorId)) {
-        ancestorId = tagsById.get(ancestorId)?.parentId ?? null;
+      let ancestorKey = group.parentKey;
+      // Only a tag can be hidden while a group below it shows: a network's members include its kinds'.
+      while (typeof ancestorKey === 'number' && !shownKeys.has(ancestorKey)) {
+        ancestorKey = tagsById.get(ancestorKey)?.parentId ?? null;
       }
-      return ancestorId;
+      return ancestorKey;
     };
     const nodesUnder = (key: GroupKey | null): OrganiseGroupNode[] =>
       groups
@@ -229,7 +262,7 @@ export class OrganiseStore {
   setGroupSelected(group: OrganiseGroup, selected: boolean): void {
     this.selectedIds.update((current) => {
       const next = new Set(current);
-      for (const subscription of group.subscriptions) {
+      for (const subscription of group.members) {
         if (selected) next.add(subscription.id);
         else next.delete(subscription.id);
       }
@@ -239,12 +272,12 @@ export class OrganiseStore {
   }
 
   groupState(group: OrganiseGroup): GroupState {
-    if (group.subscriptions.length === 0) return 'none';
+    if (group.members.length === 0) return 'none';
     const selected = this.selectedIds();
-    const hits = group.subscriptions.filter((subscription) => selected.has(subscription.id)).length;
+    const hits = group.members.filter((subscription) => selected.has(subscription.id)).length;
     if (hits === 0) return 'none';
 
-    return hits === group.subscriptions.length ? 'all' : 'some';
+    return hits === group.members.length ? 'all' : 'some';
   }
 
   toggleSelectAllVisible(): void {
@@ -283,6 +316,7 @@ export class OrganiseStore {
    *  a filter happens to be showing right now. */
   private readonly allGroupKeys = computed<GroupKey[]>(() => [
     ...this.tags().map((tag) => tag.id),
+    ...this.allNetworkFeeds().map((entry) => entry.key),
     'untagged',
   ]);
 

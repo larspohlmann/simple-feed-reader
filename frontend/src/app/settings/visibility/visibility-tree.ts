@@ -1,11 +1,7 @@
 import { NetworkFeedKind, SocialNetworkName } from '../../core/social-network';
 import { SubscriptionDto, TagDto } from '../../reader/models';
-import {
-  NETWORK_FEED_KINDS_IN_ORDER,
-  SocialSection,
-  networkOf,
-} from '../../reader/state/social-sections';
-import { TagNode, untaggedSubscriptions } from '../../reader/state/subscription-derivations';
+import { NETWORK_FEED_KINDS_IN_ORDER, SocialSection } from '../../reader/state/social-sections';
+import { TagNode, untaggedOutsideNetworks } from '../../reader/state/subscription-derivations';
 
 export type VisibilityTarget =
   | { readonly kind: 'tag'; readonly tag: TagDto }
@@ -98,9 +94,7 @@ function feedKindNode(section: SocialSection, feedKind: NetworkFeedKind): Visibi
 }
 
 function untaggedNodes(subscriptions: readonly SubscriptionDto[]): VisibilityNode[] {
-  const feeds = untaggedSubscriptions(
-    subscriptions.filter((subscription) => networkOf(subscription) === null),
-  );
+  const feeds = untaggedOutsideNetworks(subscriptions);
   if (feeds.length === 0) return [];
   return [
     {
