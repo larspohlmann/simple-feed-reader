@@ -10,6 +10,17 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.5] - 2026-12-28
+
+## What's Changed
+* New posts pill: scroll up with the back-to-top animation, posts ready on arrival by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3329
+* New posts in a network's list: part them from the earlier ones by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3331
+* New posts pill: load link card pictures ahead too by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3333
+* New posts in a network's list: all of them above the divider by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3335
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.4...v1.18.5
+
 ## [v1.18.4] - 2026-12-28
 
 ## What's Changed
