@@ -6,6 +6,7 @@
   [busy]="savingMark() !== null"
   (back)="back.emit()"
 >
+  <app-find-feeds-button pageBarFlags [url]="target().url" />
   @for (button of barMarks; track button.mark) {
     <button
       pageBarFlags

@@ -30,6 +30,7 @@ import { RelatedArticles } from '../related-articles/related-articles';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
 import { PageArticleSwap } from '../../shell/page-article-swap.service';
+import { FindFeedsButtonComponent } from '../find-feeds/find-feeds-button.component';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
@@ -53,6 +54,7 @@ const FAVORITE = { mark: 'favorite', icon: 'star', labelKey: 'reader.favorite' }
     SummaryLinkComponent,
     RelatedArticlesComponent,
     RelatedArticlesLinkComponent,
+    FindFeedsButtonComponent,
   ],
   providers: [
     LinkArticleSource,
