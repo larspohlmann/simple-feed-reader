@@ -158,7 +158,7 @@
     <!-- Once candidates are shown, each card carries its own Subscribe button,
          so the footer submit would be a confusing third action — it only makes
          sense before a search. An answer that would only repeat itself hides it
-         until the URL changes. -->
+         too. Editing the URL drops either and brings the button back. -->
     @if (!candidates().length && (!answer || answer.worthRetrying)) {
       <app-button footer type="submit" variant="primary" [disabled]="busy() !== null">
         {{ (answer ? 'dialog.addFeed.tryAgain' : 'dialog.addFeed.preview') | transloco }}
