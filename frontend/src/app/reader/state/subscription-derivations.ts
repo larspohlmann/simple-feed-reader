@@ -1,5 +1,5 @@
 import { SubscriptionDto, TagDto } from '../models';
-import { isSavedArticlesFeed } from './social-sections';
+import { isSavedArticlesFeed, networkOf } from './social-sections';
 import { tagsById, withAncestors } from './tag-ancestry';
 import { VisibilitySwitches, isVisibleIn } from './visibility';
 
@@ -225,6 +225,14 @@ export function untaggedSubscriptions(subscriptions: SubscriptionDto[]): Subscri
         Number(isSavedArticlesFeed(right)) - Number(isSavedArticlesFeed(left)) ||
         left.position - right.position,
     );
+}
+
+export function untaggedOutsideNetworks(
+  subscriptions: readonly SubscriptionDto[],
+): SubscriptionDto[] {
+  return untaggedSubscriptions(
+    subscriptions.filter((subscription) => networkOf(subscription) === null),
+  );
 }
 
 /** All-items list total: a feed All items leaves out, by its own flag, a tag or its network, contributes nothing. */

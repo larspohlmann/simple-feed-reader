@@ -75,22 +75,31 @@ const SUB_WITH_TWO_TAGS = feed(12, 'netzpolitik', [TECH.id, OTHER_TAG.id]);
 const GROUP: OrganiseGroup = {
   key: TECH.id,
   tag: TECH,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [SUB_A, SUB_B],
+  members: [SUB_A, SUB_B],
   totalCount: 2,
 };
 const UNTAGGED_GROUP: OrganiseGroup = {
   key: 'untagged',
   tag: null,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [SUB_A, SUB_B],
+  members: [SUB_A, SUB_B],
   totalCount: 2,
 };
 const THIRD_GROUP: OrganiseGroup = {
   key: THIRD_TAG.id,
   tag: THIRD_TAG,
+  network: null,
+  parentKey: null,
   depth: 0,
   subscriptions: [],
+  members: [],
   totalCount: 0,
 };
 
@@ -401,8 +410,11 @@ describe('OrganiseTagGroupComponent', () => {
     const groupOf = (tag: TagDto | null): OrganiseGroup => ({
       key: tag?.id ?? 'untagged',
       tag,
+      network: null,
+      parentKey: null,
       depth: 0,
       subscriptions: [SAVED, SUB_A, SUB_B],
+      members: [SAVED, SUB_A, SUB_B],
       totalCount: 3,
     });
     const arrows = () =>
@@ -427,8 +439,11 @@ describe('OrganiseTagGroupComponent', () => {
       await render({
         key: 'untagged',
         tag: null,
+        network: null,
+        parentKey: null,
         depth: 0,
         subscriptions: [SAVED, savedFromBluesky, SUB_A],
+        members: [SAVED, savedFromBluesky, SUB_A],
         totalCount: 3,
       });
       expect(arrows()).toEqual(pinnedArrows);
