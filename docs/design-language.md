@@ -3194,8 +3194,8 @@ drops the icons onto a second line without any error.
 gradient rim cannot show a dash. Add-feed's format fact is upper case with `0.03em` letter spacing.
 
 **`<app-new-posts-pill>` is not an `[appPill]`.** An `[appPill]` is one word or one action on one element; this box
-holds two buttons with a divider between them, and floats over the rows, so it needs a shadow and an opaque fill. It
-takes the neutral pill's rim to look like one of the family.
+holds two buttons with a divider between them, and floats over the rows, so it needs a shadow and a frosted fill of
+its own. It takes the neutral pill's rim to look like one of the family.
 
 **A `chip` with a leading icon has `--space-1` more room at its start than after the icon.** Everywhere else an
 icon has the same space on both sides, but the round end makes an even inset look cramped.
