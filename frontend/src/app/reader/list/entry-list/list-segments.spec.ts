@@ -45,20 +45,6 @@ describe('segmentList with posts put above the list (#3300)', () => {
 
     expect(dividers(segments)).toEqual([null]);
   });
-
-  it('leaves a new post between older ones where it is, below the divider (#3330)', () => {
-    const segments = segmentList(items, marks({ arrivedBatches: [new Set([6, 4])] }));
-
-    expect(ids(segments)).toEqual([[6], [5, 4, 2, 1]]);
-    expect(dividers(segments)).toEqual([null, EARLIER_POSTS_BLOCK]);
-  });
-
-  it('draws no divider when no new post leads the list (#3330)', () => {
-    const segments = segmentList(items, marks({ arrivedBatches: [new Set([4])] }));
-
-    expect(ids(segments)).toEqual([[6, 5, 4, 2, 1]]);
-    expect(dividers(segments)).toEqual([null]);
-  });
 });
 
 describe('segmentList', () => {

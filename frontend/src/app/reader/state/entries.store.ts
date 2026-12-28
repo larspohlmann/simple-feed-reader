@@ -217,13 +217,17 @@ export class EntriesStore {
     this.loadedAt.set(readAt);
   }
 
-  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again. */
+  /** Shows `page`, the list's first page read elsewhere at `readAt`, as a load would, without asking for it again.
+   *  Its `arrived` rows go on top of the others (#3334). */
   replaceWith(page: ListPage, readAt: string, arrived: readonly ListItem[] = []): void {
     const query = this.query();
     if (query === null) return;
     this.abandonRequests();
     this.loadedAt.set(readAt);
-    this.land(query, { page, stored: false }, arrived);
+    const arrivedIds = collectLeadIds(arrived);
+    const others = page.items.filter((item) => !arrivedIds.has(leadOf(item).id));
+    const items = [...arrived, ...others];
+    this.land(query, { page: { ...page, items }, stored: false }, arrived);
   }
 
   loadMore(): void {

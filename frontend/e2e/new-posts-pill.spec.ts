@@ -34,16 +34,26 @@ interface GrowingList {
   catchUp(): void;
 }
 
+interface ListOverrides {
+  readonly feed?: Partial<SubscriptionDto>;
+  /** The post that leads the list whatever arrives, as in one that goes by publish time. */
+  readonly publishedLast?: number;
+}
+
 /** A list on the server that grows, beside a change marker that moves on every read, so that each tick asks the counts. */
 async function stubGrowingList(
   page: Page,
-  feed: Partial<SubscriptionDto> = {},
+  { feed = {}, publishedLast }: ListOverrides = {},
 ): Promise<GrowingList> {
   let arrivedId = SHOWN_ENTRIES;
   let newestId = SHOWN_ENTRIES;
+  const listIds = () => {
+    const newestFirst = Array.from({ length: newestId }, (_, index) => newestId - index);
+    if (publishedLast === undefined) return newestFirst;
+    return [publishedLast, ...newestFirst.filter((id) => id !== publishedLast)];
+  };
   const buildEntries = () =>
-    Array.from({ length: newestId }, (_, index) => {
-      const id = newestId - index;
+    listIds().map((id) => {
       const imageUrl = id > SHOWN_ENTRIES ? imageOf(id) : null;
       return entryWire({ id, title: titleOf(id), source: FEED_TITLE, imageUrl });
     });
@@ -212,16 +222,18 @@ test('has the pictures of the new posts before they are asked for (#3328)', asyn
   await expect(row(page, 32)).toHaveCount(0);
 });
 
-test("parts the new posts of a network's list from the earlier ones (#3330)", async ({ page }) => {
+test("puts the new posts of a network's list above one published after them (#3334)", async ({
+  page,
+}) => {
   const social = { network: 'bluesky', kind: 'home', accountId: 4 } as const;
-  const list = await stubGrowingList(page, { social });
-  await openList(page, '/?subscription=1');
+  const list = await stubGrowingList(page, { feed: { social }, publishedLast: SHOWN_ENTRIES });
+  await openList(page, '/?network=bluesky');
   list.arrive(2);
   await tick(page);
 
   await showButton(page, '2 new posts').click();
 
-  await expectDividerBetween(page, 31, 30);
+  await expectDividerBetween(page, 31, SHOWN_ENTRIES);
 });
 
 test('shows a full page of new posts without a request (#3328)', async ({ page }) => {
