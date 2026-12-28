@@ -1,0 +1,32 @@
+src/Repository/ExistenceQuery.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Http/EntryListPageJsonTest.php
+	tests/Service/Library/ListCache/ListContentWritesTest.php
+src/Repository/NaiveUtc.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/EntryNetworkScopeTest.php
+	tests/Http/EntryListPageJsonTest.php
+	tests/Service/Library/ListCache/ListContentWritesTest.php
+src/Service/Foundation/Url/Support/FeedWebsite.php
+	tests/Http/EntryListPageJsonTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Dto/Subscription/BulkRequestValidationTest.php
+	tests/Repository/DueSocialFeedsTest.php
+	tests/Repository/EntryBatchInserterTest.php
+	tests/Repository/EntrySearchTest.php
+	tests/Repository/NextPositionTest.php
+	tests/Service/Curation/Trending/TrendingStoryHidingTest.php
+	tests/Service/Ingestion/Ingest/EntryIngestorTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Label/EntryLabelingTest.php
+	tests/Service/Library/ListCache/ListPageRebuilderTest.php
+	tests/Service/Sourcing/Discovery/ShareLinkFeed/PlatformLinkDiscoveryTest.php
+src/Service/Social/Bluesky/BlueskyPostAddressRule.php
+	tests/Http/EntryListPageJsonTest.php
+src/Service/Social/BlueskyPost/Support/AtPostUri.php
+	tests/Http/EntryListPageJsonTest.php
+src/Service/Social/BlueskyPost/Support/BlueskyActorKey.php
+	tests/Http/EntryListPageJsonTest.php
+src/Service/Social/Social/Model/SocialPostAddressModel.php
+	tests/Http/EntryListPageJsonTest.php
