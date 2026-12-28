@@ -10,6 +10,24 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.4] - 2026-12-28
+
+## What's Changed
+* Story page: show the flame and the new sources of a rising story, and mark its newest posts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3307
+* The new posts pill is slightly see-through glass (#3308) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3309
+* Find feeds for an article's site from its header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3313
+* Poll the main social timelines more often (#3312) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3314
+* Organise page: a group per network for Bluesky, Mastodon and Lemmy feeds by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3316
+* Show the feed search and its answer clearly in the Add a feed dialog by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3317
+* fix(#3318): editing the address in the add-feed dialog starts the search over by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3319
+* feat(#3320): discovery finds the unadvertised news feed of a TYPO3 site by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3322
+* feat(#3321): the magazine keeps the order of a list of network feeds only by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3323
+* fix(#3324): the newest post of one fetch lists first by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3325
+* feat(#3326): network lists sort by publish time by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3327
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.3...v1.18.4
+
 ## [v1.18.3] - 2026-12-27
 
 ### Highlights
