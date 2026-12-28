@@ -377,10 +377,9 @@ describe('OrganiseSectionComponent', () => {
     expect(store.tagFilter()).toEqual(new Set(['bluesky']));
   });
 
+  const panels = () => fixture.debugElement.queryAll(By.directive(OrganiseTagGroupComponent));
   const shownGroupKeys = () =>
-    fixture.debugElement
-      .queryAll(By.directive(OrganiseTagGroupComponent))
-      .map((panel) => (panel.componentInstance as OrganiseTagGroupComponent).group().key);
+    panels().map((panel) => (panel.componentInstance as OrganiseTagGroupComponent).group().key);
 
   it('shows the subgroups of a network only while the network is open', async () => {
     const search = makeSubscription({
@@ -687,7 +686,6 @@ describe('OrganiseSectionComponent', () => {
   describe('tag drag (#1708, #1765)', () => {
     // Tree top at 100; header rows 40 tall at 100 + index * 100 in screen order; a panel's foot 80 below its top.
     const TREE_TOP = 100;
-    const panels = () => fixture.debugElement.queryAll(By.directive(OrganiseTagGroupComponent));
 
     /** CDK lifts the dragged `.head` to the page top before `started`, so only its drop wrapper keeps the slot. */
     function mockScreenLayout(): void {

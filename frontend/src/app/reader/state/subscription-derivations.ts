@@ -247,17 +247,20 @@ export function sumEntries(
   );
 }
 
+function hasSavedPinned(untagged: readonly SubscriptionDto[]): boolean {
+  return untagged.length > 0 && isSavedArticlesFeed(untagged[0]);
+}
+
 export function keepsSavedFirst(
   untagged: readonly SubscriptionDto[],
   moving: SubscriptionDto,
   index: number,
 ): boolean {
-  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return true;
+  if (!hasSavedPinned(untagged)) return true;
   return isSavedArticlesFeed(moving) === (index === 0);
 }
 
 /** The position a move to Untagged sends for a drop at `index`: the server counts below the pin. */
 export function untaggedDropPosition(untagged: readonly SubscriptionDto[], index: number): number {
-  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return index;
-  return Math.max(0, index - 1);
+  return hasSavedPinned(untagged) ? Math.max(0, index - 1) : index;
 }

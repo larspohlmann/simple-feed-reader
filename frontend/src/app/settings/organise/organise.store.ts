@@ -140,10 +140,9 @@ export class OrganiseStore {
     return this.subs.subscriptions().filter((subscription) => {
       if (matchesTitle !== null && !matchesTitle(subscription)) return false;
       if (tagKeys.size === 0) return true;
-      const network = networkOf(subscription);
-      if (network !== null && tagKeys.has(network)) return true;
-      if (network === null && subscription.tags.length === 0 && tagKeys.has('untagged'))
-        return true;
+      const untagged = subscription.tags.length === 0 ? 'untagged' : null;
+      const groupBesideTags = networkOf(subscription) ?? untagged;
+      if (groupBesideTags !== null && tagKeys.has(groupBesideTags)) return true;
       return subscription.tags.some((tag) => tagKeys.has(tag.id));
     });
   });
