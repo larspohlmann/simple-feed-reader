@@ -6,13 +6,14 @@
   [busy]="savingMark() !== null"
   (back)="back.emit()"
 >
+  <app-find-feeds-button pageBarFlags [url]="target().url" />
   @for (button of barMarks; track button.mark) {
     <button
       pageBarFlags
       appListAction
-      class="mobile-icon-only"
       type="button"
       [attr.aria-label]="button.labelKey | transloco"
+      [attr.title]="button.labelKey | transloco"
       [appFlagToggle]="false"
       [appFlagToggleBusy]="!canSave()"
       [appFlagTogglePending]="savingMark() === button.mark"

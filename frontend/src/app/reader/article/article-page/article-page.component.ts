@@ -127,6 +127,7 @@ export class ArticlePageComponent {
   readonly busy = input(false);
   /** Holds the placeholders while the view's own parts below the byline still load. */
   readonly partsPending = input(false);
+  readonly shareInCornerWhenNarrow = input(false);
 
   readonly openOriginal = output<void>();
   readonly back = output<void>();

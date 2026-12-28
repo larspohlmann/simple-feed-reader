@@ -6,6 +6,7 @@ namespace App\Tests\Support;
 
 use App\Service\Ingestion\Feed\FeedScheduler;
 use App\Service\Outbound\Fetch\HostThrottle;
+use App\Service\Social\Social\PrivateFeedKindByAddress;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\ClockInterface;
 
@@ -14,6 +15,10 @@ final class FeedSchedulers
 {
     public static function build(ClockInterface $clock): FeedScheduler
     {
-        return new FeedScheduler($clock, new HostThrottle(new ArrayAdapter(clock: $clock), $clock));
+        return new FeedScheduler(
+            $clock,
+            new HostThrottle(new ArrayAdapter(clock: $clock), $clock),
+            new PrivateFeedKindByAddress(),
+        );
     }
 }

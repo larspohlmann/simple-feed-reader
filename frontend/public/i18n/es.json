@@ -2365,6 +2365,7 @@
       "quotesOther": "{{count}} citas"
     },
     "refreshArticle": "Recargar artículo",
+    "findFeeds": "Buscar feeds",
     "readingTime": "≈ {{minutes}} min",
     "fallback": {
       "transport": "No se pudo cargar el artículo completo; se muestra el resumen del feed.",
