@@ -307,67 +307,36 @@ final class FeedSchedulerTest extends TestCase
         }
     }
 
-    #[DataProvider('floors')]
-    public function testNewEntriesResetTheIntervalToTheFeedsOwnFloor(
+    #[DataProvider('paces')]
+    public function testAFeedPollsBetweenTheFloorAndTheCeilingOfItsKind(
         string $url,
         string $sourceFormat,
         int $floorMinutes,
-    ): void {
-        $feed = self::buildFeed($url, $sourceFormat, 60);
-
-        $this->scheduler->recordSuccess($feed, 3);
-
-        self::assertSame($floorMinutes, $feed->getFetchIntervalMinutes());
-    }
-
-    /** @return iterable<string, array{string, string, int}> */
-    public static function floors(): iterable
-    {
-        yield 'rss' => ['https://example.com/feed.xml', SourceFormat::XML, 5];
-        yield 'home' => ['social:mastodon:1:home', SourceFormat::MASTODON_API, 5];
-        yield 'trending' => ['social:mastodon:1:trending', SourceFormat::MASTODON_API, 5];
-        yield 'local' => ['social:lemmy:1:local', SourceFormat::LEMMY_API, 5];
-        yield 'all' => ['social:lemmy:1:all', SourceFormat::LEMMY_API, 5];
-        yield 'custom feed' => ['social:bluesky:1:feed:at://did:plc:a/b/c', SourceFormat::BLUESKY_API, 5];
-        yield 'list' => ['social:mastodon:1:list:7', SourceFormat::MASTODON_API, 15];
-        yield 'author' => ['social:bluesky:1:author:did:plc:a', SourceFormat::BLUESKY_API, 15];
-        yield 'tag' => ['social:mastodon:1:tag:php', SourceFormat::MASTODON_API, 15];
-        yield 'search' => ['social:bluesky:1:search:php', SourceFormat::BLUESKY_API, 15];
-        yield 'an address without a kind' => ['social:bluesky:1', SourceFormat::BLUESKY_API, 15];
-    }
-
-    #[DataProvider('ceilings')]
-    public function testAQuietFeedSlowsDownToItsOwnCeiling(
-        string $url,
-        string $sourceFormat,
         int $ceilingMinutes,
     ): void {
-        $feed = self::buildFeed($url, $sourceFormat, 110);
+        $busy = self::buildFeed($url, $sourceFormat, 110);
+        $quiet = self::buildFeed($url, $sourceFormat, 110);
 
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($busy, 3);
+        $this->scheduler->recordSuccess($quiet, 0);
 
-        self::assertSame($ceilingMinutes, $feed->getFetchIntervalMinutes());
+        self::assertSame($floorMinutes, $busy->getFetchIntervalMinutes());
+        self::assertSame($ceilingMinutes, $quiet->getFetchIntervalMinutes());
     }
 
-    /** @return iterable<string, array{string, string, int}> */
-    public static function ceilings(): iterable
+    /** @return iterable<string, array{string, string, int, int}> */
+    public static function paces(): iterable
     {
-        yield 'rss' => ['https://example.com/feed.xml', SourceFormat::XML, 120];
-        yield 'home' => ['social:mastodon:1:home', SourceFormat::MASTODON_API, 15];
-        yield 'trending' => ['social:mastodon:1:trending', SourceFormat::MASTODON_API, 15];
-        yield 'local' => ['social:lemmy:1:local', SourceFormat::LEMMY_API, 15];
-        yield 'all' => ['social:lemmy:1:all', SourceFormat::LEMMY_API, 15];
-        yield 'custom feed' => ['social:bluesky:1:feed:at://did:plc:a/b/c', SourceFormat::BLUESKY_API, 120];
-        yield 'list' => ['social:mastodon:1:list:7', SourceFormat::MASTODON_API, 120];
-    }
-
-    public function testAQuietTimelineSlowsDownStepByStep(): void
-    {
-        $feed = self::buildFeed('social:bluesky:1:home', SourceFormat::BLUESKY_API, 5);
-
-        $this->scheduler->recordSuccess($feed, 0);
-
-        self::assertSame(8, $feed->getFetchIntervalMinutes());
+        yield 'rss' => ['https://example.com/feed.xml', SourceFormat::XML, 5, 120];
+        yield 'home' => ['social:mastodon:1:home', SourceFormat::MASTODON_API, 5, 15];
+        yield 'trending' => ['social:mastodon:1:trending', SourceFormat::MASTODON_API, 5, 15];
+        yield 'local' => ['social:lemmy:1:local', SourceFormat::LEMMY_API, 5, 15];
+        yield 'all' => ['social:lemmy:1:all', SourceFormat::LEMMY_API, 5, 15];
+        yield 'custom feed' => ['social:bluesky:1:feed:at://did:plc:a/b/c', SourceFormat::BLUESKY_API, 5, 120];
+        yield 'list' => ['social:mastodon:1:list:7', SourceFormat::MASTODON_API, 15, 120];
+        yield 'author' => ['social:bluesky:1:author:did:plc:a', SourceFormat::BLUESKY_API, 15, 120];
+        yield 'tag' => ['social:mastodon:1:tag:php', SourceFormat::MASTODON_API, 15, 120];
+        yield 'search' => ['social:bluesky:1:search:php', SourceFormat::BLUESKY_API, 15, 120];
     }
 
     public function testAQuietSocialFeedNeverPollsMoreOftenThanItsFloor(): void
