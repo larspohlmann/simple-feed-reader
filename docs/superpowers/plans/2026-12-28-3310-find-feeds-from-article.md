@@ -77,7 +77,7 @@
 
 **Interfaces:**
 - Consumes: the `article-page` inline-size container on the article page's host
-- Produces: `$container-article-bar-compact: 51rem`; `ArticlePageComponent.shareInCornerWhenNarrow` replaces `shareInCornerOnPhone`
+- Produces: `$container-article-bar-compact: 52rem`; `ArticlePageComponent.shareInCornerWhenNarrow` replaces `shareInCornerOnPhone`
 
 - [ ] **Step 1: Failing e2e**, on the aggregator article with all buttons: at 768x1024 every visible bar button is 44px square, on one row, and its right edge lies within the pane; at 1280x800 the labels show on one line. At 768px a kept entry of an own feed passes the same check.
 - [ ] **Step 2: Failing Jest**: the bar's `app-share-button` carries the narrow class on an aggregator's article and not on an own feed's.

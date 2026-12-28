@@ -384,7 +384,9 @@ short label or opt-out (the global rule lives in
 `frontend/src/styles/_list-action.scss`). The article bar follows the same rule
 (#3310): every `appListAction` in it goes icon-only when the `article-page`
 container is at or below `bp.$container-article-bar-compact`, and carries a
-`title` beside its `aria-label`, since a desktop pane can be that narrow too. Only the
+`title` beside its `aria-label`, since a desktop pane can be that narrow too. Where
+Find feeds joins an entry's bar, Share leaves the bar at or below
+`bp.$container-article-bar-seven-icons`, while the corner's Share disc stays. Only the
 article footer's follow-story bell (`app-related-story-follow`) keeps a per-action
 `mobile-icon-only` modifier and a viewport `@media`. Dart
 Sass does not resolve a variable inside an `@container` prelude — interpolate

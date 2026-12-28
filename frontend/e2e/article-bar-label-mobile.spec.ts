@@ -35,7 +35,7 @@ const barButtons = (page: Page) =>
 const PAGE_ACTIONS = ['Show original feed content', 'Reload article'];
 const ENTRY_FLAGS = ['Labels', 'Keep', 'Favorite'];
 
-async function expectUncutBar(page: Page, labels: string[]) {
+async function expectOneRowInPane(page: Page, labels: string[]) {
   const actions = barButtons(page);
   await expect(actions).toHaveCount(labels.length);
 
@@ -48,11 +48,17 @@ async function expectUncutBar(page: Page, labels: string[]) {
   );
 
   expect(boxes.map(({ label }) => label)).toEqual(labels);
-  for (const { label, width, height, top, right } of boxes) {
-    expect.soft(width, `${label} width`).toBeCloseTo(44, 0);
-    expect.soft(height, `${label} height`).toBeCloseTo(44, 0);
+  for (const { label, top, right } of boxes) {
     expect.soft(top, `${label} top`).toBeCloseTo(boxes[0].top, 0);
     expect.soft(right, `${label} right edge`).toBeLessThanOrEqual(pane.x + pane.width);
+  }
+  return boxes;
+}
+
+async function expectUncutBar(page: Page, labels: string[]) {
+  for (const { label, width, height } of await expectOneRowInPane(page, labels)) {
+    expect.soft(width, `${label} width`).toBeCloseTo(44, 0);
+    expect.soft(height, `${label} height`).toBeCloseTo(44, 0);
   }
 }
 
@@ -90,18 +96,6 @@ test('the bar of an article on another site trades Share for Find feeds on a pho
   await expect(page.locator('app-reader-view .corner-share')).toBeVisible();
 });
 
-test.describe('above the phone width', () => {
-  test.use({ viewport: { width: 700, height: 667 } });
-
-  test('that bar keeps Share beside Find feeds (#3310)', async ({ page }) => {
-    await openAggregatorArticle(page);
-
-    const bar = page.locator('app-reader-view .bar .nav');
-    await expect(bar.getByRole('button', { name: 'Find feeds' })).toBeVisible();
-    await expect(bar.getByRole('button', { name: 'Share' })).toBeVisible();
-  });
-});
-
 test.describe('in a pane narrower than its window', () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
@@ -127,7 +121,7 @@ test.describe('in a wide pane', () => {
   test('every bar button shows its label on one line (#3310)', async ({ page }) => {
     await openAggregatorArticle(page);
 
-    await expect(barButtons(page)).toHaveCount(7);
+    await expectOneRowInPane(page, [...PAGE_ACTIONS, 'Share', 'Find feeds', ...ENTRY_FLAGS]);
     const lines = await barButtons(page)
       .locator('.txt')
       .evaluateAll((labels) =>
