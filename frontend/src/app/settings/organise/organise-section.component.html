@@ -126,6 +126,16 @@
                 />
                 {{ 'settings.organise.untagged' | transloco }}
               </label>
+              @for (network of store.networks(); track network) {
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="store.tagFilter().has(network)"
+                    (change)="toggleTagFilter(network)"
+                  />
+                  {{ networkNames[network] }}
+                </label>
+              }
               @for (t of orderedTags(); track t.id) {
                 <label [style.--depth]="depthOf(t)">
                   <input

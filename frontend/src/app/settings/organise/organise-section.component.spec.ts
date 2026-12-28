@@ -351,6 +351,32 @@ describe('OrganiseSectionComponent', () => {
     expect(store.filteredSubscriptions().map((subscription) => subscription.id)).toEqual([11]);
   });
 
+  it('lists the networks in the tags filter, after untagged and before the tags', async () => {
+    const lemmy = makeSubscription({
+      id: 20,
+      social: { network: 'lemmy', kind: 'profile', accountId: null },
+    });
+    const bluesky = makeSubscription({
+      id: 21,
+      social: { network: 'bluesky', kind: 'profile', accountId: null },
+    });
+    const { store } = await renderWithMocks([...SUBS, lemmy, bluesky]);
+    fixture.debugElement.query(By.css('[data-test="tag-filter"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const labels = fixture.debugElement.queryAll(By.css('.filtering .pop label'));
+    expect(labels.map((label) => label.nativeElement.textContent.trim())).toEqual([
+      'Untagged',
+      'Bluesky',
+      'Lemmy',
+      'Tech',
+    ]);
+
+    labels[1].nativeElement.querySelector('input').click();
+
+    expect(store.tagFilter()).toEqual(new Set(['bluesky']));
+  });
+
   // Selection and filtering are separate state on the store; a bulk write must
   // reach every SELECTED feed, including one the current filter hides. Acting
   // on filteredSubscriptions()/visibleIds() instead would silently drop it.

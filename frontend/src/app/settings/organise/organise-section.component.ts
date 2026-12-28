@@ -16,6 +16,7 @@ import { CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
 import { toggled } from '../../core/toggled-set';
+import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
@@ -121,6 +122,7 @@ export class OrganiseSectionComponent implements OnInit {
   protected readonly tagFilterOpen = signal(false);
   protected readonly visibilityOpen = signal(false);
   protected readonly step = stepMenu;
+  protected readonly networkNames = SOCIAL_NETWORK_NAMES;
 
   /** Commands, not toggles: a toggle over a mixed selection has no
    *  correct starting position (see the bulk bar's own comment in the
