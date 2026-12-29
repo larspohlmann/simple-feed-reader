@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Admin;
 
 use App\Entity\EpubExport;
+use App\Entity\PlannedTaskRun;
 use App\Entity\RecommendationRun;
 use App\Entity\User;
 use App\Enum\PlannedTask;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class AdminTaskControllerTest extends ApiTestCase
 {
     private const string TASKS = '/api/admin/tasks';
+    private const string OVERDUE_COUNT = self::TASKS . '/overdue-count';
 
     private KernelBrowser $client;
 
@@ -114,11 +116,48 @@ final class AdminTaskControllerTest extends ApiTestCase
         self::assertSame('2026-10-28T07:00:00+00:00', $backlogs[0]['oldestQueuedAt']);
     }
 
-    private function getAs(User $user): void
+    public function testTheOverdueCountWithoutATokenIsRejected(): void
+    {
+        $this->client->request('GET', self::OVERDUE_COUNT);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    public function testAReaderMayNotReadTheOverdueCount(): void
+    {
+        $this->getAs($this->factory()->create('reader@example.com'), self::OVERDUE_COUNT);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testNothingRecordedCountsNoOverdueTask(): void
+    {
+        $this->getAs($this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']), self::OVERDUE_COUNT);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['overdue' => 0], $this->payload($this->client));
+    }
+
+    public function testATaskWithoutAGoodRunForTwoHoursIsCounted(): void
+    {
+        $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
+        $run = new PlannedTaskRun(PlannedTask::Refresh, PlannedTaskDriver::Scheduler);
+        (new \ReflectionProperty(PlannedTaskRun::class, 'keptUpAt'))
+            ->setValue($run, new \DateTimeImmutable('-2 hours', new \DateTimeZone('UTC')));
+        $this->entityManager()->persist($run);
+        $this->entityManager()->flush();
+
+        $this->getAs($admin, self::OVERDUE_COUNT);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['overdue' => 1], $this->payload($this->client));
+    }
+
+    private function getAs(User $user, string $path = self::TASKS): void
     {
         $this->client->request(
             'GET',
-            self::TASKS,
+            $path,
             server: $this->bearerFor($user),
         );
     }
