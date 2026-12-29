@@ -510,11 +510,32 @@ describe('RulesSectionComponent', () => {
       expect(document.activeElement).toBe(newRuleButton());
 
       openNewRule();
-      closeDialog({ type: 'saved', rule: aRule({ id: 10, term: 'term 10' }) });
+      closeDialog({ type: 'saved', rule: aRule({ id: 10, term: 'sixth' }) });
+
+      expect(searchField().value).toBe('');
+      expect(terms()).toEqual(['sixth', 'term 6', 'term 5', 'term 4', 'term 3', 'term 2']);
+      expect(openKeys()).toEqual(['words']);
+    });
+
+    it('is cleared by a new rule, which shows in its opened card', async () => {
+      mount(SIX);
+      await search('term 1');
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 9, kind: 'title', term: 'Tagesschau' }) });
+
+      expect(searchField().value).toBe('');
+      expect(openKeys()).toEqual(['title']);
+      expect(terms(cardOf('title'))).toEqual(['Tagesschau']);
+    });
+
+    it('stays while a rule is edited', async () => {
+      mount(SIX);
+      await search('term 1');
+      editButtonOf('term 1').click();
+      closeDialog({ type: 'saved', rule: aRule({ id: 1, term: 'term 1b' }) });
 
       expect(searchField().value).toBe('term 1');
-      expect(terms()).toEqual(['term 10']);
-      expect(openKeys()).toEqual(['words']);
+      expect(terms()).toEqual(['term 1b']);
     });
   });
 

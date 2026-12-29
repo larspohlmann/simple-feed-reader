@@ -152,7 +152,9 @@ export class RulesSectionComponent implements OnInit {
         if (change === undefined) return;
         this.keepFocus();
         this.store.adoptChange(change);
-        if (change.type === 'saved') this.setCardOpen(cardKeyOf(change.rule), true);
+        if (change.type !== 'saved') return;
+        if (data.rule === null) this.searchText.set('');
+        this.setCardOpen(cardKeyOf(change.rule), true);
       });
   }
 
