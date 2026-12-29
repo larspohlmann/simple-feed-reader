@@ -108,10 +108,12 @@ final readonly class FeedScheduler
 
     private function backoffMinutes(Feed $feed, int $failures): int
     {
+        // Cut to the ordinary ceiling, or one timeout silences a quiet feed for a day.
+        $interval = min(self::CEILING_MINUTES, $feed->getFetchIntervalMinutes());
+
         return (int) min(
             self::FAILURE_CAP_MINUTES,
-            max($feed->getFetchIntervalMinutes(), $this->pickPace($feed)->floorMinutes)
-                * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
+            max($interval, $this->pickPace($feed)->floorMinutes) * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
         );
     }
 

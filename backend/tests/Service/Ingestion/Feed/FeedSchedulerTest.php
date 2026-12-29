@@ -258,6 +258,17 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame('2026-07-21 16:00:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
     }
 
+    public function testAQuietFeedsBackoffCountsFromTheOrdinaryCeiling(): void
+    {
+        $feed = new Feed('https://example.com/feed');
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 720);
+
+        $this->scheduler->recordFailure($feed, 'timeout');
+
+        self::assertSame('2026-07-21 16:00:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(720, $feed->getFetchIntervalMinutes());
+    }
+
     public function testBackoffIsCappedAtSevenDays(): void
     {
         $feed = new Feed('https://example.com/feed');
