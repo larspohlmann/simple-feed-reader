@@ -58,11 +58,9 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             throw new FeedGoneException(sprintf('%s: HTTP 410 Gone', $attempt->url));
         }
 
-        if (FeedThrottledException::STATUS_CODE === $status) {
-            throw new FeedThrottledException(
-                sprintf('%s: HTTP 429', $attempt->url),
-                $this->retryAfterSeconds($response),
-            );
+        $retryAfterSeconds = $this->retryAfterSeconds($response);
+        if ($this->isThrottle($status, $retryAfterSeconds)) {
+            throw new FeedThrottledException(sprintf('%s: HTTP %d', $attempt->url, $status), $retryAfterSeconds);
         }
 
         if ($status < Response::HTTP_OK || $status >= Response::HTTP_MULTIPLE_CHOICES) {
@@ -126,6 +124,12 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             UrlResolver::resolve($attempt->url, $location),
             \in_array($status, self::PERMANENT_CODES, true),
         ));
+    }
+
+    private function isThrottle(int $status, ?int $retryAfterSeconds): bool
+    {
+        return FeedThrottledException::STATUS_CODE === $status
+            || (Response::HTTP_SERVICE_UNAVAILABLE === $status && null !== $retryAfterSeconds);
     }
 
     private function retryAfterSeconds(ResponseInterface $response): ?int

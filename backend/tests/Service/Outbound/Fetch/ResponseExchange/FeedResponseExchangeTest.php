@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class FeedResponseExchangeTest extends TestCase
@@ -198,6 +199,58 @@ final class FeedResponseExchangeTest extends TestCase
             self::fail('Expected a FeedThrottledException.');
         } catch (FeedThrottledException $exception) {
             self::assertSame($expectedSeconds, $exception->retryAfterSeconds);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namedEnds(): iterable
+    {
+        yield 'a delay in seconds' => ['120'];
+        yield 'the date it reopens' => ['Wed, 05 Aug 2026 12:02:00 GMT'];
+    }
+
+    #[DataProvider('namedEnds')]
+    public function testAnOutageThatNamesItsEndIsAThrottle(string $retryAfter): void
+    {
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse('', [
+                    'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
+                    'response_headers' => ['retry-after' => $retryAfter],
+                ])),
+                $this->attempt(),
+            );
+            self::fail('Expected a FeedThrottledException.');
+        } catch (FeedThrottledException $exception) {
+            self::assertSame(120, $exception->retryAfterSeconds);
+            self::assertStringEndsWith('HTTP 503', $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string|null}> */
+    public static function unusableEnds(): iterable
+    {
+        yield 'no header at all' => [null];
+        yield 'something unparseable' => ['soon'];
+        yield 'a date already past' => ['Wed, 05 Aug 2026 11:59:00 GMT'];
+    }
+
+    #[DataProvider('unusableEnds')]
+    public function testAnOutageWithNoUsableEndIsAFailure(?string $retryAfter): void
+    {
+        $headers = null === $retryAfter ? [] : ['response_headers' => ['retry-after' => $retryAfter]];
+
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse(
+                    '',
+                    ['http_code' => Response::HTTP_SERVICE_UNAVAILABLE] + $headers,
+                )),
+                $this->attempt(),
+            );
+            self::fail('Expected a FeedUnreachableException.');
+        } catch (FeedUnreachableException $exception) {
+            self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $exception->statusCode);
         }
     }
 

@@ -858,4 +858,25 @@ final class ConcurrentFeedFetcherTest extends TestCase
         self::assertInstanceOf(FeedThrottledException::class, $outcomes[1]->failure());
         self::assertSame(1, $requests);
     }
+
+    public function testAnOutageThatNamesItsEndIsAskedOnce(): void
+    {
+        $requests = 0;
+        $fetcher = $this->fetcher(
+            static function () use (&$requests): MockResponse {
+                ++$requests;
+
+                return new MockResponse('', [
+                    'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
+                    'response_headers' => ['retry-after' => '120'],
+                ]);
+            },
+            dnsOverrides: ['dual.example.com' => ['2606:2800:220:1:248:1893:25c8:1946', '93.184.216.34']],
+        );
+
+        $outcomes = $this->collect($fetcher->fetchAll([1 => new FetchTicketModel('https://dual.example.com/feed')]));
+
+        self::assertInstanceOf(FeedThrottledException::class, $outcomes[1]->failure());
+        self::assertSame(1, $requests);
+    }
 }

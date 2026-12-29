@@ -7,7 +7,7 @@ namespace App\Service\Outbound\Fetch\Exception;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * HTTP 429: the feed is fine and we asked too often, so the answer is a schedule, not a diagnosis. It is not a
+ * HTTP 429, or a 503 with a Retry-After: the feed is fine, so the answer is a schedule, not a diagnosis. It is not a
  * FeedUnreachableException: treated as one, it costs a healthy feed the erroring status and an hours-long backoff.
  */
 final class FeedThrottledException extends FetchException
