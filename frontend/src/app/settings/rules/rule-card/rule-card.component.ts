@@ -52,7 +52,7 @@ export class RuleCardComponent {
 
   protected readonly pluralKey = pluralKey;
   protected readonly symbol = computed(() => CARD_SYMBOLS[this.key()]);
-  protected readonly searching = computed(() => this.marked().trim() !== '');
+  protected readonly searching = computed(() => this.marked() !== '');
 
   protected readonly matchTotal = computed(() => countMatches(this.rules()));
   protected readonly formattedTotal = computed(() =>

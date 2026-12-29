@@ -350,7 +350,10 @@ test('a rule is limited to one feed and opened up again', async ({ page }) => {
 
   const feeds = ruleRow(page).getByTestId('rule-feeds');
   await expect(feeds).toBeVisible();
-  await expect(feeds).toContainText('Only in Golem');
+  const shownFeeds = feeds.locator('> [aria-hidden="true"]');
+  // A feed without a favicon draws an icon ligature, which is text, before its name.
+  const onlyInGolem = /Only in\s+(rss_feed)?Golem/;
+  await expect(shownFeeds).toContainText(onlyInGolem);
 
   const abandoned = await openEditRule(page);
   await expect(abandoned.getByRole('checkbox', { name: /^Golem/ })).toBeChecked();
@@ -358,7 +361,7 @@ test('a rule is limited to one feed and opened up again', async ({ page }) => {
   await abandoned.getByRole('button', { name: 'All feeds', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(abandoned).toHaveCount(0);
-  await expect(feeds).toContainText('Only in Golem');
+  await expect(shownFeeds).toContainText(onlyInGolem);
 
   const editRule = await openEditRule(page);
   await editRule.getByRole('button', { name: 'All feeds', exact: true }).click();

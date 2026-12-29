@@ -2,7 +2,7 @@
 @let action = rule().action;
 <div class="row">
   <span class="term" data-testid="rule-term" [id]="'rule-term-' + id" [attr.title]="rule().term">
-    <app-marked-text [text]="rule().term" [terms]="[marked().trim()]" />
+    <app-marked-text [text]="rule().term" [terms]="[marked()]" />
   </span>
 
   @if (showsNote()) {

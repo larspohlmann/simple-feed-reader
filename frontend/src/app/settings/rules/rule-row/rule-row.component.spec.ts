@@ -295,14 +295,4 @@ describe('RuleRowComponent', () => {
     expect(marks.map((mark) => mark.textContent)).toEqual(['*', '*']);
     expect(text('rule-term')).toBe('*ball*');
   });
-
-  it.each([
-    [' ball ', ['ball']],
-    ['  ', []],
-  ])('ignores the blanks round the searched text "%s", as the search does', (marked, expected) => {
-    mount(aRule({ term: 'foot ball' }), marked);
-    const marks = Array.from(find('rule-term')!.querySelectorAll('mark'));
-
-    expect(marks.map((mark) => mark.textContent)).toEqual(expected);
-  });
 });

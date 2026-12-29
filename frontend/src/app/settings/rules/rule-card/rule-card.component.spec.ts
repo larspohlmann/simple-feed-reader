@@ -306,12 +306,6 @@ describe('RuleCardComponent', () => {
       expect(find('rule-card-add')).toBeNull();
       expect(rows()[0].querySelector('mark')!.textContent).toBe('ryp');
     });
-
-    it('keeps its add button for a blank search', () => {
-      mount('words', [aRule()], { open: true, marked: '  ' });
-
-      expect(find('rule-card-add')).not.toBeNull();
-    });
   });
 
   it('reports a toggle by hand', async () => {
