@@ -2490,6 +2490,8 @@
     "updateAvailableAdminLabel": "Update available: version {{version}} — open About",
     "trialDaysLeft": "Trial · {{days}} days left",
     "trialDayLeft": "Trial · 1 day left",
+    "taskBehind": "1 background task is behind",
+    "tasksBehind": "{{count}} background tasks are behind",
     "forYouReady": "Recommendations ready",
     "forYouView": "View",
     "forYouFailed": "Recommendations failed. Try again.",

@@ -2490,6 +2490,8 @@
     "updateAvailableAdminLabel": "Mise à jour disponible : version {{version}} — ouvrir À propos",
     "trialDaysLeft": "Essai · {{days}} jours restants",
     "trialDayLeft": "Essai · 1 jour restant",
+    "taskBehind": "1 tâche de fond est en retard",
+    "tasksBehind": "{{count}} tâches de fond sont en retard",
     "forYouReady": "Recommandations prêtes",
     "forYouView": "Voir",
     "forYouFailed": "Échec des recommandations. Réessayez.",

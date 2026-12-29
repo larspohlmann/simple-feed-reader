@@ -2490,6 +2490,8 @@
     "updateAvailableAdminLabel": "Update verfügbar: Version {{version}} — „Über“ öffnen",
     "trialDaysLeft": "Testphase · noch {{days}} Tage",
     "trialDayLeft": "Testphase · noch 1 Tag",
+    "taskBehind": "1 Hintergrundaufgabe hängt",
+    "tasksBehind": "{{count}} Hintergrundaufgaben hängen",
     "forYouReady": "Empfehlungen sind fertig",
     "forYouView": "Ansehen",
     "forYouFailed": "Empfehlungen fehlgeschlagen. Versuch es noch einmal.",

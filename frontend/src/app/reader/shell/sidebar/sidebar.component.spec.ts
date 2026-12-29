@@ -23,6 +23,7 @@ import {
   provideFeatureCountStubs,
   stubForYouCount,
   stubNotificationCount,
+  stubOverdueTasks,
   stubYourStreamCount,
 } from '../../../../testing/feature-count-testing';
 import { SocialAccountRefDto } from '../../social-feed';
@@ -132,6 +133,13 @@ const account = (trialEndsAt: string | null): CurrentUser => ({
   emailVerified: true,
 });
 
+const admin = (): CurrentUser => ({ ...account(null), roles: ['ROLE_USER', 'ROLE_ADMIN'] });
+
+const stubAuth = (user: WritableSignal<CurrentUser>) => ({
+  user,
+  isAdmin: () => user().roles.includes('ROLE_ADMIN'),
+});
+
 const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
 
 const sub = (id: number, unread = 0): SubscriptionDto => ({
@@ -206,14 +214,17 @@ function provideBadgeCounts(counts: {
   trendingStories?: number;
   yourStream?: YourStreamTallyDto;
   notificationCounts?: NotificationCounts;
+  overdueTasks?: number;
 }): Provider[] {
   const yourStream = stubYourStreamCount();
   if (counts.yourStream) yourStream.tally.set(counts.yourStream);
   const notifications = stubNotificationCount();
   if (counts.notificationCounts) notifications.counts.set(counts.notificationCounts);
+  const overdueTasks = stubOverdueTasks();
+  overdueTasks.count.set(counts.overdueTasks ?? 0);
   const trending = { ...stubTrendingCount(), stories: signal(counts.trendingStories ?? 0) };
   return [
-    ...provideFeatureCountStubs({ yourStream, notifications }),
+    ...provideFeatureCountStubs({ yourStream, notifications, overdueTasks }),
     provideTrendingCountStub(trending),
   ];
 }
@@ -229,6 +240,7 @@ function mount(
     trendingStories: number;
     yourStream: YourStreamTallyDto;
     notificationCounts: NotificationCounts;
+    overdueTasks: number;
     groupUnread: Readonly<Record<FeedGroupName, number>>;
     selection: Selection;
     user: CurrentUser | null;
@@ -242,6 +254,7 @@ function mount(
     offline: boolean;
   }> = {},
 ) {
+  const user = signal(over.user ?? account(null));
   TestBed.configureTestingModule({
     imports: [SidebarComponent, provideTranslocoTesting()],
     providers: [
@@ -253,7 +266,7 @@ function mount(
       provideHttpClientTesting(),
       provideAccountIdentity(),
       { provide: API_BASE_URL, useValue: 'https://api.test' },
-      { provide: AuthService, useValue: { user: signal(over.user ?? account(null)) } },
+      { provide: AuthService, useValue: stubAuth(user) },
       {
         provide: LayoutService,
         useValue: {
@@ -294,6 +307,49 @@ const tagNodeFixture: TagNode = {
 };
 
 describe('SidebarComponent', () => {
+  describe('the background task warning (#3342)', () => {
+    const warning = (element: HTMLElement): Element | null =>
+      element.querySelector('app-sidebar-task-warning');
+
+    it('stands right before the views card for an admin', () => {
+      const element = mount({ user: admin(), overdueTasks: 2 }).nativeElement as HTMLElement;
+
+      const before = element.querySelector('.views-group')!.previousElementSibling!;
+      expect(before).toBe(warning(element));
+      expect(before.textContent).toContain('2 background tasks are behind');
+    });
+
+    it('is absent for a non-admin', () => {
+      const element = mount({ overdueTasks: 2 }).nativeElement as HTMLElement;
+
+      expect(warning(element)).toBeNull();
+    });
+
+    it('is absent while organising', () => {
+      const element = mount({ user: admin(), overdueTasks: 2, coarse: true, organising: true })
+        .nativeElement as HTMLElement;
+
+      expect(warning(element)).toBeNull();
+    });
+
+    it('is absent offline', () => {
+      const element = mount({ user: admin(), overdueTasks: 2, offline: true })
+        .nativeElement as HTMLElement;
+
+      expect(warning(element)).toBeNull();
+    });
+
+    it('appears when the account loads after the sidebar was built', () => {
+      const fixture = mount({ overdueTasks: 2 });
+      const signedIn = TestBed.inject(AuthService).user as WritableSignal<CurrentUser>;
+
+      signedIn.set(admin());
+      fixture.detectChanges();
+
+      expect(warning(fixture.nativeElement as HTMLElement)).not.toBeNull();
+    });
+  });
+
   describe('the pinned saved feed (#3114)', () => {
     const saved = { ...sub(9), sourceFormat: 'saved' };
 
@@ -2781,7 +2837,7 @@ describe('for-you row', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: AuthService, useValue: { user: signal(account(null)) } },
+        { provide: AuthService, useValue: stubAuth(signal(account(null))) },
         { provide: LayoutService, useValue: { isCoarse: signal(false), isNarrow: signal(false) } },
         { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
         { provide: AiAvailabilityService, useValue: { ready: signal(ready) } },
@@ -2890,7 +2946,7 @@ describe('organise mode', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: AuthService, useValue: { user: signal(account(null)) } },
+        { provide: AuthService, useValue: stubAuth(signal(account(null))) },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
         provideFeatureCountStubs(),
         provideTrendingCountStub(),
@@ -3419,7 +3475,7 @@ describe('organise mode', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: AuthService, useValue: { user: signal(account(null)) } },
+        { provide: AuthService, useValue: stubAuth(signal(account(null))) },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
         { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
         provideFeatureCountStubs(),
@@ -3459,7 +3515,7 @@ describe('organise mode', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          { provide: AuthService, useValue: { user: signal(account(null)) } },
+          { provide: AuthService, useValue: stubAuth(signal(account(null))) },
           {
             provide: LayoutService,
             useValue: { isCoarse: signal(coarse), isNarrow: signal(false) },
