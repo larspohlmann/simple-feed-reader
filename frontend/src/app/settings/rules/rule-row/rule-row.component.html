@@ -1,0 +1,110 @@
+@let id = rule().id;
+@let action = rule().action;
+<span class="term" data-testid="rule-term" [id]="'rule-term-' + id" [attr.title]="rule().term">
+  <app-marked-text [text]="rule().term" [terms]="[marked().trim()]" />
+</span>
+
+@if (showsNote()) {
+  <span class="note" [id]="'rule-note-' + id">
+    @if (action.type === 'label') {
+      <span data-testid="rule-kind">{{ 'settings.rules.kind.' + rule().kind | transloco }}</span>
+      @if (label(); as label) {
+        <a
+          appPill="chip"
+          data-testid="rule-result"
+          routerLink="/"
+          [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
+        >
+          <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+          <span class="pill-label">{{ label.name }}</span>
+        </a>
+      }
+    }
+    @if (showsFeeds()) {
+      @let onlyIn = 'settings.rules.feeds.onlyIn' | transloco;
+      @let named = feedLines.pickNamed(rule());
+      @let fullNames = feedLines.format(rule());
+      <span
+        class="feeds"
+        data-testid="rule-feeds"
+        [attr.title]="fullNames === feedLines.formatShort(rule()) ? null : onlyIn + ' ' + fullNames"
+      >
+        <span aria-hidden="true">
+          {{ onlyIn }}
+          @for (feed of named.feeds; track feed.id) {
+            &ngsp;<span class="feed"
+              ><app-favicon [url]="feed.faviconUrl" />{{ shortFeedName(feed.title)
+              }}{{ $last ? '' : ',' }}</span
+            >
+          }
+          @if (named.more > 0) {
+            {{ pluralKey('settings.rules.more', named.more) | transloco: { count: named.more } }}
+          }
+        </span>
+        <span class="sr-only">{{ onlyIn }} {{ fullNames }}</span>
+      </span>
+    }
+  </span>
+}
+
+<span class="count" [id]="'rule-count-' + id">
+  @if (lostItsFeeds()) {
+    <span class="gone">{{ 'settings.rules.feeds.gone' | transloco }}</span>
+  } @else if (rule().matching) {
+    {{ 'settings.rules.matching' | transloco }}
+    <app-progress-ring
+      class="matching-ring"
+      [value]="rule().progress ?? 0"
+      [ariaLabel]="'settings.rules.matching' | transloco"
+    />
+  } @else if (rule().matchCount === 0) {
+    <span class="none" data-testid="rule-none">{{
+      'settings.rules.none.' + action.type | transloco
+    }}</span>
+  } @else {
+    @let countText = 'settings.rules.count.' + action.type | transloco: { count: matchCount() };
+    @if (action.type === 'label') {
+      <a
+        class="quiet-link"
+        data-testid="rule-count"
+        routerLink="/"
+        [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
+        >{{ countText }}</a
+      >
+    } @else {
+      <a class="quiet-link" data-testid="rule-count" [routerLink]="['/settings/rules/muted', id]">{{
+        countText
+      }}</a>
+    }
+  }
+</span>
+
+<span class="actions">
+  @if (action.type === 'label' && digestOn()) {
+    <button
+      type="button"
+      appIconButton
+      class="digest-switch"
+      data-testid="rule-digest-switch"
+      [appFlagToggle]="rule().includeInDigest"
+      [attr.aria-label]="'reader.digest.include' | transloco"
+      [attr.aria-describedby]="'rule-term-' + id"
+      [attr.title]="
+        (rule().includeInDigest ? 'reader.digest.included' : 'reader.digest.include') | transloco
+      "
+      (click)="digestToggled.emit()"
+    >
+      <app-icon name="mail" size="dense" />
+    </button>
+  }
+  <app-button
+    variant="outline"
+    size="sm"
+    data-testid="rule-edit"
+    [ariaLabel]="'settings.rules.editRule' | transloco: { term: rule().term }"
+    [ariaDescribedBy]="(showsNote() ? 'rule-note-' + id + ' ' : '') + 'rule-count-' + id"
+    (click)="edit.emit()"
+  >
+    {{ 'settings.rules.edit' | transloco }}
+  </app-button>
+</span>

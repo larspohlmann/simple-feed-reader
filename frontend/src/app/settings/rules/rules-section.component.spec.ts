@@ -7,8 +7,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
-import { aLabelTally, heldLabels } from '../../../testing/label-testing';
-import { aRule, onlyFeeds } from '../../../testing/rule-testing';
+import { heldLabels } from '../../../testing/label-testing';
+import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
   provideTrendingCountStub,
@@ -33,28 +33,6 @@ import { RulesSectionComponent } from './rules-section.component';
 import { WATCH_POLL_MS } from '../watched-list';
 
 const URL = '/api/me/rules';
-
-const FEEDS = ['Heise', 'Golem', 'Verge', 'Wired', 'Zeit'].map((title, index) =>
-  makeSubscription({ id: index + 1, title }),
-);
-
-const ENERGY = aLabelTally({
-  id: 2,
-  name: 'Energy',
-  icon: 'flag',
-  color: '#c08a3e',
-  articleCount: 23,
-});
-
-function aLabelRule(over: Partial<RuleDto> = {}): RuleDto {
-  return aRule({
-    id: 2,
-    term: 'climate*',
-    action: { type: 'label', labelId: ENERGY.id },
-    matchCount: 23,
-    ...over,
-  });
-}
 
 describe('RulesSectionComponent', () => {
   let http: HttpTestingController;
