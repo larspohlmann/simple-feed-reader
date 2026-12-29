@@ -74,7 +74,7 @@ final class RefreshReportModelTest extends TestCase
     public function testALaterPassAddsItsCountersAndDecidesStatusAndRemaining(): void
     {
         $first = RefreshReportModel::finished(50, 30, 10, 3, 2, 5, 40, 7);
-        $later = RefreshReportModel::finished(40, 25, 12, 2, 1, 0, 0, 0);
+        $later = RefreshReportModel::finished(40, 25, 12, 2, 1, 0, 0, 2);
 
         $sum = $first->plus($later);
 
@@ -86,7 +86,7 @@ final class RefreshReportModelTest extends TestCase
         self::assertSame(3, $sum->throttled);
         self::assertSame(0, $sum->skippedForBudget);
         self::assertSame(0, $sum->remaining);
-        self::assertSame(7, $sum->pruned);
+        self::assertSame(9, $sum->pruned);
     }
 
     public function testALaterPassThatLeavesFeedsDueKeepsTheSumPartial(): void

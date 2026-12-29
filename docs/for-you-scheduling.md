@@ -135,9 +135,9 @@ whose feature nobody uses does not run; its report keeps its counts at zero:
       "logShipping": { "shipped": a, "failed": b } }
 
 One refresh pass takes up to 50 due feeds. While more stay due, the tick runs
-further passes until half of `MAINTENANCE_TICK_SECONDS` is spent, so a window of
-80 s or more lets an install catch up after its cron was away. The `refresh`
-report then adds the passes up.
+further passes: one starts only while a whole pass (20 s) still fits in the
+first half of `MAINTENANCE_TICK_SECONDS`. The `refresh` report then adds the
+passes up.
 
 In `trending`, `windowsRebuilt` counts full window builds and `daysTicked` the
 readers whose day list a tick extended with new entries (#2906).

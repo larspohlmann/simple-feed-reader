@@ -23,9 +23,9 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * Refresh first, in passes within half the window, then the sweeps; the log spool ships last, even on a throw. A
- * refresh that aborted on a persistence failure skips that tick's sweeps: the database just failed, so they wait for
- * the next one. A sweep that closes the manager has it reset before the next one runs.
+ * Refresh first (further passes only while a whole one fits in the window's first half), sweeps next, log spool last,
+ * even on a throw. A refresh that aborted on a persistence failure skips that tick's sweeps: the database just failed,
+ * so they wait for the next one. A sweep that closes the manager has it reset before the next one runs.
  */
 final readonly class MaintenanceTick
 {

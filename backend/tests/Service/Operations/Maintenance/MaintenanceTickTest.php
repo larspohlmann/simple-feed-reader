@@ -597,22 +597,25 @@ final class MaintenanceTickTest extends DbTestCase
     public function testATickWithALongWindowRunsAFurtherPassForTheFeedsOnePassLeft(): void
     {
         $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
-        $passes = $this->buildPassesOverDueFeeds(51, $clock);
+        $passes = $this->seedDueFeeds(51, $clock);
 
-        $report = $this->runTickOverPasses($passes, $clock, 150);
+        $report = $this->runTickFetchingThrough($passes, $clock, 150);
 
         self::assertCount(51, $passes->fetchedUrls());
         self::assertSame(RefreshReportModel::STATUS_COMPLETED, $report->refresh->status);
         self::assertSame(51, $report->refresh->total);
         self::assertSame(0, $report->refresh->remaining);
+        $this->entityManager->clear();
+        $feeds = $this->entityManager->getRepository(Feed::class)->findBy(['url' => $passes->fetchedUrls()]);
+        self::assertSame(51, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feeds]));
     }
 
     public function testATickWithTheDefaultWindowKeepsToOnePass(): void
     {
         $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
-        $passes = $this->buildPassesOverDueFeeds(51, $clock);
+        $passes = $this->seedDueFeeds(51, $clock);
 
-        $report = $this->runTickOverPasses($passes, $clock, self::TICK_WINDOW_SECONDS);
+        $report = $this->runTickFetchingThrough($passes, $clock, self::TICK_WINDOW_SECONDS);
 
         self::assertCount(50, $passes->fetchedUrls());
         self::assertSame(RefreshReportModel::STATUS_PARTIAL, $report->refresh->status);
@@ -622,18 +625,18 @@ final class MaintenanceTickTest extends DbTestCase
     public function testTheRefreshStopsCatchingUpAtHalfTheWindow(): void
     {
         $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
-        $passes = $this->buildPassesOverDueFeeds(101, $clock);
+        $passes = $this->seedDueFeeds(101, $clock);
         // 50 feeds are 7 waves of 8, so passes start at 0 s and 7 s (7 + 20 <= 30) and not at 14 s.
         $passes->secondsPerFetch = 1;
 
-        $report = $this->runTickOverPasses($passes, $clock, 60);
+        $report = $this->runTickFetchingThrough($passes, $clock, 60);
 
         self::assertCount(100, $passes->fetchedUrls());
         self::assertSame(RefreshReportModel::STATUS_PARTIAL, $report->refresh->status);
         self::assertSame(1, $report->refresh->remaining);
     }
 
-    private function buildPassesOverDueFeeds(int $feedCount, MockClock $clock): StubPassFetcher
+    private function seedDueFeeds(int $feedCount, MockClock $clock): StubPassFetcher
     {
         $now = $clock->now();
         $subscriber = new User('tick-catch-up@example.com', $now);
@@ -644,17 +647,25 @@ final class MaintenanceTickTest extends DbTestCase
             $feed->scheduleNextFetchAt($now->modify('-1 hour'));
             $this->entityManager->persist($feed);
             $this->entityManager->persist(new Subscription($subscriber, $feed, $now));
-            $passes->willReturnBody(
-                $feed->getUrl(),
-                /** @lang TEXT */ '<?xml version="1.0"?><rss version="2.0"><channel><title>F</title></channel></rss>',
-            );
+            $passes->willReturnBody($feed->getUrl(), self::feedBodyWithOnePost($index));
         }
         $this->entityManager->flush();
 
         return $passes;
     }
 
-    private function runTickOverPasses(
+    private static function feedBodyWithOnePost(int $feedNumber): string
+    {
+        return \sprintf(
+            /** @lang TEXT */
+            '<?xml version="1.0"?><rss version="2.0"><channel><title>F</title><item>'
+                . '<guid isPermaLink="false">post-%1$d</guid>'
+                . '<link>https://catch-up.example.com/feed-%1$d/post</link></item></channel></rss>',
+            $feedNumber,
+        );
+    }
+
+    private function runTickFetchingThrough(
         StubPassFetcher $passes,
         MockClock $clock,
         int $windowSeconds,

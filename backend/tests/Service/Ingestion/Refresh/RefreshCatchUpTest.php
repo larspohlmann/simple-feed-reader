@@ -129,6 +129,28 @@ final class RefreshCatchUpTest extends TestCase
         self::assertSame(60, $report->fetched);
     }
 
+    public function testAnAbortedFirstPassIsTheWholeRefresh(): void
+    {
+        $runner = new FakeRefreshRunner(RefreshReportModel::aborted(50, 10, 0, 0, 0, 40));
+        $this->entityManager->expects($this->never())->method('clear');
+
+        $report = $this->runUntil($runner, '+75 seconds');
+
+        self::assertCount(1, $runner->requests);
+        self::assertTrue($report->isAborted());
+    }
+
+    public function testABusyFirstPassIsTheWholeRefresh(): void
+    {
+        $runner = new FakeRefreshRunner(RefreshReportModel::busy());
+        $this->entityManager->expects($this->never())->method('clear');
+
+        $report = $this->runUntil($runner, '+75 seconds');
+
+        self::assertCount(1, $runner->requests);
+        self::assertEquals(RefreshReportModel::busy(), $report);
+    }
+
     private function runUntil(FakeRefreshRunner $runner, string $deadline): RefreshReportModel
     {
         $catchUp = new RefreshCatchUp($runner, $this->entityManager, $this->clock);

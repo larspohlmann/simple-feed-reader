@@ -30,7 +30,7 @@ final readonly class RefreshCatchUp
             $this->entityManager->clear();
             $pass = $this->refreshRunner->run($request->withoutPruning());
             if (RefreshReportModel::STATUS_BUSY === $pass->status) {
-                break;
+                return $report;
             }
             $report = $report->plus($pass);
         }
