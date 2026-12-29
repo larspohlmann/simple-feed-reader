@@ -81,7 +81,7 @@ final readonly class IncomingPageStore
         $this->entityManager->flush();
         $linked = $this->threadParents->linkPage($feed, $stored->parsed->entries);
         $page = new StoredPageModel(self::collectRoots($createdEntries), $linked);
-        $this->scheduler->recordSuccess($feed, \count($page->createdRoots));
+        $this->scheduler->recordSuccess($feed, \count($page->createdRoots), $stored->publisherWait());
         $this->enrichmentQueue->queueWithKnownShares(
             $createdEntries,
             $stored->knownShares->withoutRepliesFor($page->linkedParentGuids()),

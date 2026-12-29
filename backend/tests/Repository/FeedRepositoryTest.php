@@ -139,6 +139,24 @@ final class FeedRepositoryTest extends DbTestCase
         );
     }
 
+    public function testFeedsDueAtTheSameMomentComeLongestUnfetchedFirst(): void
+    {
+        $dueAt = $this->now->modify('-1 minute');
+        $justFetched = $this->feed('https://a.example.com/feed', null);
+        $justFetched->recordSuccessfulFetch($this->now->modify('-10 minutes'), 9);
+        $longAgo = $this->feed('https://b.example.com/feed', null);
+        $longAgo->recordSuccessfulFetch($this->now->modify('-3 hours'), 179);
+        $neverFetched = $this->feed('https://c.example.com/feed', $dueAt);
+        $this->entityManager->flush();
+
+        self::assertEquals($dueAt, $justFetched->getNextFetchAt());
+        self::assertEquals($dueAt, $longAgo->getNextFetchAt());
+        self::assertSame(
+            [$neverFetched->getId(), $longAgo->getId(), $justFetched->getId()],
+            $this->ids($this->feeds->findDue($this->dueEveryFeed(), 50)),
+        );
+    }
+
     public function testLimitIsApplied(): void
     {
         $this->feed('https://a.example.com/feed', $this->now->modify('-3 hours'));

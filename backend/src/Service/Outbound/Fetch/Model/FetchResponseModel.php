@@ -13,6 +13,7 @@ final readonly class FetchResponseModel
         private ?string $body,
         public ?string $etag,
         public ?string $lastModified,
+        public int $freshForSeconds,
     ) {
     }
 
@@ -22,8 +23,9 @@ final readonly class FetchResponseModel
         string $body,
         ?string $etag,
         ?string $lastModified,
+        int $freshForSeconds = 0,
     ): self {
-        return new self(false, $finalUrl, $permanentRedirect, $body, $etag, $lastModified);
+        return new self(false, $finalUrl, $permanentRedirect, $body, $etag, $lastModified, $freshForSeconds);
     }
 
     public static function notModified(
@@ -31,8 +33,9 @@ final readonly class FetchResponseModel
         bool $permanentRedirect,
         ?string $etag,
         ?string $lastModified,
+        int $freshForSeconds = 0,
     ): self {
-        return new self(true, $finalUrl, $permanentRedirect, null, $etag, $lastModified);
+        return new self(true, $finalUrl, $permanentRedirect, null, $etag, $lastModified, $freshForSeconds);
     }
 
     public function modifiedBody(): string

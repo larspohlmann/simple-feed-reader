@@ -145,6 +145,7 @@ final class RefreshPassRecorderBlueskyTest extends DbTestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
         $this->recorder()->record($pass, $clock->now(), SweepLockKeepalive::withoutLock());
 

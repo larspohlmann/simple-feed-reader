@@ -188,7 +188,7 @@ final class CopyReadStatePropagatorTest extends DbTestCase
             $this->all,
             IncomingFeedModel::parsed(new ParsedFeedModel('All', null, null, null, [
                 $parsed->asDiscussionThread(Discussion::platformThread(LemmyPostEntries::PAGE)),
-            ])),
+            ]), 0),
             new FeedIngestContext(new \DateTimeImmutable('2026-11-16T00:00:00Z'), null),
         );
         $lateCopy = $this->entityManager->getRepository(Entry::class)

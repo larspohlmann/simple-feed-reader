@@ -33,6 +33,7 @@ use App\Service\Social\Social\Model\TimelinePageModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\CountingArrayAdapter;
 use App\Tests\Support\FetchWiring;
+use App\Tests\Support\HostThrottles;
 use App\Tests\Support\PrivateFeeds;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
@@ -705,6 +706,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 5,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         $outcomes = [];
@@ -817,6 +819,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         $outcomes = iterator_to_array($this->fetcher($respond)->fetchAll($pass, [self::idOf($home) => $home]));
@@ -837,6 +840,7 @@ final class ConcurrentPassFetcherTest extends TestCase
                 FetchWiring::egressProxy(null),
             ),
             SocialApiWiring::timelineRounds(new MockHttpClient(), $this->cache),
+            HostThrottles::build(new MockClock()),
             0,
         );
     }
@@ -1019,6 +1023,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         foreach ($fetcher->fetchAll($pass, $socialFeedsByFeedId) as $feedId => $outcome) {

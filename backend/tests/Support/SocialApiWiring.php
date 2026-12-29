@@ -148,7 +148,7 @@ final class SocialApiWiring
 
         return new BlueskyPublishedReplies(
             new BlueskyPostLookup(self::blueskySessions($http)),
-            new AppViewClient($appView, $appViewThrottle ?? new HostThrottle(new ArrayAdapter(clock: $clock), $clock)),
+            new AppViewClient($appView, $appViewThrottle ?? HostThrottles::build($clock)),
             new BlueskyThreadReplies(new PostEmbedRenderer(), self::commentBodyRenderer()),
         );
     }
@@ -292,6 +292,7 @@ final class SocialApiWiring
         return new ConcurrentPassFetcher(
             FetchWiring::requestEngine($http, $guard, FetchWiring::egressProxy(null), 8),
             self::timelineRounds($http, $cache, $accountConcurrency),
+            HostThrottles::build(new MockClock()),
             2,
         );
     }

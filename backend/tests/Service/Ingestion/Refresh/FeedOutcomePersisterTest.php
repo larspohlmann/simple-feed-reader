@@ -123,6 +123,23 @@ final class FeedOutcomePersisterTest extends DbTestCase
         $this->assertLoggedOnce('info', 'Feed rate limited: {url}', ['url' => $feed->getUrl()]);
     }
 
+    public function testAWithheldFeedWaitsWithoutAFailure(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+        $feed->recordSuccessfulFetch($this->clock->now()->modify('-1 hour'), 60);
+
+        $result = $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::withheld(),
+            $this->clock->now(),
+        );
+
+        self::assertSame(FeedOutcome::Throttled, $result->outcome);
+        $stored = $this->reload($feed);
+        self::assertEquals($this->clock->now()->modify('+1 hour'), $stored->getNextFetchAt());
+        self::assertSame(0, $stored->getConsecutiveFailures());
+    }
+
     public function testAGoneFeedIsLoggedAsAWarning(): void
     {
         $feed = $this->feed('https://one.example.com/feed');
@@ -170,6 +187,52 @@ final class FeedOutcomePersisterTest extends DbTestCase
         $reloaded = $this->reload($feed);
         self::assertSame('2026-07-21 12:00:00', $reloaded->getLastSuccessfulFetchAt()?->format('Y-m-d H:i:s'));
         self::assertNull($reloaded->getLastNewEntryAt());
+    }
+
+    public function testAStoredDocumentWaitsUntilItsAnswerIsStale(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(
+                FetchResponseModel::fetched($feed->getUrl(), false, $this->rss(), null, null, 900),
+            ),
+            $this->clock->now(),
+        );
+
+        $reloaded = $this->reload($feed);
+        self::assertSame('2026-07-21 12:15:00', $reloaded->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(5, $reloaded->getFetchIntervalMinutes());
+    }
+
+    public function testAStoredDocumentsTtlBecomesItsInterval(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+        $body = str_replace('<title>T</title>', '<title>T</title><ttl>60</ttl>', $this->rss());
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(FetchResponseModel::fetched($feed->getUrl(), false, $body, null, null)),
+            $this->clock->now(),
+        );
+
+        self::assertSame(60, $this->reload($feed)->getFetchIntervalMinutes());
+    }
+
+    public function testANotModifiedFeedWaitsUntilItsAnswerIsStale(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(FetchResponseModel::notModified($feed->getUrl(), false, null, null, 14400)),
+            $this->clock->now(),
+        );
+
+        $reloaded = $this->reload($feed);
+        self::assertSame('2026-07-21 16:00:00', $reloaded->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(90, $reloaded->getFetchIntervalMinutes());
     }
 
     public function testAFailedFlushAbortsAndIsLoggedAsAnError(): void

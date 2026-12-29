@@ -1,0 +1,139 @@
+src/Enum/Support/BackedValues.php
+	tests/Service/Operations/Worker/ResolvePendingLinksTest.php
+src/Service/Ingestion/Feed/Model/PublisherWaitModel.php
+	tests/Command/RefreshFeedsCommandTest.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/RefreshControllerTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+	tests/Service/Ingestion/Feed/Model/PublisherWaitModelTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterBlueskyTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTimelineTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderBlueskyTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerOrphanSweepTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php
+	tests/Service/Library/Reading/CopyReadStatePropagatorTest.php
+	tests/Service/Library/Subscription/FirstFetchRecorderTest.php
+	tests/Service/Library/Subscription/SubscriptionServiceTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/RefreshDueFeedsTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Service/Operations/Worker/ResolvePendingLinksTest.php
+src/Service/Ingestion/Refresh/Pass/BudgetedFeedQueue.php
+	tests/Service/Ingestion/Refresh/Pass/PassLane/FeedLaneTest.php
+src/Service/Ingestion/Refresh/Pass/FeedClaims.php
+	tests/Service/Ingestion/Refresh/Pass/PassLane/FeedLaneTest.php
+src/Service/Ingestion/Refresh/Pass/RefreshPass.php
+	tests/Service/Ingestion/Refresh/Pass/PassLane/FeedLaneTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/E2ePurgeUsersCommandTest.php
+	tests/Repository/PendingImageVerificationTest.php
+	tests/Service/Curation/Recommendation/Llm/Run/WaveContextLoaderTest.php
+	tests/Service/Curation/Trending/ReaderWindowsTest.php
+	tests/Service/Library/ListCache/ListCacheStoresTest.php
+	tests/Service/Library/Subscription/SubscriptionEditorTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Library/Tag/TagStructureLockTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Worker/RefreshProfileImagesTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Ingestion/Feed/Model/PublisherWaitModelTest.php
+	tests/Service/Outbound/Fetch/Support/FreshnessHeaderTest.php
+	tests/Service/Outbound/Fetch/Support/HeaderTimeTest.php
+src/Service/Outbound/Fetch/CrossFamilyFailover.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+src/Service/Outbound/Fetch/Exception/FeedThrottledException.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+src/Service/Outbound/Fetch/HostThrottle.php
+	tests/Service/Ingestion/Refresh/Pass/PassLane/FeedLaneTest.php
+	tests/Service/Ingestion/Refresh/Pass/PassTicketsTest.php
+	tests/Service/Ingestion/Refresh/PassFetcher/ConcurrentPassFetcherTest.php
+	tests/Service/Ingestion/Refresh/PassFetcher/PassFetcherWiringTest.php
+src/Service/Outbound/Fetch/Support/FreshnessHeader.php
+	tests/Controller/Api/EntrySocialPostControllerTest.php
+	tests/Service/Ingestion/Refresh/PassFetcher/ConcurrentPassFetcherTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Outbound/Fetch/BatchFeedFetcher/ConcurrentFeedFetcherProxyTest.php
+	tests/Service/Outbound/Fetch/BatchFeedFetcher/ConcurrentFeedFetcherTest.php
+	tests/Service/Outbound/Fetch/ConcurrentRequestEngineTest.php
+	tests/Service/Outbound/Fetch/FeedFetcher/HttpFeedFetcherTest.php
+	tests/Service/Outbound/Fetch/ResponseExchange/FeedResponseExchangeTest.php
+	tests/Service/Outbound/Fetch/Support/FreshnessHeaderTest.php
+src/Service/Outbound/Fetch/Support/HeaderTime.php
+	tests/Controller/Api/EntrySocialCountsControllerTest.php
+	tests/Controller/Api/EntrySocialPostControllerTest.php
+	tests/Controller/Api/SocialLinkPostControllerTest.php
+	tests/Service/Curation/Ai/Support/RetryAfterTest.php
+	tests/Service/Curation/Recommendation/Llm/Completion/ChatCompletionClient/OpenAiCompatibleChatClientTest.php
+	tests/Service/Curation/Recommendation/Scoring/RerankClient/HttpRerankClientTest.php
+	tests/Service/Curation/Recommendation/Scoring/ScoringHttpTransportTest.php
+	tests/Service/Curation/Recommendation/Scoring/SystemOneClient/HttpSystemOneClientTest.php
+	tests/Service/Ingestion/Feed/FeedSchedulerTest.php
+	tests/Service/Ingestion/Refresh/PassFetcher/ConcurrentPassFetcherTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php
+	tests/Service/Outbound/Fetch/BatchFeedFetcher/ConcurrentFeedFetcherProxyTest.php
+	tests/Service/Outbound/Fetch/BatchFeedFetcher/ConcurrentFeedFetcherTest.php
+	tests/Service/Outbound/Fetch/ConcurrentRequestEngineTest.php
+	tests/Service/Outbound/Fetch/FeedFetcher/HttpFeedFetcherTest.php
+	tests/Service/Outbound/Fetch/ResponseExchange/FeedResponseExchangeTest.php
+	tests/Service/Outbound/Fetch/Support/FreshnessHeaderTest.php
+	tests/Service/Outbound/Fetch/Support/HeaderTimeTest.php
+	tests/Service/Outbound/Fetch/Support/RetryAfterHeaderTest.php
+	tests/Service/Social/Bluesky/BlueskyCandidateSourceTest.php
+	tests/Service/Social/Bluesky/BlueskyExternalEmbedsTest.php
+	tests/Service/Social/Bluesky/BlueskyFacetsTest.php
+	tests/Service/Social/Bluesky/BlueskyIdentityResolverTest.php
+	tests/Service/Social/Bluesky/BlueskyNotificationContextSourceTest.php
+	tests/Service/Social/Bluesky/BlueskyPostLikerTest.php
+	tests/Service/Social/Bluesky/BlueskyPostReposterTest.php
+	tests/Service/Social/Bluesky/BlueskyPostWriterTest.php
+	tests/Service/Social/Bluesky/BlueskyPublishedRepliesTest.php
+	tests/Service/Social/Bluesky/BlueskyReplyThreadSourceTest.php
+	tests/Service/Social/Bluesky/BlueskySessionOpenerTest.php
+	tests/Service/Social/Bluesky/BlueskySessionsTest.php
+	tests/Service/Social/Bluesky/BlueskyTimelineSourceTest.php
+	tests/Service/Social/Bluesky/BlueskyVerifierTest.php
+	tests/Service/Social/Lemmy/LemmyAccountThreadsTest.php
+	tests/Service/Social/Lemmy/LemmyApiClientTest.php
+	tests/Service/Social/Lemmy/LemmyNotificationContextSourceTest.php
+	tests/Service/Social/Lemmy/LemmyNotificationSourceTest.php
+	tests/Service/Social/Lemmy/LemmyOwnPostsTest.php
+	tests/Service/Social/Lemmy/LemmyPostWriterTest.php
+	tests/Service/Social/Lemmy/LemmyProfilePicturesTest.php
+	tests/Service/Social/Lemmy/LemmyTimelineSourceTest.php
+	tests/Service/Social/Lemmy/LemmyVerifierTest.php
+	tests/Service/Social/Mastodon/MastodonApiClientTest.php
+	tests/Service/Social/Mastodon/MastodonComposerDefaultsTest.php
+	tests/Service/Social/Mastodon/MastodonInstanceConfiguration/MastodonInstanceConfigurationTest.php
+	tests/Service/Social/Mastodon/MastodonNotificationContextSourceTest.php
+	tests/Service/Social/Mastodon/MastodonOriginCountsSourceTest.php
+	tests/Service/Social/Mastodon/MastodonPostLikerTest.php
+	tests/Service/Social/Mastodon/MastodonPostReposterTest.php
+	tests/Service/Social/Mastodon/MastodonPostWriterTest.php
+	tests/Service/Social/Mastodon/MastodonQuotedPostSourceTest.php
+	tests/Service/Social/Mastodon/MastodonReplyThreadSourceTest.php
+	tests/Service/Social/Mastodon/MastodonTimelineSourceTest.php
+	tests/Service/Social/Social/Exception/SocialNetworkThrottledExceptionTest.php
+	tests/Service/Social/Social/Pass/FollowMatchingTest.php
+	tests/Service/Social/Social/PatientApiClientTest.php
+src/Service/Outbound/Fetch/Support/HostKey.php
+	tests/Service/Ingestion/Refresh/Pass/PassLane/FeedLaneTest.php
+src/Service/Outbound/Fetch/Support/ResponseHeader.php
+	tests/Service/Outbound/Fetch/Support/FreshnessHeaderTest.php
+src/Service/Outbound/Fetch/Support/RetryAfterHeader.php
+	tests/Controller/Api/EntrySocialPostControllerTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Outbound/Fetch/ConcurrentRequestEngineTest.php
+	tests/Service/Outbound/Fetch/FeedFetcher/HttpFeedFetcherTest.php
+src/Service/Outbound/Fetch/Support/UrlResolver.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php

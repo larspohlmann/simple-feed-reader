@@ -14,6 +14,7 @@ use App\Service\Ingestion\Refresh\FeedShareEnrichment;
 use App\Service\Ingestion\Refresh\IncomingPageStore;
 use App\Service\Ingestion\Refresh\UnstorableFeedPostponer;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Social\BlueskyPost\BlueskyEntryRule;
 use App\Service\Social\BlueskyPost\PostEnricher;
 use App\Service\Social\Social\DeletedPostTombstones;
@@ -36,6 +37,7 @@ final class FeedOutcomePersisters
     private LoggerInterface $logger;
     private ?SelfThreadEnricher $selfThreadEnricher = null;
     private DeletedPostTombstones $tombstones;
+    private HostThrottle $hostThrottle;
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -47,6 +49,7 @@ final class FeedOutcomePersisters
         $this->indexWriter = new RecordingSearchIndexWriter();
         $this->logger = new NullLogger();
         $this->tombstones = new DeletedPostTombstones(new ArrayAdapter(), $clock);
+        $this->hostThrottle = HostThrottles::build($clock);
     }
 
     public static function fromContainer(
@@ -101,6 +104,15 @@ final class FeedOutcomePersisters
         return $copy;
     }
 
+    #[\NoDiscard]
+    public function throttlingHostsWith(HostThrottle $hostThrottle): self
+    {
+        $copy = clone $this;
+        $copy->hostThrottle = $hostThrottle;
+
+        return $copy;
+    }
+
     public function tombstones(): DeletedPostTombstones
     {
         return $this->tombstones;
@@ -115,7 +127,7 @@ final class FeedOutcomePersisters
     {
         /** @var FeedRepository $feeds */
         $feeds = $this->entityManager->getRepository(Feed::class);
-        $scheduler = FeedSchedulers::build($this->clock);
+        $scheduler = FeedSchedulers::build($this->clock, $this->hostThrottle);
         $shareEnrichment = new FeedShareEnrichment(
             $postEnricher,
             $this->selfThreadEnricher ?? SelfThreadEnrichers::idle($this->entityManager, $this->clock),

@@ -82,6 +82,7 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
             $this->clock,
             $request->deadlineFrom($now),
             new FeedClaims($this->lockFactory),
+            honoursHostWaits: !$request->force,
         );
 
         try {

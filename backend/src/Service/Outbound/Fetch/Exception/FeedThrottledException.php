@@ -7,7 +7,7 @@ namespace App\Service\Outbound\Fetch\Exception;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * HTTP 429: the feed is fine and we asked too often, so the answer is a schedule, not a diagnosis. It is not a
+ * HTTP 429, or a 503 naming a minute or more: the feed is fine, so the answer is a schedule, not a diagnosis. Not a
  * FeedUnreachableException: treated as one, it costs a healthy feed the erroring status and an hours-long backoff.
  */
 final class FeedThrottledException extends FetchException
@@ -18,6 +18,8 @@ final class FeedThrottledException extends FetchException
         string $message,
         /** How long the site asked us to wait, when it said so at all. */
         public readonly ?int $retryAfterSeconds = null,
+        /** The URL that answered, another host's after a redirect. */
+        public readonly ?string $answeringUrl = null,
         ?\Throwable $previous = null,
     ) {
         parent::__construct($message, 0, $previous);

@@ -7,17 +7,16 @@ namespace App\Tests\Support;
 use App\Service\Ingestion\Feed\FeedScheduler;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Social\Social\PrivateFeedKindByAddress;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\ClockInterface;
 
-/** A FeedScheduler over an in-memory host throttle: the one assembly the refresh tests share. */
+/** A FeedScheduler over an in-memory host throttle, or the given one: the one assembly the refresh tests share. */
 final class FeedSchedulers
 {
-    public static function build(ClockInterface $clock): FeedScheduler
+    public static function build(ClockInterface $clock, ?HostThrottle $hostThrottle = null): FeedScheduler
     {
         return new FeedScheduler(
             $clock,
-            new HostThrottle(new ArrayAdapter(clock: $clock), $clock),
+            $hostThrottle ?? HostThrottles::build($clock),
             new PrivateFeedKindByAddress(),
         );
     }

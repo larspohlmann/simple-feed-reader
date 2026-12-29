@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class FeedResponseExchangeTest extends TestCase
@@ -201,6 +202,74 @@ final class FeedResponseExchangeTest extends TestCase
         }
     }
 
+    public function testAThrottleNamesTheUrlThatAnsweredAfterARedirect(): void
+    {
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse('', ['http_code' => Response::HTTP_TOO_MANY_REQUESTS])),
+                $this->attempt()->followedTo('https://target.example.org/feed', false),
+            );
+            self::fail('Expected a FeedThrottledException.');
+        } catch (FeedThrottledException $exception) {
+            self::assertSame('https://target.example.org/feed', $exception->answeringUrl);
+        }
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function namedEnds(): iterable
+    {
+        yield 'a delay in seconds' => ['120', 120];
+        yield 'the date it reopens' => ['Wed, 05 Aug 2026 12:02:00 GMT', 120];
+        yield 'exactly a minute' => ['60', 60];
+    }
+
+    #[DataProvider('namedEnds')]
+    public function testAnOutageThatNamesItsEndIsAThrottle(string $retryAfter, int $expectedSeconds): void
+    {
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse('', [
+                    'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
+                    'response_headers' => ['retry-after' => $retryAfter],
+                ])),
+                $this->attempt(),
+            );
+            self::fail('Expected a FeedThrottledException.');
+        } catch (FeedThrottledException $exception) {
+            self::assertSame($expectedSeconds, $exception->retryAfterSeconds);
+            self::assertStringEndsWith('HTTP 503', $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string|null}> */
+    public static function unusableEnds(): iterable
+    {
+        yield 'no header at all' => [null];
+        yield 'no wait at all' => ['0'];
+        yield 'just under a minute' => ['59'];
+        yield 'something unparseable' => ['soon'];
+        yield 'a date already past' => ['Wed, 05 Aug 2026 11:59:00 GMT'];
+    }
+
+    #[DataProvider('unusableEnds')]
+    public function testAnOutageWithNoUsableEndIsAFailure(?string $retryAfter): void
+    {
+        $headers = null === $retryAfter ? [] : ['response_headers' => ['retry-after' => $retryAfter]];
+
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse(
+                    '',
+                    ['http_code' => Response::HTTP_SERVICE_UNAVAILABLE] + $headers,
+                )),
+                $this->attempt(),
+            );
+            self::fail('Expected a FeedUnreachableException.');
+        } catch (FeedUnreachableException $exception) {
+            self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $exception->statusCode);
+        }
+    }
+
     public function testAThreeHundredIsUnreachableRatherThanFollowed(): void
     {
         $this->expectException(FeedUnreachableException::class);
@@ -240,6 +309,44 @@ final class FeedResponseExchangeTest extends TestCase
         self::assertSame('"v2"', $fetched->etag);
         self::assertSame('Tue, 21 Jul 2026 08:30:00 GMT', $fetched->lastModified);
         self::assertSame('https://example.com/feed', $fetched->finalUrl);
+    }
+
+    public function testAFetchedAnswerSaysHowLongItStaysFresh(): void
+    {
+        $response = $this->respond(new MockResponse('<rss/>', [
+            'http_code' => Response::HTTP_OK,
+            'response_headers' => ['cache-control' => 'max-age=900'],
+        ]));
+
+        $fetched = $this->exchange()->onBody($response, $this->attempt())->responseOrThrow();
+
+        self::assertSame(900, $fetched->freshForSeconds);
+    }
+
+    public function testANotModifiedAnswerSaysHowLongItStaysFresh(): void
+    {
+        $step = $this->exchange()->onHeaders(
+            $this->respond(new MockResponse('', [
+                'http_code' => Response::HTTP_NOT_MODIFIED,
+                'response_headers' => ['cache-control' => 'max-age=900'],
+            ])),
+            $this->attempt(),
+        );
+
+        self::assertNotNull($step->outcome);
+        self::assertSame(900, $step->outcome->responseOrThrow()->freshForSeconds);
+    }
+
+    public function testAnExpiryWithoutADateCountsFromTheClock(): void
+    {
+        $response = $this->respond(new MockResponse('<rss/>', [
+            'http_code' => Response::HTTP_OK,
+            'response_headers' => ['expires' => 'Wed, 05 Aug 2026 12:10:00 GMT'],
+        ]));
+
+        $fetched = $this->exchange()->onBody($response, $this->attempt())->responseOrThrow();
+
+        self::assertSame(600, $fetched->freshForSeconds);
     }
 
     public function testABodyOverTheSizeCapIsRejected(): void

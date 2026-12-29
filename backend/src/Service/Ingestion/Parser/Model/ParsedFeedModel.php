@@ -20,6 +20,7 @@ final readonly class ParsedFeedModel
         public ?string $generator = null,
         public ?FeedSyntax $syntax = null,
         public ?string $declaredLanguage = null,
+        public ?int $ttlMinutes = null,
     ) {
     }
 

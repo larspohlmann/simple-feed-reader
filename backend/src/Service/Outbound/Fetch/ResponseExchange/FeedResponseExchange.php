@@ -7,11 +7,13 @@ namespace App\Service\Outbound\Fetch\ResponseExchange;
 use App\Service\Outbound\Fetch\Exception\FeedGoneException;
 use App\Service\Outbound\Fetch\Exception\FeedThrottledException;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\ExchangeStepModel;
 use App\Service\Outbound\Fetch\Model\FetchAttemptModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Service\Outbound\Fetch\Model\ResponseExchangeKind;
+use App\Service\Outbound\Fetch\Support\FreshnessHeader;
 use App\Service\Outbound\Fetch\Support\ResponseBody;
 use App\Service\Outbound\Fetch\Support\ResponseHeader;
 use App\Service\Outbound\Fetch\Support\RetryAfterHeader;
@@ -51,17 +53,21 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
         }
 
         if (Response::HTTP_NOT_MODIFIED === $status) {
-            return ExchangeStepModel::concluded(FetchOutcomeModel::succeeded($this->notModifiedOrEmptyFetch($attempt)));
+            return ExchangeStepModel::concluded(
+                FetchOutcomeModel::succeeded($this->notModifiedOrEmptyFetch($response, $attempt)),
+            );
         }
 
         if (Response::HTTP_GONE === $status) {
             throw new FeedGoneException(sprintf('%s: HTTP 410 Gone', $attempt->url));
         }
 
-        if (FeedThrottledException::STATUS_CODE === $status) {
+        $retryAfterSeconds = $this->retryAfterSeconds($response);
+        if ($this->isThrottle($status, $retryAfterSeconds)) {
             throw new FeedThrottledException(
-                sprintf('%s: HTTP 429', $attempt->url),
-                $this->retryAfterSeconds($response),
+                sprintf('%s: HTTP %d', $attempt->url, $status),
+                $retryAfterSeconds,
+                $attempt->url,
             );
         }
 
@@ -85,12 +91,15 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             $body,
             ResponseHeader::first($response, 'etag'),
             ResponseHeader::first($response, 'last-modified'),
+            FreshnessHeader::secondsFrom($response, $this->clock->now()),
         ));
     }
 
     /** A 304 answering an unconditional request confirms nothing; it becomes an empty fetch instead. */
-    private function notModifiedOrEmptyFetch(FetchAttemptModel $attempt): FetchResponseModel
-    {
+    private function notModifiedOrEmptyFetch(
+        ResponseInterface $response,
+        FetchAttemptModel $attempt,
+    ): FetchResponseModel {
         $ticket = $attempt->ticket->feedTicket();
         if (!$ticket->isConditional()) {
             return FetchResponseModel::fetched($attempt->url, $attempt->permanentRedirect, '', null, null);
@@ -101,6 +110,7 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             $attempt->permanentRedirect,
             $ticket->etag,
             $ticket->lastModified,
+            FreshnessHeader::secondsFrom($response, $this->clock->now()),
         );
     }
 
@@ -126,6 +136,13 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             UrlResolver::resolve($attempt->url, $location),
             \in_array($status, self::PERMANENT_CODES, true),
         ));
+    }
+
+    private function isThrottle(int $status, ?int $retryAfterSeconds): bool
+    {
+        return FeedThrottledException::STATUS_CODE === $status
+            || (Response::HTTP_SERVICE_UNAVAILABLE === $status
+                && $retryAfterSeconds >= HostThrottle::MINIMUM_WAIT_SECONDS);
     }
 
     private function retryAfterSeconds(ResponseInterface $response): ?int

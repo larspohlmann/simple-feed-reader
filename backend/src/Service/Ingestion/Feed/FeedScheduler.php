@@ -7,6 +7,7 @@ namespace App\Service\Ingestion\Feed;
 use App\Entity\Feed;
 use App\Enum\SocialFeedKind;
 use App\Service\Ingestion\Feed\Model\PollPaceModel;
+use App\Service\Ingestion\Feed\Model\PublisherWaitModel;
 use App\Service\Ingestion\Feed\PrivateFeedKind\PrivateFeedKindInterface;
 use App\Service\Outbound\Fetch\HostThrottle;
 use Symfony\Component\Clock\ClockInterface;
@@ -16,6 +17,10 @@ final readonly class FeedScheduler
     private const int FLOOR_MINUTES = 5;
     private const int SOCIAL_FLOOR_MINUTES = 15;
     private const int CEILING_MINUTES = 120;       // 2 h
+    private const int QUIET_CEILING_MINUTES = 360;
+    private const int DORMANT_CEILING_MINUTES = 720;
+    private const int QUIET_AFTER_DAYS = 3;
+    private const int DORMANT_AFTER_DAYS = 7;
     private const int TIMELINE_CEILING_MINUTES = 15;
     private const int FAILURE_CAP_MINUTES = 10080; // 7 days
     private const int FAILURES_UNTIL_GONE = 30;
@@ -32,13 +37,14 @@ final readonly class FeedScheduler
     /**
      * @throws \DateMalformedStringException
      */
-    public function recordSuccess(Feed $feed, int $newEntryCount): void
+    public function recordSuccess(Feed $feed, int $newEntryCount, PublisherWaitModel $wait): void
     {
         // New entries reset to the floor at once, not by halving, or a burst blocks the top of All items (#643).
         $interval = $newEntryCount > 0 ? $this->pickPace($feed)->floorMinutes : $this->grownInterval($feed);
 
         $now = $this->clock->now();
-        $feed->recordSuccessfulFetch($now, $interval);
+        $feed->recordSuccessfulFetch($now, max($interval, $wait->ttlMinutes));
+        $this->waitUntilStale($feed, $wait);
         if ($newEntryCount > 0) {
             $feed->recordNewEntries($now);
         }
@@ -47,9 +53,9 @@ final readonly class FeedScheduler
     /**
      * @throws \DateMalformedStringException
      */
-    public function recordNotModified(Feed $feed): void
+    public function recordNotModified(Feed $feed, PublisherWaitModel $wait): void
     {
-        $feed->recordSuccessfulFetch($this->clock->now(), $this->grownInterval($feed));
+        $this->recordSuccess($feed, 0, $wait);
     }
 
     /**
@@ -58,18 +64,47 @@ final readonly class FeedScheduler
      *
      * @throws \DateMalformedStringException
      */
-    public function recordThrottled(Feed $feed, ?int $retryAfterSeconds): void
+    public function recordThrottled(Feed $feed, ?int $retryAfterSeconds, ?string $answeringUrl = null): void
     {
-        $hostWait = $this->hostThrottle->record($feed->getUrl(), $retryAfterSeconds);
+        $hostWait = $this->hostThrottle->record($answeringUrl ?? $feed->getUrl(), $retryAfterSeconds);
         // A ration can reset in seconds, so without a Retry-After only this feed, not the host, waits out its cadence.
         $wait = $retryAfterSeconds === null ? max($hostWait, $this->cadenceSeconds($feed)) : $hostWait;
 
-        $feed->scheduleNextFetchAt($this->clock->now()->modify(sprintf('+%d seconds', $wait)));
+        $feed->scheduleNextFetchAt($this->buildInstantAfter($wait));
+    }
+
+    /** @throws \DateMalformedStringException */
+    public function waitForHost(Feed $feed): void
+    {
+        $wait = max($this->hostThrottle->remainingSeconds($feed->getUrl()), $this->cadenceSeconds($feed));
+
+        $feed->scheduleNextFetchAt($this->buildInstantAfter($wait));
+    }
+
+    /** @throws \DateMalformedStringException */
+    private function waitUntilStale(Feed $feed, PublisherWaitModel $wait): void
+    {
+        $staleAt = $this->buildInstantAfter($wait->freshForSeconds);
+        if ($staleAt > $feed->getNextFetchAt()) {
+            $feed->scheduleNextFetchAt($staleAt);
+        }
+    }
+
+    /** @throws \DateMalformedStringException */
+    private function buildInstantAfter(int $seconds): \DateTimeImmutable
+    {
+        return $this->clock->now()->modify(sprintf('+%d seconds', $seconds));
     }
 
     private function cadenceSeconds(Feed $feed): int
     {
-        return min(HostThrottle::MAXIMUM_WAIT_SECONDS, $feed->getFetchIntervalMinutes() * self::SECONDS_PER_MINUTE);
+        return $this->cutToOrdinaryCeiling($feed) * self::SECONDS_PER_MINUTE;
+    }
+
+    /** Uncut, one timeout or one 429 without a Retry-After silences a quiet feed for half a day or longer. */
+    private function cutToOrdinaryCeiling(Feed $feed): int
+    {
+        return min(self::CEILING_MINUTES, $feed->getFetchIntervalMinutes());
     }
 
     /**
@@ -96,10 +131,11 @@ final readonly class FeedScheduler
 
     private function backoffMinutes(Feed $feed, int $failures): int
     {
+        $interval = max($this->cutToOrdinaryCeiling($feed), $this->pickPace($feed)->floorMinutes);
+
         return (int) min(
             self::FAILURE_CAP_MINUTES,
-            max($feed->getFetchIntervalMinutes(), $this->pickPace($feed)->floorMinutes)
-                * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
+            $interval * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
         );
     }
 
@@ -123,9 +159,27 @@ final readonly class FeedScheduler
             SocialFeedKind::UserList,
             SocialFeedKind::Author,
             SocialFeedKind::Tag,
-            SocialFeedKind::Search => new PollPaceModel(self::SOCIAL_FLOOR_MINUTES, self::CEILING_MINUTES),
+            SocialFeedKind::Search => new PollPaceModel(self::SOCIAL_FLOOR_MINUTES, $this->pickQuietCeiling($feed)),
             SocialFeedKind::CustomFeed,
-            null => new PollPaceModel(self::FLOOR_MINUTES, self::CEILING_MINUTES),
+            null => new PollPaceModel(self::FLOOR_MINUTES, $this->pickQuietCeiling($feed)),
+        };
+    }
+
+    private function pickQuietCeiling(Feed $feed): int
+    {
+        $lastNewEntryAt = $feed->getLastNewEntryAt();
+        if ($lastNewEntryAt === null) {
+            return self::CEILING_MINUTES;
+        }
+
+        $now = $this->clock->now();
+
+        return match (true) {
+            $lastNewEntryAt < $now->modify(sprintf('-%d days', self::DORMANT_AFTER_DAYS))
+                => self::DORMANT_CEILING_MINUTES,
+            $lastNewEntryAt < $now->modify(sprintf('-%d days', self::QUIET_AFTER_DAYS))
+                => self::QUIET_CEILING_MINUTES,
+            default => self::CEILING_MINUTES,
         };
     }
 }

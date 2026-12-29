@@ -35,7 +35,8 @@ final class FeedRepository extends ServiceEntityRepository implements RestoreFee
     }
 
     /**
-     * Feeds eligible for refresh, never-fetched first, then most overdue.
+     * Feeds eligible for refresh, never-fetched first, then most overdue. Feeds of a waiting host come due together: by
+     * id alone, a host that answers only a few of them would answer the same few every time.
      *
      * @return list<Feed>
      */
@@ -46,6 +47,7 @@ final class FeedRepository extends ServiceEntityRepository implements RestoreFee
             ->addSelect('COALESCE(f.fetchSchedule.nextFetchAt, :epoch) AS HIDDEN dueOrder')
             ->setParameter('epoch', new \DateTimeImmutable('@0'))
             ->orderBy('dueOrder', 'ASC')
+            ->addOrderBy('f.fetchSchedule.lastFetchedAt', 'ASC')
             ->addOrderBy('f.id', 'ASC')
             ->setMaxResults($limit)
             ->getQuery()

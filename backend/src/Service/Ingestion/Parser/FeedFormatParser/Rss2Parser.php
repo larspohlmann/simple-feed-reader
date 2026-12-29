@@ -67,6 +67,7 @@ final readonly class Rss2Parser implements FeedFormatParserInterface
             $channel->text('generator'),
             syntax: FeedSyntax::Rss,
             declaredLanguage: $channel->text('language'),
+            ttlMinutes: self::parseTtlMinutes($channel),
         )->withShowArtwork(PodcastArtwork::findArtwork($channelElement));
     }
 
@@ -109,6 +110,13 @@ final readonly class Rss2Parser implements FeedFormatParserInterface
     private static function findChannel(\DOMElement $root): ?\DOMElement
     {
         return self::core($root)->child('channel');
+    }
+
+    private static function parseTtlMinutes(CoreElement $channel): ?int
+    {
+        $ttl = $channel->text('ttl') ?? '';
+
+        return ctype_digit($ttl) ? (int) $ttl : null;
     }
 
     private static function coreOrDublinCore(CoreElement $item, string $coreName, string $dublinCoreName): ?string

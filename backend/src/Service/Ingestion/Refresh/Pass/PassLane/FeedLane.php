@@ -6,16 +6,21 @@ namespace App\Service\Ingestion\Refresh\Pass\PassLane;
 
 use App\Entity\Feed;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\FeedPassOutcomeModel;
+use App\Service\Ingestion\Refresh\Pass\RefreshPass;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchTicketModel;
 use App\Service\Outbound\Fetch\Model\RequestTicketModel;
 use App\Service\Outbound\Fetch\Model\SettlementModel;
 
-/** An RSS or Atom feed: one conditional request on its host, always admitted, its raw outcome stored as fetched. */
+/** An RSS or Atom feed: one conditional request on its host, held back while a pass honours that host's wait. */
 final readonly class FeedLane implements PassLaneInterface
 {
-    public function __construct(private int $hostCapacity)
-    {
+    public function __construct(
+        private RefreshPass $pass,
+        private HostThrottle $hostThrottle,
+        private int $hostCapacity,
+    ) {
     }
 
     public function issueTickets(Feed $feed): \Generator
@@ -28,7 +33,8 @@ final readonly class FeedLane implements PassLaneInterface
 
     public function admits(int|string $feedId): bool
     {
-        return true;
+        return !$this->pass->honoursHostWaits
+            || 0 === $this->hostThrottle->remainingSeconds($this->pass->feed($feedId)->getUrl());
     }
 
     /** @return SettlementModel<FeedPassOutcomeModel> */

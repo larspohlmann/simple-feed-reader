@@ -19,6 +19,7 @@ use App\Service\Social\Social\Exception\PrivateFeedOrphanedException;
 use App\Service\Social\Social\Model\TimelineOutcome\AccountPausedTimelineModel;
 use App\Service\Social\Social\Model\TimelineOutcome\FailedTimelineModel;
 use App\Tests\Support\AssignsEntityIds;
+use App\Tests\Support\HostThrottles;
 use App\Tests\Support\PrivateFeeds;
 use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\TestCase;
@@ -139,6 +140,7 @@ final class PassTicketsTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 5,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         self::assertSame([7, 4], PassTickets::collectPrivateFeedIds($pass));
@@ -156,6 +158,7 @@ final class PassTicketsTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
         $socialFeedsByFeedId = [];
         foreach ($socialFeeds as $socialFeed) {
@@ -163,6 +166,10 @@ final class PassTicketsTest extends TestCase
         }
         $round = SocialApiWiring::timelineRounds(new MockHttpClient(), new ArrayAdapter())->start($socialFeedsByFeedId);
 
-        return new PassTickets($this->pass, new FeedLane(2), new TimelineLane($round));
+        return new PassTickets(
+            $this->pass,
+            new FeedLane($this->pass, HostThrottles::build($clock), 2),
+            new TimelineLane($round),
+        );
     }
 }

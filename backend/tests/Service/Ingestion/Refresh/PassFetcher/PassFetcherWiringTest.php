@@ -60,6 +60,7 @@ final class PassFetcherWiringTest extends KernelTestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         $outcomes = [];

@@ -29,6 +29,7 @@ use App\Service\Library\Search\EntryIndexer;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Outbound\Fetch\BatchFeedFetcher\BatchFeedFetcherInterface;
 use App\Service\Outbound\Fetch\FaviconResolver\FaviconResolver;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
@@ -151,6 +152,12 @@ final readonly class RefreshRunners
             $logger,
             $this->maxEntriesPerFeed,
         );
+    }
+
+    #[\NoDiscard]
+    public function throttlingHostsWith(HostThrottle $hostThrottle): self
+    {
+        return clone($this, ['outcomePersisters' => $this->outcomePersisters->throttlingHostsWith($hostThrottle)]);
     }
 
     public function cappingFeedsAt(int $maxEntriesPerFeed): self
