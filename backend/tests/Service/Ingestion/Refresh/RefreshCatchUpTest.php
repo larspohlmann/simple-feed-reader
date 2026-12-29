@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Service\Ingestion\Refresh;
 
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
 use App\Service\Ingestion\Refresh\RefreshCatchUp;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -25,46 +27,50 @@ final class RefreshCatchUpTest extends TestCase
         $this->entityManager = $this->createMock(EntityManagerInterface::class);
     }
 
-    public function testOneCompletedPassIsTheWholeRefresh(): void
-    {
-        $pass = $this->completed();
+    #[DataProvider('firstPassesWithNothingToCatchUp')]
+    public function testAFirstPassWithNothingToCatchUpIsTheWholeRefresh(
+        RefreshReportModel $pass,
+        string $deadline,
+    ): void {
         $runner = new FakeRefreshRunner($pass);
         $this->entityManager->expects($this->never())->method('clear');
 
-        $report = $this->runUntil($runner, '+75 seconds');
+        $report = $this->runUntil($runner, $deadline);
 
         self::assertCount(1, $runner->requests);
-        self::assertTrue($runner->requests[0]->prune);
-        self::assertSame(self::PASS_BUDGET, $runner->requests[0]->budgetSeconds);
         self::assertSame($pass, $report);
     }
 
-    public function testFurtherPassesRunWhileFeedsStayDue(): void
+    /** @return iterable<string, array{RefreshReportModel, string}> */
+    public static function firstPassesWithNothingToCatchUp(): iterable
     {
-        $runner = new FakeRefreshRunner($this->partial(), $this->partial(), $this->completed());
+        yield 'completed' => [self::completed(), '+75 seconds'];
+        yield 'completed, past the deadline' => [self::completed(), '-1 second'];
+        yield 'aborted' => [RefreshReportModel::aborted(50, 10, 0, 0, 0, 40), '+75 seconds'];
+        yield 'busy' => [RefreshReportModel::busy(), '+75 seconds'];
+    }
+
+    public function testFurtherPassesRunWithoutPruningWhileFeedsStayDue(): void
+    {
+        $runner = new FakeRefreshRunner(self::partial(), self::partial(), self::completed());
         $this->entityManager->expects($this->exactly(2))->method('clear');
 
         $report = $this->runUntil($runner, '+75 seconds');
 
-        self::assertCount(3, $runner->requests);
+        self::assertSame(
+            [[true, self::PASS_BUDGET], [false, self::PASS_BUDGET], [false, self::PASS_BUDGET]],
+            array_map(
+                static fn (RefreshRequestModel $request): array => [$request->prune, $request->budgetSeconds],
+                $runner->requests,
+            ),
+        );
         self::assertSame(110, $report->fetched);
         self::assertSame(RefreshReportModel::STATUS_COMPLETED, $report->status);
     }
 
-    public function testOnlyTheFirstPassPrunes(): void
-    {
-        $runner = new FakeRefreshRunner($this->partial(), $this->completed());
-        $this->entityManager->expects($this->once())->method('clear');
-
-        $this->runUntil($runner, '+75 seconds');
-
-        self::assertTrue($runner->requests[0]->prune);
-        self::assertFalse($runner->requests[1]->prune);
-    }
-
     public function testAFurtherPassMustFitWholeBeforeTheDeadline(): void
     {
-        $runner = new FakeRefreshRunner($this->partial());
+        $runner = new FakeRefreshRunner(self::partial());
         $this->entityManager->expects($this->never())->method('clear');
 
         $report = $this->runUntil($runner, '+19 seconds');
@@ -76,7 +82,7 @@ final class RefreshCatchUpTest extends TestCase
 
     public function testAFurtherPassThatEndsOnTheDeadlineStillRuns(): void
     {
-        $runner = new FakeRefreshRunner($this->partial(), $this->completed());
+        $runner = new FakeRefreshRunner(self::partial(), self::completed());
         $this->entityManager->expects($this->once())->method('clear');
 
         $this->runUntil($runner, '+20 seconds');
@@ -84,19 +90,9 @@ final class RefreshCatchUpTest extends TestCase
         self::assertCount(2, $runner->requests);
     }
 
-    public function testTheFirstPassRunsEvenPastTheDeadline(): void
-    {
-        $runner = new FakeRefreshRunner($this->completed());
-        $this->entityManager->expects($this->never())->method('clear');
-
-        $this->runUntil($runner, '-1 second');
-
-        self::assertCount(1, $runner->requests);
-    }
-
     public function testAPassThatHandledNothingEndsTheCatchUp(): void
     {
-        $runner = new FakeRefreshRunner($this->partial(), $this->partial(0, 60));
+        $runner = new FakeRefreshRunner(self::partial(), self::partial(0));
         $this->entityManager->expects($this->once())->method('clear');
 
         $report = $this->runUntil($runner, '+75 seconds');
@@ -107,7 +103,7 @@ final class RefreshCatchUpTest extends TestCase
 
     public function testABusyLaterPassLeavesTheEarlierWorkStanding(): void
     {
-        $first = $this->partial();
+        $first = self::partial();
         $runner = new FakeRefreshRunner($first, RefreshReportModel::busy());
         $this->entityManager->expects($this->once())->method('clear');
 
@@ -119,7 +115,7 @@ final class RefreshCatchUpTest extends TestCase
 
     public function testAnAbortedLaterPassAbortsTheRefresh(): void
     {
-        $runner = new FakeRefreshRunner($this->partial(), RefreshReportModel::aborted(50, 10, 0, 0, 0, 40));
+        $runner = new FakeRefreshRunner(self::partial(), RefreshReportModel::aborted(50, 10, 0, 0, 0, 40));
         $this->entityManager->expects($this->once())->method('clear');
 
         $report = $this->runUntil($runner, '+75 seconds');
@@ -129,28 +125,6 @@ final class RefreshCatchUpTest extends TestCase
         self::assertSame(60, $report->fetched);
     }
 
-    public function testAnAbortedFirstPassIsTheWholeRefresh(): void
-    {
-        $runner = new FakeRefreshRunner(RefreshReportModel::aborted(50, 10, 0, 0, 0, 40));
-        $this->entityManager->expects($this->never())->method('clear');
-
-        $report = $this->runUntil($runner, '+75 seconds');
-
-        self::assertCount(1, $runner->requests);
-        self::assertTrue($report->isAborted());
-    }
-
-    public function testABusyFirstPassIsTheWholeRefresh(): void
-    {
-        $runner = new FakeRefreshRunner(RefreshReportModel::busy());
-        $this->entityManager->expects($this->never())->method('clear');
-
-        $report = $this->runUntil($runner, '+75 seconds');
-
-        self::assertCount(1, $runner->requests);
-        self::assertEquals(RefreshReportModel::busy(), $report);
-    }
-
     private function runUntil(FakeRefreshRunner $runner, string $deadline): RefreshReportModel
     {
         $catchUp = new RefreshCatchUp($runner, $this->entityManager, $this->clock);
@@ -158,12 +132,12 @@ final class RefreshCatchUpTest extends TestCase
         return $catchUp->runUntil($this->clock->now()->modify($deadline), self::PASS_BUDGET);
     }
 
-    private function partial(int $handled = 50, int $remaining = 60): RefreshReportModel
+    private static function partial(int $handled = 50): RefreshReportModel
     {
-        return RefreshReportModel::finished(50, $handled, 0, 0, 0, 0, $remaining, 0);
+        return RefreshReportModel::finished(50, $handled, 0, 0, 0, 0, 60, 0);
     }
 
-    private function completed(): RefreshReportModel
+    private static function completed(): RefreshReportModel
     {
         return RefreshReportModel::finished(10, 10, 0, 0, 0, 0, 0, 0);
     }

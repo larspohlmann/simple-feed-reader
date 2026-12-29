@@ -81,10 +81,14 @@ final readonly class RefreshReportModel implements VerdictReportInterface
         return $this->fetched + $this->notModified + $this->failed + $this->throttled;
     }
 
-    /** This report followed by a later pass, which retries what this one deferred. */
+    /** This report followed by a later pass, which retries what this one deferred; a busy pass ran nothing. */
     #[\NoDiscard]
     public function plus(self $later): self
     {
+        if ($later->isBusy()) {
+            return $this;
+        }
+
         return new self(
             $later->status,
             $this->total - $this->skippedForBudget + $later->total,

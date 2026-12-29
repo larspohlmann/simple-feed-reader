@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Refresh;
 
-use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
-use App\Service\Ingestion\Refresh\Model\RefreshRunProgressModel;
 use App\Service\Ingestion\Refresh\Model\TrackedRefreshReportModel;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunnerInterface;
 use Psr\Cache\InvalidArgumentException;

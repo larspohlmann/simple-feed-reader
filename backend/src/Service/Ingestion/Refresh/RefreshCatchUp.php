@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Refresh;
 
+use App\Service\Foundation\Clock\Support\DeadlineFit;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunnerInterface;
@@ -29,9 +30,6 @@ final readonly class RefreshCatchUp
         while ($this->hasMoreToDo($pass) && $this->hasTimeForAPass($deadline, $passBudgetSeconds)) {
             $this->entityManager->clear();
             $pass = $this->refreshRunner->run($request->withoutPruning());
-            if ($pass->isBusy()) {
-                return $report;
-            }
             $report = $report->plus($pass);
         }
 
@@ -45,6 +43,6 @@ final readonly class RefreshCatchUp
 
     private function hasTimeForAPass(\DateTimeImmutable $deadline, int $passBudgetSeconds): bool
     {
-        return $this->clock->now()->modify(\sprintf('+%d seconds', $passBudgetSeconds)) <= $deadline;
+        return DeadlineFit::wholeUnits($deadline, $this->clock->now(), $passBudgetSeconds) >= 1;
     }
 }

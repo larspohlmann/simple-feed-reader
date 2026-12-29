@@ -31,6 +31,13 @@ final class RefreshReportModelTest extends TestCase
         self::assertFalse($report->isAborted());
     }
 
+    public function testABusyLaterPassAddsNothing(): void
+    {
+        $first = RefreshReportModel::finished(50, 50, 0, 0, 0, 0, 60, 0);
+
+        self::assertSame($first, $first->plus(RefreshReportModel::busy()));
+    }
+
     public function testOnlyABusyReportIsBusy(): void
     {
         self::assertTrue(RefreshReportModel::busy()->isBusy());
