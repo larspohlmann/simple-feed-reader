@@ -65,4 +65,48 @@ final class RefreshReportModelTest extends TestCase
     {
         self::assertSame(RunVerdict::Worked, RefreshReportModel::finished(2, 0, 0, 2, 0, 0, 0, 0)->runVerdict());
     }
+
+    public function testHandledCountsEveryFeedWhoseTurnEnded(): void
+    {
+        self::assertSame(10, RefreshReportModel::finished(12, 4, 3, 2, 1, 2, 2, 0)->handled());
+    }
+
+    public function testALaterPassAddsItsCountersAndDecidesStatusAndRemaining(): void
+    {
+        $first = RefreshReportModel::finished(50, 30, 10, 3, 2, 5, 40, 7);
+        $later = RefreshReportModel::finished(40, 25, 12, 2, 1, 0, 0, 0);
+
+        $sum = $first->plus($later);
+
+        self::assertSame(RefreshReportModel::STATUS_COMPLETED, $sum->status);
+        self::assertSame(85, $sum->total);
+        self::assertSame(55, $sum->fetched);
+        self::assertSame(22, $sum->notModified);
+        self::assertSame(5, $sum->failed);
+        self::assertSame(3, $sum->throttled);
+        self::assertSame(0, $sum->skippedForBudget);
+        self::assertSame(0, $sum->remaining);
+        self::assertSame(7, $sum->pruned);
+    }
+
+    public function testALaterPassThatLeavesFeedsDueKeepsTheSumPartial(): void
+    {
+        $sum = RefreshReportModel::finished(50, 50, 0, 0, 0, 0, 60, 0)
+            ->plus(RefreshReportModel::finished(50, 44, 0, 0, 0, 6, 16, 0));
+
+        self::assertSame(RefreshReportModel::STATUS_PARTIAL, $sum->status);
+        self::assertSame(6, $sum->skippedForBudget);
+        self::assertSame(16, $sum->remaining);
+    }
+
+    public function testAnAbortedLaterPassMakesTheSumAborted(): void
+    {
+        $sum = RefreshReportModel::finished(50, 50, 0, 0, 0, 0, 60, 0)
+            ->plus(RefreshReportModel::aborted(50, 10, 0, 0, 0, 40));
+
+        self::assertTrue($sum->isAborted());
+        self::assertSame(60, $sum->fetched);
+        self::assertSame(40, $sum->remaining);
+        self::assertSame(RunVerdict::Failed, $sum->runVerdict());
+    }
 }

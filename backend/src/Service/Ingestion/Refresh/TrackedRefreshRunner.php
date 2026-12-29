@@ -37,7 +37,7 @@ final readonly class TrackedRefreshRunner
             return new TrackedRefreshReportModel($report, $progress);
         }
 
-        $advanced = $progress->advancedBy($this->computeHandled($report), $report->remaining);
+        $advanced = $progress->advancedBy($report->handled(), $report->remaining);
 
         if (0 === $report->remaining || $report->isAborted()) {
             $this->runs->forget($request);
@@ -48,14 +48,5 @@ final readonly class TrackedRefreshRunner
         $this->runs->save($request, $advanced);
 
         return new TrackedRefreshReportModel($report, $advanced);
-    }
-
-    /**
-     * Every outcome that ends a feed's turn: a 304, a failure and a 429 leave `remaining` too. Feeds the budget
-     * deferred are absent on purpose, since `remaining` still counts them.
-     */
-    private function computeHandled(RefreshReportModel $report): int
-    {
-        return $report->fetched + $report->notModified + $report->failed + $report->throttled;
     }
 }
