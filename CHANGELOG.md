@@ -10,6 +10,17 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.6] - 2026-12-29
+
+## What's Changed
+* fix(#3337): a summary covers the whole article, not mainly its opening by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3338
+* feat(#3339): the rules page as collapsed cards per kind by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3340
+* feat(#3341): the tick runs further refresh passes while feeds stay due by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3343
+* Warn admins about stuck background tasks by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3344
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.5...v1.18.6
+
 ## [v1.18.5] - 2026-12-28
 
 ## What's Changed
