@@ -108,12 +108,12 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         );
     }
 
-    private function rss(string $title, string $guid): string
+    private function rss(string $title, string $guid, string $link = 'https://example.com/p'): string
     {
         return /** @lang TEXT */ <<<XML
             <?xml version="1.0" encoding="UTF-8"?>
             <rss version="2.0"><channel><title>{$title}</title>
-            <item><title>Post</title><link>https://example.com/p</link><guid>{$guid}</guid></item>
+            <item><title>Post</title><link>{$link}</link><guid>{$guid}</guid></item>
             </channel></rss>
             XML;
     }
@@ -289,6 +289,42 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
             ['13:00:00', '13:00:00', '13:01:00', '13:01:00'],
             array_map(fn (Feed $feed): ?string => $this->readNextFetchTime($feed), $held),
         );
+    }
+
+    public function testEveryFeedOfAHostWithAQuotaGetsItsTurn(): void
+    {
+        $urls = array_map(
+            static fn (int $number): string => 'https://rationing.example.com/' . $number,
+            range(1, 6),
+        );
+        foreach ($urls as $url) {
+            $this->dueFeed($url)->recordSuccessfulFetch($this->clock->now()->modify('-5 minutes'), 5);
+        }
+        $this->entityManager->flush();
+        $answeredUrls = [];
+        $http = RoutedHttpClient::answering(
+            function (string $method, string $url) use (&$answeredUrls): MockResponse {
+                $now = $this->clock->now()->getTimestamp();
+                $window = intdiv($now, 600);
+                if (\count($answeredUrls[$window] ?? []) === 2) {
+                    return new MockResponse('', [
+                        'http_code' => Response::HTTP_TOO_MANY_REQUESTS,
+                        'response_headers' => ['Retry-After' => (string) (600 - $now % 600)],
+                    ]);
+                }
+                $answeredUrls[$window][] = $url;
+
+                return new MockResponse($this->rss('Busy', $url . '#' . $now, $url . '/' . $now));
+            },
+        );
+        $runner = $this->runner($this->concurrentFetcher($http->client(), hostConcurrency: 1));
+
+        for ($minute = 0; $minute < 30; ++$minute) {
+            $runner->run(RefreshRequestModel::allDue(300));
+            $this->clock->sleep(60);
+        }
+
+        self::assertSame(array_chunk($urls, 2), array_values($answeredUrls));
     }
 
     public function testAThrottledRedirectTargetDoesNotHoldBackTheFeedsOwnHost(): void
