@@ -40,6 +40,7 @@ src/Service/Operations/Logging/Loki/LokiPushHandler.php
 	tests/Service/Curation/Trending/ReaderWindowsTest.php
 	tests/Service/Library/ListCache/ListCacheStoresTest.php
 	tests/Service/Library/Subscription/SubscriptionEditorTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
 	tests/Service/Library/Tag/TagStructureLockTest.php
 	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
 	tests/Service/Operations/Worker/RefreshProfileImagesTest.php
