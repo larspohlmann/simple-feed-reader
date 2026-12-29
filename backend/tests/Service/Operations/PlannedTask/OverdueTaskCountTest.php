@@ -133,6 +133,30 @@ final class OverdueTaskCountTest extends TestCase
         self::assertSame(4, $this->countOverdue());
     }
 
+    public function testATickOnlyTaskIsNotCountedOnceTheWorkerRunsTheOthers(): void
+    {
+        $this->record($this->keptUp(PlannedTask::MaintenanceTick, '-2 hours'));
+        $this->record($this->keptUp(PlannedTask::Refresh, '-10 seconds', PlannedTaskDriver::Scheduler));
+
+        self::assertSame(0, $this->countOverdue());
+    }
+
+    public function testAWorkerOnlyTaskIsNotCountedOnceTheTickRunsTheOthers(): void
+    {
+        $this->record($this->keptUp(PlannedTask::EntryCleanup, '-2 hours', PlannedTaskDriver::Scheduler));
+        $this->record($this->keptUp(PlannedTask::Refresh, '-10 seconds'));
+
+        self::assertSame(0, $this->countOverdue());
+    }
+
+    public function testALongOutageKeepsItsFullCount(): void
+    {
+        $this->record($this->keptUp(PlannedTask::Refresh, '-25 hours'));
+        $this->record($this->keptUp(PlannedTask::MaintenanceTick, '-25 hours'));
+
+        self::assertSame(2, $this->countOverdue());
+    }
+
     private function countOverdue(): int
     {
         $runs = $this->runs;

@@ -6,6 +6,7 @@ namespace App\Service\Operations\PlannedTask;
 
 use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
 
@@ -40,15 +41,23 @@ final readonly class OverdueTaskCount
     {
         $runs = $this->runs->findAllByTask();
         $now = $this->clock->now();
+        $newestDriver = $this->expectations->findNewestDriver($runs);
         $overdueTasks = [];
         foreach ($runs as $run) {
             $task = $run->getTask();
-            if ($this->isOverdue($run, $now) && !$this->expectations->isSoleDriverSilent($task, $runs, $now)) {
+            if ($this->isOverdue($run, $now) && $this->isRunBy($task, $newestDriver)) {
                 $overdueTasks[] = $task;
             }
         }
 
         return $overdueTasks;
+    }
+
+    private function isRunBy(PlannedTask $task, ?PlannedTaskDriver $driver): bool
+    {
+        $soleDriver = $task->soleDriver();
+
+        return $soleDriver === null || $soleDriver === $driver;
     }
 
     private function isOverdue(PlannedTaskRun $run, \DateTimeImmutable $now): bool

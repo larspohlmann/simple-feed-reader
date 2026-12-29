@@ -16,6 +16,8 @@ use App\Service\Operations\Queue\QueueDepthList\QueueDepthListInterface;
 
 final readonly class PlannedTaskOverview
 {
+    private const string DRIVER_SILENCE = '-24 hours';
+
     public function __construct(
         private PlannedTaskRunsInterface $runs,
         private QueueDepthListInterface $queueDepths,
@@ -32,7 +34,7 @@ final readonly class PlannedTaskOverview
         $runs = $this->runs->findAllByTask();
         $now = $this->clock->now();
         $depths = $this->queueDepths->all();
-        $newestDriver = $this->findNewestDriver($runs);
+        $newestDriver = $this->expectations->findNewestDriver($runs);
         $recordingBegan = $this->findRecordingBegan($runs);
         $inactiveTasks = $this->activity->findInactiveTasks();
         $models = [];
@@ -142,7 +144,24 @@ final readonly class PlannedTaskOverview
      */
     private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now, array $backlogs): bool
     {
-        return !$this->hasWaitingWork($backlogs) && $this->expectations->isSoleDriverSilent($task, $runs, $now);
+        return !$this->hasWaitingWork($backlogs) && $this->isSoleDriverSilent($task, $runs, $now);
+    }
+
+    /** @param array<string, PlannedTaskRun> $runs */
+    private function isSoleDriverSilent(PlannedTask $task, array $runs, \DateTimeImmutable $now): bool
+    {
+        $soleDriver = $task->soleDriver();
+        if ($soleDriver === null) {
+            return false;
+        }
+        $since = $now->modify(self::DRIVER_SILENCE);
+        foreach ($runs as $run) {
+            if ($run->getDriver() === $soleDriver && ($run->getLastAttemptAt() ?? $since) > $since) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @param list<QueueDepthModel> $backlogs */
@@ -155,22 +174,6 @@ final readonly class PlannedTaskOverview
         }
 
         return false;
-    }
-
-    /** @param array<string, PlannedTaskRun> $runs */
-    private function findNewestDriver(array $runs): ?PlannedTaskDriver
-    {
-        $newest = null;
-        $newestAt = null;
-        foreach ($runs as $run) {
-            $attemptAt = $run->getLastAttemptAt();
-            if ($attemptAt !== null && ($newestAt === null || $attemptAt > $newestAt)) {
-                $newest = $run->getDriver();
-                $newestAt = $attemptAt;
-            }
-        }
-
-        return $newest;
     }
 
     /** @param array<string, PlannedTaskRun> $runs */

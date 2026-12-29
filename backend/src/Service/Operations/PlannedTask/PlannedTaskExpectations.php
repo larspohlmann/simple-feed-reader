@@ -10,7 +10,6 @@ use App\Enum\PlannedTaskDriver;
 
 final readonly class PlannedTaskExpectations
 {
-    private const string DRIVER_SILENCE = '-24 hours';
     private const int LATE_FACTOR = 2;
     private const int LATE_SLACK_SECONDS = 300;
 
@@ -33,19 +32,18 @@ final readonly class PlannedTaskExpectations
     }
 
     /** @param array<string, PlannedTaskRun> $runs */
-    public function isSoleDriverSilent(PlannedTask $task, array $runs, \DateTimeImmutable $now): bool
+    public function findNewestDriver(array $runs): ?PlannedTaskDriver
     {
-        $soleDriver = $task->soleDriver();
-        if ($soleDriver === null) {
-            return false;
-        }
-        $since = $now->modify(self::DRIVER_SILENCE);
+        $newest = null;
+        $newestAt = null;
         foreach ($runs as $run) {
-            if ($run->getDriver() === $soleDriver && ($run->getLastAttemptAt() ?? $since) > $since) {
-                return false;
+            $attemptAt = $run->getLastAttemptAt();
+            if ($attemptAt !== null && ($newestAt === null || $attemptAt > $newestAt)) {
+                $newest = $run->getDriver();
+                $newestAt = $attemptAt;
             }
         }
 
-        return true;
+        return $newest;
     }
 }

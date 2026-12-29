@@ -30,9 +30,10 @@ It is a bearer-token JSON request like any other, so a native client can use it.
 It reads the task runs (at most 27 rows), and the "is this feature in use" checks the tick already runs only when a run
 is overdue. It reads no queue depth, so it needs no cache.
 
-The rules for the expected interval, the late limit and a silent sole driver live in `PlannedTaskOverview` today. They
-move to one service that the overview and the new count share; the overview's results do not change. A task only one driver runs is judged
-without its queue, so on an install that dropped the worker, waiting failed messages show on the Tasks page only.
+The rules for the expected interval, the late limit and the newest driver live in `PlannedTaskOverview` today. They move
+to one service that the overview and the new count share; the overview's results do not change. A task only one driver
+runs counts only while that driver is the newest one, so an install that changed drivers does not warn about the old
+driver's tasks. Failed messages waiting after the worker is gone show on the Tasks page only.
 
 ## Client
 
