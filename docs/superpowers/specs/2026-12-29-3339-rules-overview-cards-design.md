@@ -69,6 +69,13 @@ A card is closed when the page opens, with few rules as with many. Open or close
 no info line. Then one row per rule; then a last row with one outline `sm` button, named as in the table. The whole
 head toggles the card.
 
+**The open label card groups its rows by label.** Each label has a sub-head: its `chip` pill, a link to the labelled
+view, then the number of its rules in `--fs-sm` `--text-secondary`. The sub-head is a band in `--surface-0` with a
+hairline above, inset like the rows. Labels stand in name order by the page's collator; inside one the rules keep the
+chosen order. One label alone has its sub-head too. Rules whose label is not known, not loaded yet or gone, come last
+under no pill, set off by an empty band; until the labels arrive the card is a plain list. Sub-heads do not collapse. A
+group is a `role="group"` named by its label, its sub-head an `h4`. The closed card's pills stay in rule order.
+
 **A card opens by itself** when a rule is saved into it, new or changed, and while a search matches inside it.
 
 ## A rule's row
@@ -80,8 +87,8 @@ the digest switch of today, while the digest is on; the outline `sm` "Edit" butt
   favicon before each, the full names in the tooltip and for screen readers. More feeds than the names shown end in
   "and 2 more" where today's text says "+2" (`settings.rules.feeds.more`, all four languages). "None of its feeds
   are left" in `--warning` as today.
-- **Note, label rule:** the kind's name ("Words"), the label pill that links to the labelled view as today, then the
-  feeds as above.
+- **Note, label rule:** the kind's name ("Words"), then the feeds as above. The label stands on the group's sub-head,
+  not in the row.
 - **Count:** "215 hidden" links to that rule's muted posts, "147 labelled" to the labelled view, both as today's quiet
   link. Zero reads "Nothing hidden yet" or "Nothing labelled yet", `--text-muted`, no link. A rule still matching shows
   "Matching" and the progress ring as today.
@@ -101,7 +108,8 @@ card names.
 The field filters as the reader types, with no delay: a rule stays when the text is found, case ignored, in its term,
 in the name of one of its chosen feeds, or in its label's name. While the field holds text:
 
-- cards with a match are open and list the matches only, their count and total those of the matches;
+- cards with a match are open and list the matches only, their count and total those of the matches, as do the
+  label groups;
 - cards without one are not shown, nor are the add rows and "Show all muted posts";
 - the found text is marked in the terms (`<app-marked-text>`);
 - with no match at all the page says "No rule matches."
@@ -174,6 +182,7 @@ Lars agreed the sketches. These are not in them, or differ from them, and are mi
 - The label card shows no total. The sketch Lars agreed showed "158 labelled"; the reason is in "A card".
 - A row's feeds end in "and 2 more", not "+2".
 - Search also looks in feed names and label names.
+- The open label card groups its rows by label. Asked for by Lars after the sketches, which show a pill in each row.
 - Open or closed is not remembered between visits.
 
 ## Approaches

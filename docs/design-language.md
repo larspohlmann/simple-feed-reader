@@ -1726,7 +1726,9 @@ A card is a panel (`settings-panel.surface`) around an `<app-disclosure appearan
 and what its rules do: a mute card how much they hide and the first three terms, the label card the first three labels
 they set, both with "and N more"; a rule still matching or left without a feed is said there too. The head is one
 native toggle and holds nothing clickable. Open, it lists one row per rule and an add button, which is gone while a
-search is on. A count in a row is the quiet link of `theme/_quiet-link.scss`; the row goes to one line by its own
+search is on. The open label card groups its rows under one sub-head per label, in name order: an `h4` band in
+`--surface-0` with the label's `chip` pill as a link and the number of its rules, naming the `role="group"` around it; no
+row shows a pill, and rules without a known label come last under an empty band. A count in a row is the quiet link of `theme/_quiet-link.scss`; the row goes to one line by its own
 container query, `bp.$container-rule-row-one-line`.
 
 ---
