@@ -520,12 +520,18 @@ describe('RulesSectionComponent', () => {
   });
 
   describe('sorting', () => {
-    it('offers four orders and opens sorted by name, A to Z', () => {
+    it('offers five orders and opens sorted by name, A to Z', () => {
       mount([aRule({ id: 1, term: 'crypto' }), aRule({ id: 2, term: 'Ai' })]);
 
       expect(sortMenu().getAttribute('aria-label')).toBe('Sort');
       expect(sortedBy()).toBe('Name A–Z');
-      expect(sortLabels()).toEqual(['Name A–Z', 'Name Z–A', 'Most matches', 'Fewest matches']);
+      expect(sortLabels()).toEqual([
+        'Newest first',
+        'Name A–Z',
+        'Name Z–A',
+        'Most matches',
+        'Fewest matches',
+      ]);
       expect(terms()).toEqual(['Ai', 'crypto']);
     });
 

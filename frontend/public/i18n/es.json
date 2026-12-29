@@ -350,6 +350,50 @@
         "mute": "Aún no hay reglas para silenciar.",
         "label": "Aún no hay reglas con rótulo."
       },
+      "search": "Buscar reglas",
+      "noMatch": "Ninguna regla coincide.",
+      "add": "Añadir",
+      "start": "Una regla oculta las publicaciones que no quieres ver, o pone un rótulo a las que quieres volver a encontrar. Empieza por una de estas:",
+      "more": {
+        "one": "y 1 más",
+        "other": "y {{count}} más"
+      },
+      "none": {
+        "mute": "Nada oculto todavía",
+        "label": "Nada rotulado todavía"
+      },
+      "noFeedLeft": {
+        "one": "1 regla se quedó sin feeds",
+        "other": "{{count}} reglas se quedaron sin feeds"
+      },
+      "card": {
+        "words": {
+          "title": "Palabras silenciadas",
+          "caption": "Se ocultan las publicaciones que tienen alguna en el título o en el texto.",
+          "add": "Silenciar palabras"
+        },
+        "account": {
+          "title": "Cuentas silenciadas",
+          "caption": "Se ocultan las publicaciones que escribieron estas cuentas.",
+          "add": "Silenciar una cuenta"
+        },
+        "title": {
+          "title": "Títulos silenciados",
+          "caption": "Se ocultan las publicaciones con alguno de estos títulos.",
+          "add": "Silenciar un título"
+        },
+        "category": {
+          "title": "Categorías silenciadas",
+          "caption": "Se ocultan las publicaciones que el feed puso en alguna de ellas.",
+          "add": "Silenciar una categoría"
+        },
+        "label": {
+          "title": "Rótulos automáticos",
+          "caption": "Las publicaciones que coinciden reciben el rótulo en cuanto llegan.",
+          "add": "Rotular publicaciones",
+          "example": "p. ej. todo sobre Harry Potter"
+        }
+      },
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
@@ -368,6 +412,7 @@
       },
       "sort": {
         "label": "Ordenar",
+        "newest": "Más recientes primero",
         "nameAscending": "Nombre A–Z",
         "nameDescending": "Nombre Z–A",
         "matchesDescending": "Más coincidencias",
@@ -397,6 +442,7 @@
         "choice": "Dónde se aplica la regla",
         "all": "Todos los feeds",
         "only": "Solo estos feeds",
+        "onlyIn": "Solo en",
         "filter": "Filtrar feeds",
         "remove": "Quitar {{name}}",
         "noMatch": "Ningún feed coincide.",

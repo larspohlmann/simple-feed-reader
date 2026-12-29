@@ -350,6 +350,50 @@
         "mute": "Aucune règle de masquage pour l'instant.",
         "label": "Aucune règle avec libellé pour l'instant."
       },
+      "search": "Rechercher dans les règles",
+      "noMatch": "Aucune règle ne correspond.",
+      "add": "Ajouter",
+      "start": "Une règle masque les publications que vous ne voulez pas voir, ou ajoute un libellé à celles que vous voulez retrouver. Commencez par l'une de celles-ci :",
+      "more": {
+        "one": "et 1 de plus",
+        "other": "et {{count}} de plus"
+      },
+      "none": {
+        "mute": "Rien de masqué pour l'instant",
+        "label": "Aucun libellé ajouté pour l'instant"
+      },
+      "noFeedLeft": {
+        "one": "1 règle n'a plus de flux",
+        "other": "{{count}} règles n'ont plus de flux"
+      },
+      "card": {
+        "words": {
+          "title": "Mots masqués",
+          "caption": "Les publications qui en contiennent un dans le titre ou le texte sont masquées.",
+          "add": "Masquer des mots"
+        },
+        "account": {
+          "title": "Comptes masqués",
+          "caption": "Les publications écrites par ces comptes sont masquées.",
+          "add": "Masquer un compte"
+        },
+        "title": {
+          "title": "Titres masqués",
+          "caption": "Les publications qui portent l'un de ces titres sont masquées.",
+          "add": "Masquer un titre"
+        },
+        "category": {
+          "title": "Catégories masquées",
+          "caption": "Les publications que le flux a classées dans l'une d'elles sont masquées.",
+          "add": "Masquer une catégorie"
+        },
+        "label": {
+          "title": "Libellés automatiques",
+          "caption": "Les publications correspondantes reçoivent le libellé dès leur arrivée.",
+          "add": "Ajouter un libellé aux publications",
+          "example": "par ex. tout sur Harry Potter"
+        }
+      },
       "kind": {
         "words": "Mots",
         "account": "Compte",
@@ -368,6 +412,7 @@
       },
       "sort": {
         "label": "Trier",
+        "newest": "Plus récentes d'abord",
         "nameAscending": "Nom A–Z",
         "nameDescending": "Nom Z–A",
         "matchesDescending": "Plus de correspondances",
@@ -397,6 +442,7 @@
         "choice": "Où la règle s'applique",
         "all": "Tous les flux",
         "only": "Seulement ces flux",
+        "onlyIn": "Seulement dans",
         "filter": "Filtrer les flux",
         "remove": "Retirer {{name}}",
         "noMatch": "Aucun flux ne correspond.",

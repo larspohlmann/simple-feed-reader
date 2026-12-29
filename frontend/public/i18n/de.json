@@ -350,6 +350,50 @@
         "mute": "Noch keine Regeln zum Stummschalten.",
         "label": "Noch keine Regeln mit Label."
       },
+      "search": "Regeln durchsuchen",
+      "noMatch": "Keine Regel passt.",
+      "add": "Hinzufügen",
+      "start": "Eine Regel blendet Beiträge aus, die du nicht sehen willst, oder gibt Beiträgen, die du wiederfinden willst, ein Label. Fang mit einer davon an:",
+      "more": {
+        "one": "und 1 mehr",
+        "other": "und {{count}} mehr"
+      },
+      "none": {
+        "mute": "Noch nichts ausgeblendet",
+        "label": "Noch nichts mit Label"
+      },
+      "noFeedLeft": {
+        "one": "1 Regel hat keinen Feed mehr",
+        "other": "{{count}} Regeln haben keinen Feed mehr"
+      },
+      "card": {
+        "words": {
+          "title": "Stummgeschaltete Wörter",
+          "caption": "Beiträge, die eines davon im Titel oder im Text enthalten, werden ausgeblendet.",
+          "add": "Wörter stummschalten"
+        },
+        "account": {
+          "title": "Stummgeschaltete Accounts",
+          "caption": "Beiträge, die diese Accounts geschrieben haben, werden ausgeblendet.",
+          "add": "Account stummschalten"
+        },
+        "title": {
+          "title": "Stummgeschaltete Titel",
+          "caption": "Beiträge mit einem dieser Titel werden ausgeblendet.",
+          "add": "Titel stummschalten"
+        },
+        "category": {
+          "title": "Stummgeschaltete Kategorien",
+          "caption": "Beiträge, die der Feed in eine davon eingeordnet hat, werden ausgeblendet.",
+          "add": "Kategorie stummschalten"
+        },
+        "label": {
+          "title": "Automatisch mit Label versehen",
+          "caption": "Passende Beiträge bekommen das Label, sobald sie eintreffen.",
+          "add": "Beiträge mit Label versehen",
+          "example": "z. B. alles über Harry Potter"
+        }
+      },
       "kind": {
         "words": "Wörter",
         "account": "Account",
@@ -368,6 +412,7 @@
       },
       "sort": {
         "label": "Sortieren",
+        "newest": "Neueste zuerst",
         "nameAscending": "Name A–Z",
         "nameDescending": "Name Z–A",
         "matchesDescending": "Meiste Treffer",
@@ -397,6 +442,7 @@
         "choice": "Wo die Regel gilt",
         "all": "Alle Feeds",
         "only": "Nur diese Feeds",
+        "onlyIn": "Nur in",
         "filter": "Feeds filtern",
         "remove": "{{name}} entfernen",
         "noMatch": "Kein Feed passt.",

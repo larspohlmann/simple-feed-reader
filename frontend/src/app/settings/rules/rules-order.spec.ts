@@ -29,6 +29,21 @@ describe('sortRules', () => {
     expect(names(sorted)).toEqual(['z', 'a', 'b', 'm']);
   });
 
+  it('puts the newest rule first, by id', () => {
+    const rules = [
+      aRule({ id: 1, term: 'b' }),
+      aRule({ id: 3, term: 'c' }),
+      aRule({ id: 2, term: 'a' }),
+    ];
+
+    expect(names(sortRules(rules, 'newest', collator))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('offers the newest first, ahead of the four other orders', () => {
+    expect(RULES_ORDERS[0]).toBe('newest');
+    expect(RULES_ORDERS).toHaveLength(5);
+  });
+
   it('reverses names, and matches with their ties still from A to Z', () => {
     const rules = [rule('b', 3), rule('a', 3), rule('z', 9)];
 
@@ -36,13 +51,16 @@ describe('sortRules', () => {
     expect(names(sortRules(rules, 'matchesAscending', collator))).toEqual(['a', 'b', 'z']);
   });
 
-  it.each(RULES_ORDERS)('orders rules alike in %s by age', (order) => {
-    const older = { ...rule('crypto'), id: 1 };
-    const newer = { ...rule('crypto'), id: 2 };
+  it.each(RULES_ORDERS.filter((order) => order !== 'newest'))(
+    'orders rules alike in %s by age',
+    (order) => {
+      const older = { ...rule('crypto'), id: 1 };
+      const newer = { ...rule('crypto'), id: 2 };
 
-    expect(sortRules([newer, older], order, collator)).toEqual([older, newer]);
-    expect(sortRules([older, newer], order, collator)).toEqual([older, newer]);
-  });
+      expect(sortRules([newer, older], order, collator)).toEqual([older, newer]);
+      expect(sortRules([older, newer], order, collator)).toEqual([older, newer]);
+    },
+  );
 
   it('leaves its input untouched', () => {
     const input = [rule('b'), rule('a')];

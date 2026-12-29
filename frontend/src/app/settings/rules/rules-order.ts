@@ -1,6 +1,7 @@
 import { RuleDto } from './rules-api';
 
 export const RULES_ORDERS = [
+  'newest',
   'nameAscending',
   'nameDescending',
   'matchesDescending',
@@ -19,6 +20,7 @@ export function sortRules<Rule extends RuleDto>(
   const matches = (rule: RuleDto): number => (rule.matching ? 0 : rule.matchCount);
   const byMatches = (left: RuleDto, right: RuleDto): number => matches(left) - matches(right);
   const comparators: Record<RulesOrder, (left: RuleDto, right: RuleDto) => number> = {
+    newest: (left, right) => right.id - left.id,
     nameAscending: byName,
     nameDescending: (left, right) => byName(right, left),
     matchesDescending: (left, right) => byMatches(right, left),
