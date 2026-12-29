@@ -1,5 +1,5 @@
-@use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
+@use '../../../theme/settings-panel';
 
 .g-head {
   @include icon-lead.first-line('> .g-icon', null);
@@ -70,9 +70,6 @@
   display: none;
 }
 
-.panel {
-  @include glass-rim.filled(var(--surface-1));
-
-  border-radius: var(--radius-lg);
-  box-shadow: var(--panel-shadow);
+.panel:not(.bare) {
+  @include settings-panel.surface;
 }

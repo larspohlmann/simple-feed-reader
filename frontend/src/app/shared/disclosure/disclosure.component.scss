@@ -1,5 +1,8 @@
 @use '../../theme/bare-summary';
 @use '../../theme/glass-rim';
+@use '../../theme/icon-lead';
+
+$chevron-half-height: 0.3em;
 
 // The shared chrome for a native <details>/<summary> pair, consolidated from
 // two hand-rolled copies. The debug log's own panel-level layout (margin,
@@ -32,8 +35,8 @@ summary::before {
   content: '';
   width: 0;
   height: 0;
-  border-top: 0.3em solid transparent;
-  border-bottom: 0.3em solid transparent;
+  border-top: $chevron-half-height solid transparent;
+  border-bottom: $chevron-half-height solid transparent;
   border-left: 0.4em solid currentcolor;
   transition: transform var(--spring-duration) var(--spring);
 }
@@ -76,7 +79,8 @@ summary.is-row-lead::before {
 // Drill-in appearance: a full-width Grouped-list row for an advanced section
 // that expands in place. Chevron moves trailing like `is-row`. The pill's
 // border/radius/muted chrome are reset so it reads as a list row, not a button.
-summary.is-drill-in {
+summary.is-drill-in,
+summary.is-card {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -90,12 +94,26 @@ summary.is-drill-in {
   font-weight: inherit;
 }
 
-summary.is-drill-in::before {
+summary.is-drill-in::before,
+summary.is-card::before {
   order: 1;
   margin-left: auto;
 }
 
-summary.is-drill-in:hover {
+summary.is-drill-in:hover,
+summary.is-card:hover {
   border-color: transparent;
   background: var(--surface-1);
+}
+
+// Card appearance: the drill-in row under a summary of several lines. Its first line is set like a group
+// head, so `1lh` is that line's height and the chevron centres in it.
+summary.is-card {
+  align-items: flex-start;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+}
+
+summary.is-card::before {
+  @include icon-lead.centred-on-first-line(2 * $chevron-half-height);
 }

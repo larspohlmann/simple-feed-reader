@@ -60,6 +60,28 @@ class OpenedListenerHostComponent {
 @Component({
   imports: [DisclosureComponent],
   template: `
+    <app-disclosure [label]="'Show fixed prompt'" (toggled)="toggled($event)">
+      <p class="projected">body</p>
+    </app-disclosure>
+  `,
+})
+class ToggledListenerHostComponent {
+  readonly toggled = jest.fn<void, [boolean]>();
+}
+
+@Component({
+  imports: [DisclosureComponent],
+  template: `
+    <app-disclosure [label]="'Muted words'" appearance="card">
+      <p class="projected">body</p>
+    </app-disclosure>
+  `,
+})
+class CardAppearanceHostComponent {}
+
+@Component({
+  imports: [DisclosureComponent],
+  template: `
     <app-disclosure [label]="'Show fixed prompt'" [startOpen]="startOpen">
       <p class="projected">body</p>
     </app-disclosure>
@@ -111,6 +133,33 @@ describe('DisclosureComponent', () => {
     const fixture = TestBed.createComponent(OpenedListenerHostComponent);
     fixture.detectChanges();
     return { el: fixture.nativeElement as HTMLElement, fixture, host: fixture.componentInstance };
+  }
+
+  async function renderWithToggledListener() {
+    await TestBed.configureTestingModule({
+      imports: [ToggledListenerHostComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ToggledListenerHostComponent);
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, fixture, host: fixture.componentInstance };
+  }
+
+  async function renderCardAppearance() {
+    await TestBed.configureTestingModule({
+      imports: [CardAppearanceHostComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CardAppearanceHostComponent);
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, fixture };
+  }
+
+  async function clickAndAwaitToggle(element: HTMLElement): Promise<void> {
+    const details = element.querySelector('details') as HTMLDetailsElement;
+    const fired = new Promise((resolve) =>
+      details.addEventListener('toggle', resolve, { once: true }),
+    );
+    (element.querySelector('summary') as HTMLElement).click();
+    await fired;
   }
 
   async function renderStartOpen() {
@@ -218,6 +267,24 @@ describe('DisclosureComponent', () => {
     details.dispatchEvent(new Event('toggle'));
 
     expect(host.openedCount).toBe(1);
+  });
+
+  it('reports each toggle with its new state', async () => {
+    const { el, host } = await renderWithToggledListener();
+
+    await clickAndAwaitToggle(el);
+    expect(host.toggled.mock.calls).toEqual([[true]]);
+
+    await clickAndAwaitToggle(el);
+    expect(host.toggled.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('applies the card appearance class when appearance is "card"', async () => {
+    const { el } = await renderCardAppearance();
+    const summary = el.querySelector('summary') as HTMLElement;
+
+    expect(summary.classList.contains('is-card')).toBe(true);
+    expect(summary.classList.contains('is-drill-in')).toBe(false);
   });
 
   it('starts open when startOpen is true', async () => {

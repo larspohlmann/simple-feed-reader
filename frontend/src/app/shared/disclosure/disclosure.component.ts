@@ -18,7 +18,9 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
  * *leading*, so it reads as an expand affordance in front of the row's own
  * content and actions; `'drill-in'` is a full-width Grouped-list row with the
  * heading (and optional description) on the left and a trailing chevron, for an
- * advanced section that expands in place (see the Expert-settings panel).
+ * advanced section that expands in place (see the Expert-settings panel);
+ * `'card'` is that row for a summary of several lines, under a first line set
+ * like a group head, with the chevron on that line.
  */
 @Component({
   selector: 'app-disclosure',
@@ -28,11 +30,11 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 })
 export class DisclosureComponent {
   readonly label = input<string>('');
-  readonly appearance = input<'pill' | 'row' | 'row-lead' | 'drill-in'>('pill');
+  readonly appearance = input<'pill' | 'row' | 'row-lead' | 'drill-in' | 'card'>('pill');
 
   /**
-   * One-way: the caller's own state decides whether `<details>` starts open,
-   * this component never reports its open state back. Bound as `[open]` on
+   * One-way: the caller's own state decides whether `<details>` starts open; a
+   * caller that keeps that state listens to `toggled`. Bound as `[open]` on
    * the native element, so Angular only ever *writes* it when the bound
    * expression's value changes -- a reader who closes (or opens) the
    * `<details>` by hand is not fought back on the next unrelated change
@@ -48,7 +50,11 @@ export class DisclosureComponent {
    */
   readonly opened = output<void>();
 
+  /** Every toggle with the new open state, one written by `startOpen` included. */
+  readonly toggled = output<boolean>();
+
   onToggle(details: HTMLDetailsElement): void {
+    this.toggled.emit(details.open);
     if (details.open) this.opened.emit();
   }
 }

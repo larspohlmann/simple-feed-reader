@@ -1321,9 +1321,10 @@ ARIA reimplementation — `<details>` already gives all three for free.
 | Input / output | Type | Default |
 |---|---|---|
 | `label` | `string` | `''` — an already-translated summary line |
-| `appearance` | `'pill' \| 'row' \| 'drill-in'` | `'pill'` |
+| `appearance` | `'pill' \| 'row' \| 'drill-in' \| 'card'` | `'pill'` |
 | `startOpen` | `boolean` | `false` — one-way; the caller's state decides the initial open state |
 | `opened` | `output<void>` | — fires when the body is revealed, and only then |
+| `toggled` | `output<boolean>` | — fires on every toggle with the new open state, also one `startOpen` wrote |
 
 ```html
 <app-disclosure [label]="'Show the fixed prompt' | transloco">
@@ -1348,7 +1349,9 @@ button. `row` is a flat, full-width list row for one disclosure per list item.
 sits on the left, a trailing chevron rotates when the `<details>` opens. It
 reuses the same `startOpen`/`opened`/`label`/`[summary]` API. Use `drill-in`
 for an advanced or Expert section that expands in place inside a settings
-group.
+group. `card` (#3339) is the `drill-in` row for a summary of several lines: its
+first line is set like a group head (`--fs-lg`, `--lh-tight`), the chevron stands
+on that line, and the further lines set their own type.
 
 **A counter in the summary.** Settings › Email digest lists its sources as `drill-in`
 disclosures in one group: a `sm` icon, the title at weight 600, then "3 of 13" in
@@ -1590,10 +1593,13 @@ disclosures.
 | `title` | `string` | `''` |
 | `caption` | `string` | `''` — omits the caption line when empty |
 | `headless` | `boolean` | `false` — omits the whole header |
+| `bare` | `boolean` | `false` — draws no surface around the content |
 
 A `headless` group omits the whole header: the panel then continues the titled group above it
 (Settings › Offline, Settings › AI and Settings › Email digest put their explanation in a headless group below their controls).
 A titled group always renders its header, even while its translated title is still empty.
+A `bare` group (#3339) keeps the header and draws no surface, rim, radius or shadow around its content, which brings
+panels of its own; such a panel takes `settings-panel.surface` (`theme/_settings-panel.scss`), the group's own.
 
 ```html
 <app-settings-group

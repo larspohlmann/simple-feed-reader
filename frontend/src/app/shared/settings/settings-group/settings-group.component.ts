@@ -13,7 +13,8 @@ import { IconComponent } from '../../icon/icon.component';
  * translation keys. `icon` is a Material Symbol name rendered through
  * `<app-icon>`. `caption` is optional: the caption element is omitted when it
  * is empty. A `headless` group omits the whole header (a panel that
- * continues the titled group above it).
+ * continues the titled group above it). A `bare` group keeps the header and
+ * draws no surface, for content that brings panels of its own.
  *
  * A `[groupActions]` slot in the header takes one trailing element -- a "New"
  * button, a filter group. Angular's content projection only matches a *direct*
@@ -36,4 +37,5 @@ export class SettingsGroupComponent {
   readonly title = input<string>('');
   readonly caption = input<string>('');
   readonly headless = input(false, { transform: booleanAttribute });
+  readonly bare = input(false);
 }
