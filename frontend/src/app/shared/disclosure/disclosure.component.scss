@@ -105,10 +105,8 @@ summary.is-drill-in:hover {
   background: var(--surface-1);
 }
 
-// Card appearance: the drill-in row under a summary of several lines. Its first line is set like a group
-// head, so `1lh` is that line's height and the chevron centres in it. The chevron takes no width, so the
-// further lines run on under it; the first line keeps clear of it itself. The top inset clears the icon
-// tile that leads the head, which is taller than its line.
+// Card appearance: the drill-in row under a summary of several lines. The chevron stands on the first line
+// and takes no width, so that line has to keep clear of it itself.
 summary.is-card {
   position: relative;
   align-items: flex-start;
@@ -126,8 +124,7 @@ details[open] > summary.is-card {
 }
 
 summary.is-card::before {
-  @include icon-lead.centred-on-first-line(2 * $chevron-half-height);
-
   position: absolute;
   inset-inline-end: var(--panel-inset-x);
+  margin-top: calc(-1 * #{icon-lead.line-offset(2 * $chevron-half-height)});
 }

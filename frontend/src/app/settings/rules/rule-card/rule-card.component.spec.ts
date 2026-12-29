@@ -3,12 +3,13 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { toggleByHand } from '../../../../testing/disclosure-testing';
+import { spokenText } from '../../../../testing/dom-text-testing';
 import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
 import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
-import { Problem } from '../../../core/problem';
 import { LabelTally } from '../../../reader/labels/labels.models';
 import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
@@ -28,7 +29,6 @@ describe('RuleCardComponent', () => {
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>(FEEDS),
     resolved: signal(true),
-    error: signal<Problem | null>(null),
   };
 
   function mount(
@@ -75,19 +75,7 @@ describe('RuleCardComponent', () => {
     return (find(testId)?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
-  function spokenInfo(): string {
-    const info = root().querySelector('summary .info')!.cloneNode(true) as HTMLElement;
-    info.querySelectorAll('[aria-hidden="true"]').forEach((part) => part.remove());
-    return (info.textContent ?? '').replace(/\s+/g, ' ').trim();
-  }
-
-  async function clickHeadAndAwaitToggle(): Promise<void> {
-    const toggle = new Promise((resolve) =>
-      root().querySelector('details')!.addEventListener('toggle', resolve, { once: true }),
-    );
-    root().querySelector<HTMLElement>('summary')!.click();
-    await toggle;
-  }
+  const spokenInfo = (): string => spokenText(root().querySelector('summary .info'));
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -311,10 +299,10 @@ describe('RuleCardComponent', () => {
   it('reports a toggle by hand', async () => {
     mount('words', [aRule()]);
 
-    await clickHeadAndAwaitToggle();
+    await toggleByHand(root().querySelector('details')!);
     expect(toggled.mock.calls).toEqual([[true]]);
 
-    await clickHeadAndAwaitToggle();
+    await toggleByHand(root().querySelector('details')!);
     expect(toggled.mock.calls).toEqual([[true], [false]]);
   });
 

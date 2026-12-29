@@ -82,7 +82,7 @@
           [key]="card.key"
           [rules]="card.rules"
           [open]="card.open"
-          [marked]="card.marked"
+          [marked]="appliedSearch()"
           (toggled)="followToggle(card.key, $event)"
           (edit)="openDialog({ rule: $event })"
           (add)="openDialog({ rule: null, preset: presetOf(card.key) })"

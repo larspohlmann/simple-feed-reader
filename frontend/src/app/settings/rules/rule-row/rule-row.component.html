@@ -10,12 +10,7 @@
       @if (action.type === 'label') {
         <span data-testid="rule-kind">{{ 'settings.rules.kind.' + rule().kind | transloco }}</span>
         @if (label(); as label) {
-          <a
-            appPill="chip"
-            data-testid="rule-result"
-            routerLink="/"
-            [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
-          >
+          <a appPill="chip" data-testid="rule-result" routerLink="/" [queryParams]="labelledView()">
             <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
             <span class="pill-label">{{ label.name }}</span>
           </a>
@@ -23,24 +18,24 @@
       }
       @if (showsFeeds()) {
         @let onlyIn = 'settings.rules.feeds.onlyIn' | transloco;
-        @let named = feedLines.pickNamed(rule());
         @let fullNames = feedLines.format(rule());
         <span
           data-testid="rule-feeds"
-          [attr.title]="
-            fullNames === feedLines.formatShort(rule()) ? null : onlyIn + ' ' + fullNames
-          "
+          [attr.title]="shortensAName() ? onlyIn + ' ' + fullNames : null"
         >
           <span aria-hidden="true">
             {{ onlyIn }}
-            @for (feed of named.feeds; track feed.id) {
+            @for (feed of namedFeeds().feeds; track feed.id) {
               &ngsp;<span class="feed"
                 ><app-favicon [url]="feed.faviconUrl" />{{ shortFeedName(feed.title)
                 }}{{ $last ? '' : ',' }}</span
               >
             }
-            @if (named.more > 0) {
-              {{ pluralKey('settings.rules.more', named.more) | transloco: { count: named.more } }}
+            @if (namedFeeds().more > 0) {
+              {{
+                pluralKey('settings.rules.more', namedFeeds().more)
+                  | transloco: { count: namedFeeds().more }
+              }}
             }
           </span>
           <span class="sr-only">{{ onlyIn }} {{ fullNames }}</span>
@@ -65,22 +60,13 @@
       }}</span>
     } @else {
       @let countText = 'settings.rules.count.' + action.type | transloco: { count: matchCount() };
-      @if (action.type === 'label') {
-        <a
-          class="quiet-link"
-          data-testid="rule-count"
-          routerLink="/"
-          [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
-          >{{ countText }}</a
-        >
-      } @else {
-        <a
-          class="quiet-link"
-          data-testid="rule-count"
-          [routerLink]="['/settings/rules/muted', id]"
-          >{{ countText }}</a
-        >
-      }
+      <a
+        class="quiet-link"
+        data-testid="rule-count"
+        [routerLink]="labelledView() === null ? ['/settings/rules/muted', id] : '/'"
+        [queryParams]="labelledView()"
+        >{{ countText }}</a
+      >
     }
   </span>
 

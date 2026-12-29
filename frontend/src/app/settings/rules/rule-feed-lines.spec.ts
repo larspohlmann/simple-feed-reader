@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { Problem } from '../../core/problem';
 import { SubscriptionDto } from '../../reader/models';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
@@ -20,7 +19,6 @@ describe('RuleFeedLines', () => {
     const subscriptions = {
       subscriptions: signal<SubscriptionDto[]>(FEEDS),
       resolved: signal(true),
-      error: signal<Problem | null>(null),
     };
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],

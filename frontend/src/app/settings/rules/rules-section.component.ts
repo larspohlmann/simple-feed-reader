@@ -109,7 +109,7 @@ export class RulesSectionComponent implements OnInit {
   protected readonly searchText = signal('');
   protected readonly showsBar = computed(() => this.rules().length > MAX_RULES_WITHOUT_BAR);
   /** Without the bar nothing could clear a search, so none applies. */
-  private readonly appliedSearch = computed(() =>
+  protected readonly appliedSearch = computed(() =>
     this.showsBar() ? this.searchText().trim() : '',
   );
   protected readonly searching = computed(() => this.appliedSearch() !== '');
@@ -123,7 +123,6 @@ export class RulesSectionComponent implements OnInit {
     const sorted = sortRules(this.listedRules(), this.order(), this.feedLines.collator());
     return groupIntoCards(sorted).map((card) => ({
       ...card,
-      marked: this.appliedSearch(),
       open: searching || this.openCards().has(card.key),
       /** Its own while searching: a card closed by hand during a search must not stay closed after it. */
       identity: `${card.key}${searching ? '-found' : ''}`,

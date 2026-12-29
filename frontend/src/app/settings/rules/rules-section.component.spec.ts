@@ -7,6 +7,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
+import { toggleByHand } from '../../../testing/disclosure-testing';
+import { spokenText, textWithout } from '../../../testing/dom-text-testing';
 import { heldLabels } from '../../../testing/label-testing';
 import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -16,7 +18,6 @@ import {
 } from '../../../testing/trending-count-testing';
 import { API_BASE_URL } from '../../core/api';
 import { LanguageService } from '../../core/i18n/language.service';
-import { Problem } from '../../core/problem';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
@@ -51,7 +52,6 @@ describe('RulesSectionComponent', () => {
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>([]),
     resolved: signal(true),
-    error: signal<Problem | null>(null),
     loadIfStale: jest.fn(),
     load: jest.fn(),
   };
@@ -105,22 +105,10 @@ describe('RulesSectionComponent', () => {
   const terms = (within = root()): string[] =>
     rows(within).map((row) => textOf(find('rule-term', row)));
 
-  function textWithout(element: Element | null, selector: string): string {
-    const clone = element?.cloneNode(true) as HTMLElement | undefined;
-    clone?.querySelectorAll(selector).forEach((part) => part.remove());
-    return (clone?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  }
   const textOf = (element: Element | null): string => textWithout(element, '.sr-only');
-  const spokenText = (element: Element | null): string =>
-    textWithout(element, '[aria-hidden="true"]');
 
-  /** Clicks a card's head and waits for the browser to report it, which it does in a later task. */
   async function toggle(key: RuleCardKey): Promise<void> {
-    const reported = new Promise((resolve) =>
-      detailsOf(key).addEventListener('toggle', resolve, { once: true }),
-    );
-    detailsOf(key).querySelector('summary')!.click();
-    await reported;
+    await toggleByHand(detailsOf(key));
     fixture.detectChanges();
   }
 
@@ -191,7 +179,6 @@ describe('RulesSectionComponent', () => {
     dialog.open.mockImplementation(() => ({ closed: (dialogClosed = new Subject()) }));
     subscriptions.subscriptions.set(FEEDS);
     subscriptions.resolved.set(true);
-    subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
     digest.digestOn.set(true);
   });
@@ -496,7 +483,7 @@ describe('RulesSectionComponent', () => {
       expect(cardOf('title')).toBe(card);
     });
 
-    it('stops filtering when the rules drop to five, and filters again with a sixth', async () => {
+    it('stops filtering when the rules drop to five, and starts afresh with a sixth', async () => {
       mount(SIX);
       await search('term 1');
       expect(terms()).toEqual(['term 1']);
@@ -536,6 +523,17 @@ describe('RulesSectionComponent', () => {
 
       expect(searchField().value).toBe('term 1');
       expect(terms()).toEqual(['term 1b']);
+    });
+
+    it('stays while a rule is removed', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await search('t');
+      editButtonOf('term 1').click();
+      closeDialog({ type: 'removed', ruleId: 1 });
+
+      expect(searchField().value).toBe('t');
+      expect(terms()).not.toContain('term 1');
+      expect(openKeys()).toEqual(['words', 'title']);
     });
   });
 

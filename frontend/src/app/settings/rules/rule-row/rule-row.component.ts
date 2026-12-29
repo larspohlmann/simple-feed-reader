@@ -55,7 +55,6 @@ export class RuleRowComponent {
   protected readonly digestOn = inject(DigestAvailabilityService).digestOn;
 
   protected readonly pluralKey = pluralKey;
-  protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly shortFeedName = shortFeedName;
 
   /** Null for a mute rule, until the labels have loaded, and for a label that is gone. */
@@ -63,14 +62,21 @@ export class RuleRowComponent {
     const action = this.rule().action;
     return action.type === 'label' ? this.labels.byId(action.labelId) : null;
   });
+  /** Where the pill and the count of a label rule lead; null for a mute rule. */
+  protected readonly labelledView = computed(() => {
+    const action = this.rule().action;
+    return action.type === 'label'
+      ? selectionQueryParams({ view: 'labeled', label: action.labelId })
+      : null;
+  });
   protected readonly matchCount = computed(() =>
     formatInteger(this.rule().matchCount, this.language.lang()),
   );
-  protected readonly lostItsFeeds = computed(
-    () => hasNoFeedLeft(this.rule()) && this.feedLines.canName(this.rule()),
-  );
-  protected readonly showsFeeds = computed(
-    () => !this.rule().allFeeds && !this.lostItsFeeds() && this.feedLines.canName(this.rule()),
+  protected readonly lostItsFeeds = computed(() => hasNoFeedLeft(this.rule()));
+  protected readonly showsFeeds = computed(() => this.feedLines.canName(this.rule()));
+  protected readonly namedFeeds = computed(() => this.feedLines.pickNamed(this.rule()));
+  protected readonly shortensAName = computed(() =>
+    this.namedFeeds().feeds.some((feed) => shortFeedName(feed.title) !== feed.title),
   );
   protected readonly showsNote = computed(
     () => this.rule().action.type === 'label' || this.showsFeeds(),

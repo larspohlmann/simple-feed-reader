@@ -1,17 +1,10 @@
-import { Injectable, computed, inject, linkedSignal, untracked } from '@angular/core';
+import { Injectable, computed, inject, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
 import { SubscriptionDto } from '../../reader/models';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { injectNameCollator } from './name-collator';
-import {
-  RuleFeeds,
-  collectChosenFeeds,
-  hasKnownFeed,
-  hasNoFeedLeft,
-  namedFeeds,
-  shortFeedName,
-} from './rule-feeds';
+import { RuleFeeds, collectChosenFeeds, hasKnownFeed, namedFeeds } from './rule-feeds';
 
 /** How the section names each rule's feeds, from the subscriptions held. */
 @Injectable()
@@ -29,13 +22,6 @@ export class RuleFeedLines {
   private readonly knownIds = computed(
     () => new Set(this.subscriptions.subscriptions().map((subscription) => subscription.id)),
   );
-  /** Latched: a reload of the subscriptions must not take the feed text off the rows again. */
-  private readonly loaded = linkedSignal<boolean, boolean>({
-    source: () =>
-      this.knownIds().size > 0 ||
-      (this.subscriptions.resolved() && this.subscriptions.error() === null),
-    computation: (loaded, previous) => loaded || previous?.value === true,
-  });
   private readonly soughtIds = new Set<number>();
 
   loadSubscriptionsIfStale(): void {
@@ -54,7 +40,7 @@ export class RuleFeedLines {
   }
 
   canName(feeds: RuleFeeds): boolean {
-    return this.loaded() && (hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()));
+    return hasKnownFeed(feeds, this.knownIds());
   }
 
   pickNamed(feeds: RuleFeeds): { feeds: SubscriptionDto[]; more: number } {
@@ -68,16 +54,8 @@ export class RuleFeedLines {
   }
 
   format(feeds: RuleFeeds): string {
-    return this.formatNamed(feeds, (title) => title);
-  }
-
-  formatShort(feeds: RuleFeeds): string {
-    return this.formatNamed(feeds, shortFeedName);
-  }
-
-  private formatNamed(feeds: RuleFeeds, nameFor: (title: string) => string): string {
     const { feeds: named, more } = this.pickNamed(feeds);
-    const joined = named.map((subscription) => nameFor(subscription.title)).join(', ');
+    const joined = named.map((subscription) => subscription.title).join(', ');
     if (more === 0) return joined;
     const rest = this.i18n.translate(pluralKey('settings.rules.more', more), { count: more });
     return `${joined} ${rest}`;

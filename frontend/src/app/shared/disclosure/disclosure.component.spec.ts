@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DisclosureComponent } from './disclosure.component';
+import { toggleByHand } from '../../../testing/disclosure-testing';
 
 @Component({
   imports: [DisclosureComponent],
@@ -153,15 +154,6 @@ describe('DisclosureComponent', () => {
     return { el: fixture.nativeElement as HTMLElement, fixture };
   }
 
-  async function clickAndAwaitToggle(element: HTMLElement): Promise<void> {
-    const details = element.querySelector('details') as HTMLDetailsElement;
-    const fired = new Promise((resolve) =>
-      details.addEventListener('toggle', resolve, { once: true }),
-    );
-    (element.querySelector('summary') as HTMLElement).click();
-    await fired;
-  }
-
   async function renderStartOpen() {
     await TestBed.configureTestingModule({
       imports: [StartOpenHostComponent],
@@ -272,10 +264,10 @@ describe('DisclosureComponent', () => {
   it('reports each toggle with its new state', async () => {
     const { el, host } = await renderWithToggledListener();
 
-    await clickAndAwaitToggle(el);
+    await toggleByHand(el.querySelector('details')!);
     expect(host.toggled.mock.calls).toEqual([[true]]);
 
-    await clickAndAwaitToggle(el);
+    await toggleByHand(el.querySelector('details')!);
     expect(host.toggled.mock.calls).toEqual([[true], [false]]);
   });
 

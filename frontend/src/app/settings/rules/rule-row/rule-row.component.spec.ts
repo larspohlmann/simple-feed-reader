@@ -3,13 +3,13 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { spokenText, textWithout } from '../../../../testing/dom-text-testing';
 import { heldLabels } from '../../../../testing/label-testing';
 import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
-import { Problem } from '../../../core/problem';
 import { LabelTally } from '../../../reader/labels/labels.models';
 import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
@@ -27,7 +27,6 @@ describe('RuleRowComponent', () => {
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>([]),
     resolved: signal(true),
-    error: signal<Problem | null>(null),
   };
   const digest = { digestOn: signal(true) };
 
@@ -57,15 +56,8 @@ describe('RuleRowComponent', () => {
   const find = <T extends HTMLElement>(testId: string): T | null =>
     root().querySelector<T>(`[data-testid="${testId}"]`);
 
-  function textWithout(element: Element | null, selector: string): string {
-    const clone = element?.cloneNode(true) as HTMLElement | undefined;
-    clone?.querySelectorAll(selector).forEach((part) => part.remove());
-    return (clone?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  }
   const textOf = (element: Element | null): string =>
     textWithout(element, '.sr-only, app-favicon, app-label-glyph');
-  const spokenText = (element: Element | null): string =>
-    textWithout(element, '[aria-hidden="true"]');
   const text = (testId: string): string => textOf(find(testId));
 
   const editButton = (): HTMLButtonElement => find('rule-edit')!.querySelector('button')!;
@@ -83,7 +75,6 @@ describe('RuleRowComponent', () => {
     jest.clearAllMocks();
     subscriptions.subscriptions.set(FEEDS);
     subscriptions.resolved.set(true);
-    subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
     digest.digestOn.set(true);
   });
@@ -155,19 +146,16 @@ describe('RuleRowComponent', () => {
       },
     );
 
-    it.each([onlyFeeds(1), onlyFeeds()])(
-      'leaves them out until the subscriptions are known',
-      (feeds) => {
-        subscriptions.subscriptions.set([]);
-        subscriptions.resolved.set(false);
-        mount(aRule(feeds));
+    it('leaves them out until the subscriptions are known', () => {
+      subscriptions.subscriptions.set([]);
+      subscriptions.resolved.set(false);
+      mount(aRule(onlyFeeds(1)));
 
-        expect(find('rule-feeds')).toBeNull();
-        expect(root().querySelector('.gone')).toBeNull();
-        expect(text('rule-count')).toBe('3 hidden');
-        expect(describedBy(editButton())).toEqual(['3 hidden']);
-      },
-    );
+      expect(find('rule-feeds')).toBeNull();
+      expect(root().querySelector('.gone')).toBeNull();
+      expect(text('rule-count')).toBe('3 hidden');
+      expect(describedBy(editButton())).toEqual(['3 hidden']);
+    });
   });
 
   describe('the count', () => {

@@ -60,11 +60,6 @@
   @return calc(var(--icon-lead-space) - #{$gap});
 }
 
-// Centres a $height box on the first line of a flex-start row; 1lh is the line of the element it is set on.
-@mixin centred-on-first-line($height) {
-  margin-top: calc((1lh - #{$height}) / 2);
-}
-
 @mixin -first-line-properties($text) {
   --icon-lead-cap: 1cap;
 
