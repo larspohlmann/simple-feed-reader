@@ -127,9 +127,8 @@ final class RefreshCatchUpTest extends TestCase
 
     private function runUntil(FakeRefreshRunner $runner, string $deadline): RefreshReportModel
     {
-        $catchUp = new RefreshCatchUp($runner, $this->entityManager, $this->clock);
-
-        return $catchUp->runUntil($this->clock->now()->modify($deadline), self::PASS_BUDGET);
+        return new RefreshCatchUp($runner, $this->entityManager, $this->clock)
+            ->runUntil($this->clock->now()->modify($deadline), self::PASS_BUDGET);
     }
 
     private static function partial(int $handled = 50): RefreshReportModel
