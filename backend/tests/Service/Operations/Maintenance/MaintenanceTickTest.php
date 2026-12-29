@@ -22,6 +22,8 @@ use App\Service\Curation\StoryAi\StoryAiSweep;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
+use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Ingestion\Refresh\RefreshCatchUp;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use App\Service\Library\EpubExport\EpubExportSweep;
 use App\Service\Operations\Logging\Loki\LokiClient;
@@ -501,11 +503,13 @@ final class MaintenanceTickTest extends DbTestCase
         PlannedTaskRecorder $recorder,
         string $spoolDirectory,
     ): MaintenanceTick {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+
         return new MaintenanceTick(
-            $refreshRunner,
+            new RefreshCatchUp($refreshRunner, $this->entityManager, $clock),
             $sweeps,
             new LokiSpoolShipper(new LokiClient(new MockHttpClient(), new StubLokiEndpoint()), $spoolDirectory),
-            new MockClock('2026-08-10 12:00:00', 'UTC'),
+            $clock,
             new ManagerReopener($this->registry()),
             $recorder,
             new PlannedTaskActivity([]),
@@ -573,9 +577,10 @@ final class MaintenanceTickTest extends DbTestCase
         array $sweeps,
         ClockInterface $clock,
         PlannedTaskActivity $activity = new PlannedTaskActivity([]),
+        int $windowSeconds = self::TICK_WINDOW_SECONDS,
     ): MaintenanceTick {
         return new MaintenanceTick(
-            $refreshRunner,
+            new RefreshCatchUp($refreshRunner, $this->entityManager, $clock),
             $sweeps,
             new LokiSpoolShipper(
                 new LokiClient(new MockHttpClient(), new StubLokiEndpoint()),
@@ -585,8 +590,90 @@ final class MaintenanceTickTest extends DbTestCase
             new ManagerReopener($this->registry()),
             $this->recorder(),
             $activity,
-            self::TICK_WINDOW_SECONDS,
+            $windowSeconds,
         );
+    }
+
+    public function testATickWithALongWindowRunsAFurtherPassForTheFeedsOnePassLeft(): void
+    {
+        $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
+        $passes = $this->seedDueFeeds(51, $clock);
+
+        $report = $this->runTickFetchingThrough($passes, $clock, 150);
+
+        self::assertCount(51, $passes->fetchedUrls());
+        self::assertSame(RefreshReportModel::STATUS_COMPLETED, $report->refresh->status);
+        self::assertSame(51, $report->refresh->total);
+        self::assertSame(0, $report->refresh->remaining);
+        $this->entityManager->clear();
+        $feeds = $this->entityManager->getRepository(Feed::class)->findBy(['url' => $passes->fetchedUrls()]);
+        self::assertSame(51, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feeds]));
+    }
+
+    public function testATickWithTheDefaultWindowKeepsToOnePass(): void
+    {
+        $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
+        $passes = $this->seedDueFeeds(51, $clock);
+
+        $report = $this->runTickFetchingThrough($passes, $clock, self::TICK_WINDOW_SECONDS);
+
+        self::assertCount(50, $passes->fetchedUrls());
+        self::assertSame(RefreshReportModel::STATUS_PARTIAL, $report->refresh->status);
+        self::assertSame(1, $report->refresh->remaining);
+    }
+
+    public function testTheRefreshStopsCatchingUpAtHalfTheWindow(): void
+    {
+        $clock = new MockClock('2026-10-11 12:00:00', 'UTC');
+        $passes = $this->seedDueFeeds(101, $clock);
+        // 50 feeds are 7 waves of 8, so passes start at 0 s and 7 s (7 + 20 <= 30) and not at 14 s.
+        $passes->secondsPerFetch = 1;
+
+        $report = $this->runTickFetchingThrough($passes, $clock, 60);
+
+        self::assertCount(100, $passes->fetchedUrls());
+        self::assertSame(RefreshReportModel::STATUS_PARTIAL, $report->refresh->status);
+        self::assertSame(1, $report->refresh->remaining);
+    }
+
+    private function seedDueFeeds(int $feedCount, MockClock $clock): StubPassFetcher
+    {
+        $now = $clock->now();
+        $subscriber = new User('tick-catch-up@example.com', $now);
+        $this->entityManager->persist($subscriber);
+        $passes = new StubPassFetcher($clock);
+        for ($index = 1; $index <= $feedCount; ++$index) {
+            $feed = new Feed('https://catch-up.example.com/feed-' . $index);
+            $feed->scheduleNextFetchAt($now->modify('-1 hour'));
+            $this->entityManager->persist($feed);
+            $this->entityManager->persist(new Subscription($subscriber, $feed, $now));
+            $passes->willReturnBody($feed->getUrl(), self::feedBodyWithOnePost($index));
+        }
+        $this->entityManager->flush();
+
+        return $passes;
+    }
+
+    private static function feedBodyWithOnePost(int $feedNumber): string
+    {
+        return \sprintf(
+            /** @lang TEXT */
+            '<?xml version="1.0"?><rss version="2.0"><channel><title>F</title><item>'
+                . '<guid isPermaLink="false">post-%1$d</guid>'
+                . '<link>https://catch-up.example.com/feed-%1$d/post</link></item></channel></rss>',
+            $feedNumber,
+        );
+    }
+
+    private function runTickFetchingThrough(
+        StubPassFetcher $passes,
+        MockClock $clock,
+        int $windowSeconds,
+    ): MaintenanceTickReportModel {
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build($passes, new StubFeedFetcher());
+
+        return $this->tickOver($refreshRunner, [], $clock, windowSeconds: $windowSeconds)->run();
     }
 
     public function testCardsTheQueuedLinkPostsInTheSpareWindowOfATickWhoseRefreshTakesNoTime(): void
@@ -849,7 +936,7 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertInstanceOf(StoryAiSweep::class, $storyAiSweep);
 
         return new MaintenanceTick(
-            $overrides->refreshRunner,
+            new RefreshCatchUp($overrides->refreshRunner, $this->entityManager, $clock),
             self::inDeclaredOrder([
                 new StoryAiTickSweep($storyAiSweep),
                 new TrendingTickSweep(TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)),

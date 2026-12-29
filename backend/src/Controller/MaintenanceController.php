@@ -44,7 +44,7 @@ final readonly class MaintenanceController
         $report = $this->refreshRunner->run(RefreshRequestModel::allDue(MaintenanceTick::REFRESH_BUDGET_SECONDS));
 
         $status = match ($report->status) {
-            'busy' => Response::HTTP_CONFLICT,
+            RefreshReportModel::STATUS_BUSY => Response::HTTP_CONFLICT,
             RefreshReportModel::STATUS_ABORTED => Response::HTTP_INTERNAL_SERVER_ERROR,
             default => Response::HTTP_OK,
         };

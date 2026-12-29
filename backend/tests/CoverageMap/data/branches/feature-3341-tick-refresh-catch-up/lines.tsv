@@ -1,0 +1,76 @@
+src/Command/RefreshFeedsCommand.php	128b5321a1f98f3148368513d04979b9f5d4f11a
+	__construct()	23-25
+	__invoke()	27-68
+	allDueRequest()	70-81
+	tests/Command/RefreshFeedsCommandRequestTest.php	25,29-30,32,35-43,45,47-48,50,72-74,76-77,80
+	tests/Command/RefreshFeedsCommandTest.php	25,29,35-43,45,47-48,50,53-54,57,63,67,72-73,76,80
+src/Controller/MaintenanceController.php	bece1b5335ac4696106165517bd7fd89f90aa8d0
+	__construct()	26-34
+	drainLinkCards()	70-79
+	refresh()	36-53
+	sweepRecommendations()	59-68
+	tick()	86-95
+	tests/Controller/MaintenanceControllerTest.php	34,39-41,44,46-50,52,62-64,67,73-75,78,89-91,94
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	34
+src/Service/Ingestion/Refresh/Model/RefreshReportModel.php	e2dfc5b97f9b88d4b1d622743cb7232d60b06d4e
+	__construct()	21-33
+	aborted()	67-76
+	busy()	35-38
+	finished()	40-61
+	handled()	79-82
+	isAborted()	109-112
+	isBusy()	114-117
+	plus()	85-103
+	runVerdict()	138-148
+	toLogContext()	123-136
+	tests/Command/RefreshFeedsCommandRequestTest.php	33,37,116
+	tests/Command/RefreshFeedsCommandTest.php	33,37,50-60,116,125-135
+	tests/Controller/Api/EntryLemmyTimelineTest.php	33,50-60
+	tests/Controller/Api/RefreshControllerTest.php	33,50-60,81,116
+	tests/Controller/MaintenanceControllerTest.php	33,37,50-60,75,81,111,116,140,143,147
+	tests/Http/MaintenanceTickJsonTest.php	33,50-60,75
+	tests/Http/RefreshJsonTest.php	33,50-60
+	tests/Http/RefreshReportJsonTest.php	33,37,50-60
+	tests/Service/Ingestion/Refresh/Model/RefreshReportModelTest.php	33,37,50-60,75,81,88-89,92-102,111,116,140-141,143-144,147
+	tests/Service/Ingestion/Refresh/Pass/RefreshPassTest.php	33,50-60,75
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php	33,37,50-60,75,81,88-89,92-102,111,116
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php	33,50-60
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerOrphanSweepTest.php	33,50-60
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerSocialTest.php	33,50-60,75
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php	33,50-60
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php	33,37,50-60,75
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerUnstorableFeedTest.php	33,50-60,75
+	tests/Service/Ingestion/Refresh/TrackedRefreshRunnerTest.php	33,37,50-60,75,81,111,116
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php	33,50-60
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	33,50-60,75,81,88,92-102,111,116,140-141,143,147
+	tests/Service/Operations/Worker/RefreshDueFeedsTest.php	33,50-60,125-135
+src/Service/Ingestion/Refresh/RefreshCatchUp.php	3ecdbab4a34b5a23dba82100f63ebe59c0904dec
+	__construct()	17-22
+	hasMoreToDo()	39-42
+	hasTimeForAPass()	44-47
+	runUntil()	24-37
+	tests/Controller/MaintenanceControllerTest.php	22,26-28,30,36,41
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	22
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php	22,26-28,30-33,36,41,46
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php	22
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php	22
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	22,26-28,30-33,36,41,46
+src/Service/Ingestion/Refresh/TrackedRefreshRunner.php	359e564891570833c213bbd4fcbd15de40ad98d1
+	__construct()	19-23
+	run()	26-49
+	tests/Controller/Api/RefreshControllerTest.php	23,28-29,34,38,40-41,43
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	23
+	tests/Service/Ingestion/Refresh/TrackedRefreshRunnerTest.php	23,28-29,34-35,38,40-41,43,46,48
+src/Service/Operations/Maintenance/MaintenanceTick.php	0244ef11743d7c88858e0b1eef6df6d811de2086
+	__construct()	35-46
+	run()	48-60
+	runTick()	62-81
+	skippedSweeps()	109-124
+	splitByActivity()	131-145
+	sweep()	84-106
+	tickRun()	147-150
+	tests/Controller/MaintenanceControllerTest.php	46,51-54,56,59,64-76,78,80,86-91,93-94,96,99-102,105,133-137,139,141,144,149
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	46
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php	46
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php	46
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	46,51-54,56,59,64-78,80,86-91,93-94,96,99-102,105,111-118,120,123,133-137,139,141,144,149
