@@ -18,6 +18,8 @@ final class FeedThrottledException extends FetchException
         string $message,
         /** How long the site asked us to wait, when it said so at all. */
         public readonly ?int $retryAfterSeconds = null,
+        /** The URL that answered, another host's after a redirect. */
+        public readonly ?string $answeringUrl = null,
         ?\Throwable $previous = null,
     ) {
         parent::__construct($message, 0, $previous);

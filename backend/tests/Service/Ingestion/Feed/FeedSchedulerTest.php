@@ -192,6 +192,18 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame(self::EARLIER, $feed->getLastFetchedAt()?->format('Y-m-d H:i:s'));
     }
 
+    public function testTheHostThatAnsweredIsTheOneThatWaits(): void
+    {
+        $feed = new Feed('https://moved.example.com/feed');
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 60);
+
+        $this->scheduler->recordThrottled($feed, 7200, 'https://answering.example.org/feed');
+
+        self::assertSame(7200, $this->hostThrottle->remainingSeconds('https://answering.example.org/other'));
+        self::assertSame(0, $this->hostThrottle->remainingSeconds($feed->getUrl()));
+        self::assertSame('2026-07-21 14:00:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
     /** @return iterable<string, array{int, int, int, string}> */
     public static function hostWaits(): iterable
     {

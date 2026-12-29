@@ -64,9 +64,9 @@ final readonly class FeedScheduler
      *
      * @throws \DateMalformedStringException
      */
-    public function recordThrottled(Feed $feed, ?int $retryAfterSeconds): void
+    public function recordThrottled(Feed $feed, ?int $retryAfterSeconds, ?string $answeringUrl = null): void
     {
-        $hostWait = $this->hostThrottle->record($feed->getUrl(), $retryAfterSeconds);
+        $hostWait = $this->hostThrottle->record($answeringUrl ?? $feed->getUrl(), $retryAfterSeconds);
         // A ration can reset in seconds, so without a Retry-After only this feed, not the host, waits out its cadence.
         $wait = $retryAfterSeconds === null ? max($hostWait, $this->cadenceSeconds($feed)) : $hostWait;
 

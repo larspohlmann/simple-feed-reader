@@ -291,6 +291,39 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         );
     }
 
+    public function testAThrottledRedirectTargetDoesNotHoldBackTheFeedsOwnHost(): void
+    {
+        $redirected = $this->dueFeed('https://origin.example.com/one');
+        $this->dueFeed('https://origin.example.com/two');
+        $this->entityManager->flush();
+        $http = new RoutedHttpClient([
+            'GET https://origin.example.com/one' => new MockResponse('', [
+                'http_code' => Response::HTTP_FOUND,
+                'response_headers' => ['Location' => 'https://target.example.org/one'],
+            ]),
+            'GET https://target.example.org/one' => new MockResponse('', [
+                'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
+                'response_headers' => ['Retry-After' => '86400'],
+            ]),
+            'GET https://origin.example.com/two' => new MockResponse($this->rss('Two', 't-1')),
+        ]);
+
+        $report = $this->runner($this->concurrentFetcher($http->client(), concurrency: 1))
+            ->run(RefreshRequestModel::allDue(300));
+
+        self::assertSame(
+            [
+                'GET https://origin.example.com/one',
+                'GET https://target.example.org/one',
+                'GET https://origin.example.com/two',
+            ],
+            $http->requestLines(),
+        );
+        self::assertSame(1, $report->throttled);
+        self::assertSame(1, $report->fetched);
+        self::assertSame('2026-07-22 12:00:00', $redirected->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
     private function readNextFetchTime(Feed $feed): ?string
     {
         $this->entityManager->refresh($feed);

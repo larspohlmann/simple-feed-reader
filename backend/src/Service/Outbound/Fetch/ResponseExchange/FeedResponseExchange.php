@@ -64,7 +64,11 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
 
         $retryAfterSeconds = $this->retryAfterSeconds($response);
         if ($this->isThrottle($status, $retryAfterSeconds)) {
-            throw new FeedThrottledException(sprintf('%s: HTTP %d', $attempt->url, $status), $retryAfterSeconds);
+            throw new FeedThrottledException(
+                sprintf('%s: HTTP %d', $attempt->url, $status),
+                $retryAfterSeconds,
+                $attempt->url,
+            );
         }
 
         if ($status < Response::HTTP_OK || $status >= Response::HTTP_MULTIPLE_CHOICES) {

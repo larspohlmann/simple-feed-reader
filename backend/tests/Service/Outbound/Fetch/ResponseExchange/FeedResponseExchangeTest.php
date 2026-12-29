@@ -202,6 +202,19 @@ final class FeedResponseExchangeTest extends TestCase
         }
     }
 
+    public function testAThrottleNamesTheUrlThatAnsweredAfterARedirect(): void
+    {
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse('', ['http_code' => Response::HTTP_TOO_MANY_REQUESTS])),
+                $this->attempt()->followedTo('https://target.example.org/feed', false),
+            );
+            self::fail('Expected a FeedThrottledException.');
+        } catch (FeedThrottledException $exception) {
+            self::assertSame('https://target.example.org/feed', $exception->answeringUrl);
+        }
+    }
+
     /** @return iterable<string, array{string}> */
     public static function namedEnds(): iterable
     {

@@ -117,7 +117,7 @@ final readonly class FeedOutcomePersister
 
             $parsed = $this->bodyParser->parse($feed, $response->modifiedBody());
         } catch (FeedThrottledException $exception) {
-            return $this->recordThrottled($feed, $exception->retryAfterSeconds);
+            return $this->recordThrottled($feed, $exception->retryAfterSeconds, $exception->answeringUrl);
         } catch (FeedGoneException $exception) {
             return $this->recordGone($feed, $exception);
         } catch (FetchException | FeedParseException $exception) {
@@ -147,9 +147,12 @@ final readonly class FeedOutcomePersister
     }
 
     /** @throws \DateMalformedStringException */
-    private function recordThrottled(Feed $feed, ?int $retryAfterSeconds): FeedRefreshResultModel
-    {
-        $this->scheduler->recordThrottled($feed, $retryAfterSeconds);
+    private function recordThrottled(
+        Feed $feed,
+        ?int $retryAfterSeconds,
+        ?string $answeringUrl = null,
+    ): FeedRefreshResultModel {
+        $this->scheduler->recordThrottled($feed, $retryAfterSeconds, $answeringUrl);
         $this->entityManager->flush();
         $this->logger->info('Feed rate limited: {url}', ['url' => $feed->getUrl()]);
 
