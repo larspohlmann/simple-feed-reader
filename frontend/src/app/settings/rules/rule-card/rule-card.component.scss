@@ -69,6 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The dot ends in a no-break space, so it moves to the next line with the part it leads. */
 .separator {
   margin-inline: var(--space-1);
   color: var(--text-muted);

@@ -146,6 +146,14 @@ describe('RuleCardComponent', () => {
       expect(text('rule-card-total')).toBe('Nothing hidden yet');
     });
 
+    it('ties each dot to the part after it, so that none ends a line', () => {
+      mount('words', [aRule({ term: 'crypto', matching: true })]);
+
+      const info = root().querySelector('summary .info')!.textContent;
+      expect(info).toContain('·\u00a0crypto');
+      expect(info).toContain('·\u00a0Matching');
+    });
+
     it('speaks its info line without the dots between the parts', () => {
       mount('account', [aRule({ kind: 'account', term: '@a@b.example', matching: true })]);
 

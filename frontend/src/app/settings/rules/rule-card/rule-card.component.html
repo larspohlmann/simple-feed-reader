@@ -19,12 +19,12 @@
           }}</span>
           @if (!open()) {
             <ng-container [ngTemplateOutlet]="separator" />
-            <span class="terms" data-testid="rule-card-terms">
-              {{ namedTerms() }}
-              @if (unnamedTerms() > 0) {
+            <span class="terms" data-testid="rule-card-terms"
+              >{{ namedTerms() }}
+              @if (unnamedTermCount() > 0) {
                 {{
-                  pluralKey('settings.rules.more', unnamedTerms())
-                    | transloco: { count: unnamedTerms() }
+                  pluralKey('settings.rules.more', unnamedTermCount())
+                    | transloco: { count: unnamedTermCount() }
                 }}
               }
             </span>
@@ -42,10 +42,10 @@
               <span class="pill-label">{{ label.name }}</span>
             </span>
           }
-          @if (unnamedLabels() > 0) {
+          @if (unnamedLabelCount() > 0) {
             <span>{{
-              pluralKey('settings.rules.more', unnamedLabels())
-                | transloco: { count: unnamedLabels() }
+              pluralKey('settings.rules.more', unnamedLabelCount())
+                | transloco: { count: unnamedLabelCount() }
             }}</span>
           }
           @if (matchingProgress() !== null) {
@@ -54,11 +54,11 @@
         </div>
       }
 
-      @if (!open() && withoutFeeds() > 0) {
+      @if (!open() && feedlessRuleCount() > 0) {
         <p class="warning" data-testid="rule-card-warning">
           {{
-            pluralKey('settings.rules.noFeedLeft', withoutFeeds())
-              | transloco: { count: withoutFeeds() }
+            pluralKey('settings.rules.noFeedLeft', feedlessRuleCount())
+              | transloco: { count: feedlessRuleCount() }
           }}
         </p>
       }
@@ -83,12 +83,12 @@
 </app-disclosure>
 
 <ng-template #separator>
-  &ngsp;<span class="separator" aria-hidden="true">·</span>&ngsp;
+  &ngsp;<span class="separator" aria-hidden="true">·&nbsp;</span>
 </ng-template>
 
 <ng-template #matching>
-  <span class="matching" data-testid="rule-card-matching">
-    {{ 'settings.rules.matching' | transloco }}
+  <span class="matching" data-testid="rule-card-matching"
+    >{{ 'settings.rules.matching' | transloco }}
     <app-progress-ring
       class="matching-ring"
       [value]="matchingProgress() ?? 0"

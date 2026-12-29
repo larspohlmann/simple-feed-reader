@@ -64,7 +64,7 @@ export class RuleCardComponent {
       .map((rule) => rule.term)
       .join(', '),
   );
-  protected readonly unnamedTerms = computed(() => this.rules().length - NAMED_IN_CARD);
+  protected readonly unnamedTermCount = computed(() => this.rules().length - NAMED_IN_CARD);
 
   private readonly knownLabels = computed(() =>
     labelIdsOf(this.rules())
@@ -72,12 +72,12 @@ export class RuleCardComponent {
       .filter((label) => label !== null),
   );
   protected readonly namedLabels = computed(() => this.knownLabels().slice(0, NAMED_IN_CARD));
-  protected readonly unnamedLabels = computed(() => this.knownLabels().length - NAMED_IN_CARD);
+  protected readonly unnamedLabelCount = computed(() => this.knownLabels().length - NAMED_IN_CARD);
 
   /** Of the rule that is least far; null when none is matching. */
   protected readonly matchingProgress = computed(() => {
     const matching = this.rules().filter((rule) => rule.matching);
     return matching.length === 0 ? null : Math.min(...matching.map((rule) => rule.progress ?? 0));
   });
-  protected readonly withoutFeeds = computed(() => this.rules().filter(hasNoFeedLeft).length);
+  protected readonly feedlessRuleCount = computed(() => this.rules().filter(hasNoFeedLeft).length);
 }
