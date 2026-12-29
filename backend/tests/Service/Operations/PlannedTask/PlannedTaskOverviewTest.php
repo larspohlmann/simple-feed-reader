@@ -14,18 +14,19 @@ use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskBacklogs;
 use App\Service\Operations\PlannedTask\PlannedTaskExpectations;
 use App\Service\Operations\PlannedTask\PlannedTaskOverview;
-use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
 use App\Service\Operations\Queue\Model\QueueDepthModel;
 use App\Service\Operations\Queue\Model\QueueName;
 use App\Service\Operations\Queue\QueueDepthList\QueueDepthListInterface;
+use App\Tests\Support\BuildsPlannedTaskRuns;
+use App\Tests\Support\StubPlannedTaskRuns;
 use App\Tests\Support\UnusedFeatureUse;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
 final class PlannedTaskOverviewTest extends TestCase
 {
-    private const string NOW = '2026-12-14 10:00:00';
+    use BuildsPlannedTaskRuns;
 
     /** @var array<string, PlannedTaskRun> */
     private array $runs = [];
@@ -37,7 +38,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnInactiveTaskIsHiddenEvenWithWaitingWork(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-601 seconds'))),
         ];
@@ -48,7 +49,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnActiveTaskStillShows(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
 
         self::assertContains(PlannedTask::Trending, $this->listedTasks());
     }
@@ -64,7 +65,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testATaskComingBackIntoUseAfterIdleFiringsIsOnTimeDespiteAnOlderFailure(): void
     {
-        $run = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
         $this->stamp($run, 'failedAt', '-3 hours');
         $this->runs[PlannedTask::Trending->value] = $run;
 
@@ -73,14 +74,14 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testARecentKeptUpRunIsOnTime(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-100 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-100 seconds');
 
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Trending));
     }
 
     public function testNoKeptUpRunInTwiceTheIntervalIsLate(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-601 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-601 seconds');
 
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Trending));
     }
@@ -93,21 +94,21 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testADailyNeverRunTaskIsNotLateWhenRecordingBeganMinutesAgo(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 minutes');
 
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::PlannerStatistics));
     }
 
     public function testADailyNeverRunTaskIsLateWhenRecordingBeganDaysAgo(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-3 days');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-3 days');
 
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::PlannerStatistics));
     }
 
     public function testAMinutelyNeverRunTaskIsLateWhenRecordingBeganMinutesAgo(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 minutes');
 
         self::assertSame(60, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Transcripts));
@@ -115,16 +116,16 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testRecordingBeganAtTheEarliestStartOfAnyRow(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
-        $this->runs[PlannedTask::Digests->value] = $this->keptUp(PlannedTask::Digests, '-3 days');
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-1 minute');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 minutes');
+        $this->runs[PlannedTask::Digests->value] = $this->buildKeptUpRun(PlannedTask::Digests, '-3 days');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-1 minute');
 
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::PlannerStatistics));
     }
 
     public function testAFailedLastAttemptIsFailing(): void
     {
-        $run = $this->keptUp(PlannedTask::Refresh, '-200 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Refresh, '-200 seconds');
         $this->stamp($run, 'startedAt', '-20 seconds');
         $this->stamp($run, 'failedAt', '-10 seconds');
         $this->runs[PlannedTask::Refresh->value] = $run;
@@ -134,7 +135,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAFailureBeforeALaterKeptUpRunIsNotFailing(): void
     {
-        $run = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 seconds');
         $this->stamp($run, 'failedAt', '-100 seconds');
         $this->runs[PlannedTask::Refresh->value] = $run;
 
@@ -143,7 +144,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldBacklogIsPilingUp(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-601 seconds'))),
             new QueueDepthModel(QueueName::Transcripts, QueueBacklogModel::counted(9, $this->at('-5000 seconds'))),
@@ -160,7 +161,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldTranscriptIsPilingUp(): void
     {
-        $this->runs[PlannedTask::Transcripts->value] = $this->keptUp(PlannedTask::Transcripts, '-10 seconds');
+        $this->runs[PlannedTask::Transcripts->value] = $this->buildKeptUpRun(PlannedTask::Transcripts, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::Transcripts, QueueBacklogModel::counted(2, $this->at('-1 day'))),
         ];
@@ -170,7 +171,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldWaitingEpubExportIsNotPilingUp(): void
     {
-        $this->runs[PlannedTask::EpubExports->value] = $this->keptUp(PlannedTask::EpubExports, '-10 seconds');
+        $this->runs[PlannedTask::EpubExports->value] = $this->buildKeptUpRun(PlannedTask::EpubExports, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::EpubExports, QueueBacklogModel::counted(1, $this->at('-1 day'))),
         ];
@@ -180,7 +181,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldFailedMessageIsNotPilingUp(): void
     {
-        $this->runs[PlannedTask::FailedMessagePurge->value] = $this->keptUp(
+        $this->runs[PlannedTask::FailedMessagePurge->value] = $this->buildKeptUpRun(
             PlannedTask::FailedMessagePurge,
             '-1 hour',
         );
@@ -196,7 +197,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldActiveRunIsNotPilingUp(): void
     {
-        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->buildKeptUpRun(
             PlannedTask::RecommendationRunsAdvance,
             '-5 seconds',
         );
@@ -213,7 +214,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testOldEnrichmentsWaitingForTheirPostAreNotPilingUp(): void
     {
-        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->runs[PlannedTask::LinkCards->value] = $this->buildKeptUpRun(PlannedTask::LinkCards, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::ShareEnrichmentAppView, QueueBacklogModel::counted(6, $this->at('-1 day'))),
             new QueueDepthModel(
@@ -230,7 +231,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOldLinkCardIsPilingUp(): void
     {
-        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->runs[PlannedTask::LinkCards->value] = $this->buildKeptUpRun(PlannedTask::LinkCards, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(
                 QueueName::ShareEnrichmentLinkCards,
@@ -243,7 +244,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAYoungBacklogIsOnTime(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-599 seconds'))),
         ];
@@ -253,7 +254,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testARunStartedAfterItsLastFinishIsNotOnTime(): void
     {
-        $run = $this->keptUp(PlannedTask::Transcripts, '-130 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Transcripts, '-130 seconds');
         $this->stamp($run, 'startedAt', '-361 seconds');
         $this->stamp($run, 'finishedAt', '-370 seconds');
         $this->runs[PlannedTask::Transcripts->value] = $run;
@@ -263,7 +264,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testARunStartedJustNowAfterItsLastFinishIsStillOnTime(): void
     {
-        $run = $this->keptUp(PlannedTask::Transcripts, '-30 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Transcripts, '-30 seconds');
         $this->stamp($run, 'startedAt', '-2 seconds');
         $this->stamp($run, 'finishedAt', '-30 seconds');
         $this->runs[PlannedTask::Transcripts->value] = $run;
@@ -273,12 +274,12 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testExpectedIntervalFollowsTheRowsOwnDriver(): void
     {
-        $this->runs[PlannedTask::Transcripts->value] = $this->keptUp(
+        $this->runs[PlannedTask::Transcripts->value] = $this->buildKeptUpRun(
             PlannedTask::Transcripts,
             '-10 seconds',
             PlannedTaskDriver::Tick,
         );
-        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->runs[PlannedTask::LinkCards->value] = $this->buildKeptUpRun(PlannedTask::LinkCards, '-10 seconds');
 
         self::assertSame(300, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
         self::assertSame(60, $this->modelOf(PlannedTask::LinkCards)->expectedSeconds);
@@ -286,7 +287,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testANeverRunRowFollowsTheDriverOfTheNewestAttempt(): void
     {
-        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->runs[PlannedTask::LinkCards->value] = $this->buildKeptUpRun(PlannedTask::LinkCards, '-10 seconds');
 
         self::assertSame(60, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
     }
@@ -298,12 +299,12 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testThePurgeTaskIsHiddenWithoutSchedulerRuns(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(
             PlannedTask::Refresh,
             '-10 seconds',
             PlannedTaskDriver::Tick,
         );
-        $this->runs[PlannedTask::Digests->value] = $this->keptUp(PlannedTask::Digests, '-25 hours');
+        $this->runs[PlannedTask::Digests->value] = $this->buildKeptUpRun(PlannedTask::Digests, '-25 hours');
 
         self::assertNotContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
         self::assertNotContains(PlannedTask::EntryCleanup, $this->listedTasks());
@@ -311,28 +312,28 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testThePurgeTaskShowsWithARecentSchedulerRun(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 seconds');
 
         self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
     }
 
     public function testTheEntryCleanupShowsWithARecentSchedulerRun(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 seconds');
 
         self::assertContains(PlannedTask::EntryCleanup, $this->listedTasks());
     }
 
     public function testTheTickRowIsHiddenWithoutTickRuns(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-10 seconds');
 
         self::assertNotContains(PlannedTask::MaintenanceTick, $this->listedTasks());
     }
 
     public function testTheTickRowShowsWhenTheTickRanWithinADay(): void
     {
-        $this->runs[PlannedTask::MaintenanceTick->value] = $this->keptUp(
+        $this->runs[PlannedTask::MaintenanceTick->value] = $this->buildKeptUpRun(
             PlannedTask::MaintenanceTick,
             '-23 hours',
             PlannedTaskDriver::Tick,
@@ -344,7 +345,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testRowsComeInPlannedTaskOrder(): void
     {
-        $this->runs[PlannedTask::MaintenanceTick->value] = $this->keptUp(
+        $this->runs[PlannedTask::MaintenanceTick->value] = $this->buildKeptUpRun(
             PlannedTask::MaintenanceTick,
             '-1 hour',
             PlannedTaskDriver::Tick,
@@ -363,7 +364,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAFailureAtTheMomentOfTheLastStartIsFailing(): void
     {
-        $run = $this->keptUp(PlannedTask::Refresh, '-200 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Refresh, '-200 seconds');
         $this->stamp($run, 'startedAt', '-10 seconds');
         $this->stamp($run, 'failedAt', '-10 seconds');
         $this->runs[PlannedTask::Refresh->value] = $run;
@@ -382,7 +383,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAMissAfterAFailureStaysFailing(): void
     {
-        $run = $this->keptUp(PlannedTask::Refresh, '-200 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Refresh, '-200 seconds');
         $this->stamp($run, 'startedAt', '-310 seconds');
         $this->stamp($run, 'failedAt', '-300 seconds');
         $this->stamp($run, 'missedAt', '-100 seconds');
@@ -393,14 +394,14 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAKeptUpRunExactlyTwiceTheIntervalAgoIsOnTime(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-600 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-600 seconds');
 
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Trending));
     }
 
     public function testASchedulerDrivenRefreshIsOnTimeAt359Seconds(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-359 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-359 seconds');
 
         self::assertSame(60, $this->modelOf(PlannedTask::Refresh)->expectedSeconds);
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
@@ -408,14 +409,14 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testASchedulerDrivenRefreshIsLateAt361Seconds(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-361 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-361 seconds');
 
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Refresh));
     }
 
     public function testATickDrivenRefreshKeepsTheTickInterval(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(
             PlannedTask::Refresh,
             '-361 seconds',
             PlannedTaskDriver::Tick,
@@ -427,7 +428,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAShortTaskGetsFiveMinutesOfSlackBeforeItIsLate(): void
     {
-        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->buildKeptUpRun(
             PlannedTask::RecommendationRunsAdvance,
             '-310 seconds',
         );
@@ -437,7 +438,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAShortTaskPastItsSlackIsLate(): void
     {
-        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->buildKeptUpRun(
             PlannedTask::RecommendationRunsAdvance,
             '-311 seconds',
         );
@@ -447,7 +448,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnUnfinishedRunExactlyAtTheLateLimitIsOnTime(): void
     {
-        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Transcripts, '-100 seconds');
         $this->stamp($run, 'startedAt', '-360 seconds');
         $this->stamp($run, 'finishedAt', null);
         $this->runs[PlannedTask::Transcripts->value] = $run;
@@ -457,7 +458,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAShortTasksBacklogGetsTheSameSlack(): void
     {
-        $this->runs[PlannedTask::Transcripts->value] = $this->keptUp(PlannedTask::Transcripts, '-10 seconds');
+        $this->runs[PlannedTask::Transcripts->value] = $this->buildKeptUpRun(PlannedTask::Transcripts, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::Transcripts, QueueBacklogModel::counted(2, $this->at('-360 seconds'))),
         ];
@@ -467,7 +468,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testABacklogExactlyTwiceTheIntervalOldIsOnTime(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->runs[PlannedTask::Trending->value] = $this->buildKeptUpRun(PlannedTask::Trending, '-10 seconds');
         $this->depths = [
             new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-600 seconds'))),
         ];
@@ -477,7 +478,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnUnfinishedRunOlderThanTheLateLimitIsLate(): void
     {
-        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Transcripts, '-100 seconds');
         $this->stamp($run, 'startedAt', '-361 seconds');
         $this->stamp($run, 'finishedAt', null);
         $this->runs[PlannedTask::Transcripts->value] = $run;
@@ -487,7 +488,7 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnUnfinishedRunStartedJustNowIsOnTime(): void
     {
-        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $run = $this->buildKeptUpRun(PlannedTask::Transcripts, '-100 seconds');
         $this->stamp($run, 'startedAt', '-2 seconds');
         $this->stamp($run, 'finishedAt', null);
         $this->runs[PlannedTask::Transcripts->value] = $run;
@@ -539,8 +540,8 @@ final class PlannedTaskOverviewTest extends TestCase
 
     public function testAnOlderSchedulerAttemptDoesNotBeatANewerTickAttempt(): void
     {
-        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-100 seconds');
-        $this->runs[PlannedTask::Digests->value] = $this->keptUp(
+        $this->runs[PlannedTask::Refresh->value] = $this->buildKeptUpRun(PlannedTask::Refresh, '-100 seconds');
+        $this->runs[PlannedTask::Digests->value] = $this->buildKeptUpRun(
             PlannedTask::Digests,
             '-10 seconds',
             PlannedTaskDriver::Tick,
@@ -582,27 +583,6 @@ final class PlannedTaskOverviewTest extends TestCase
         self::fail($task->value . ' is not listed');
     }
 
-    private function keptUp(
-        PlannedTask $task,
-        string $ago,
-        PlannedTaskDriver $driver = PlannedTaskDriver::Scheduler,
-    ): PlannedTaskRun {
-        $run = new PlannedTaskRun($task, $driver);
-        $this->stamp($run, 'startedAt', $ago);
-        $this->stamp($run, 'finishedAt', $ago);
-        $this->stamp($run, 'keptUpAt', $ago);
-
-        return $run;
-    }
-
-    private function stamp(PlannedTaskRun $run, string $field, ?string $ago): void
-    {
-        (new \ReflectionProperty(PlannedTaskRun::class, $field))->setValue(
-            $run,
-            $ago === null ? null : $this->at($ago),
-        );
-    }
-
     private function at(string $ago): \DateTimeImmutable
     {
         return (new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC')))->modify($ago);
@@ -610,21 +590,10 @@ final class PlannedTaskOverviewTest extends TestCase
 
     private function overview(): PlannedTaskOverview
     {
-        $runs = $this->runs;
         $depths = $this->depths;
 
         return new PlannedTaskOverview(
-            new class ($runs) implements PlannedTaskRunsInterface {
-                /** @param array<string, PlannedTaskRun> $runs */
-                public function __construct(private readonly array $runs)
-                {
-                }
-
-                public function findAllByTask(): array
-                {
-                    return $this->runs;
-                }
-            },
+            new StubPlannedTaskRuns($this->runs),
             new class ($depths) implements QueueDepthListInterface {
                 /** @param list<QueueDepthModel> $depths */
                 public function __construct(private readonly array $depths)
@@ -646,5 +615,10 @@ final class PlannedTaskOverviewTest extends TestCase
     private function activity(): PlannedTaskActivity
     {
         return new PlannedTaskActivity($this->unusedFeature === null ? [] : [$this->unusedFeature]);
+    }
+
+    private function defaultDriver(): PlannedTaskDriver
+    {
+        return PlannedTaskDriver::Scheduler;
     }
 }
