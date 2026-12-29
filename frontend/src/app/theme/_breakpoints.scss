@@ -16,3 +16,4 @@ $container-list-corner-cluster: 18rem; // room for the stacked column (~164px) a
 $container-reader-cinema: $bp-lg; // reader pane width at or below which a widened video gains too little to offer
 $container-backdrop-landscape: 480px; // column width from which a backdrop card turns from 4:5 to 3:2
 $container-organise-row-meta-below: 50rem; // row chrome (~12rem) + a 12rem title + the refresh times' three 8rem columns (~25rem)
+$container-rule-row-one-line: 46rem; // a 12rem term, an 11rem note, the 9rem count, German's switch and Edit (~7.5rem), gaps and padding (6rem)

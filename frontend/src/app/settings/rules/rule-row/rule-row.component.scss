@@ -3,14 +3,21 @@
 @use '../../../theme/tap-target';
 
 :host {
-  gap: 0 var(--space-4);
-  align-items: center;
-  padding: var(--space-2) var(--panel-inset-x);
+  display: block;
+  container: rule-row / inline-size;
   border-top: 1px solid var(--border);
 }
 
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--panel-inset-x);
+}
+
 .term {
-  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 550;
 }
 
@@ -23,8 +30,10 @@
 .note {
   display: flex;
   flex-wrap: wrap;
+  grid-area: 3 / 1 / auto / -1;
   gap: var(--space-1) var(--space-2);
   align-items: center;
+  margin-top: var(--space-1);
 }
 
 /* Each feed stays on one line, unless its name alone is wider than the note. */
@@ -35,11 +44,13 @@
 }
 
 .count {
+  grid-area: 2 / 1;
   font-variant-numeric: tabular-nums;
 }
 
 .actions {
   display: flex;
+  grid-area: 1 / 2 / span 2;
   flex: none;
   gap: var(--space-2);
   align-items: center;
@@ -74,14 +85,16 @@
 
 /* The term cannot wrap here, so it takes its width first: the note starts from its least width and grows into the rest.
    Beside a note the count has one width, so the notes end in line too. */
-@media (width > bp.$bp-sm) {
-  :host {
+@container rule-row (width >= #{bp.$container-rule-row-one-line}) {
+  .row {
     display: flex;
   }
 
+  /* `width` is no width here: beside a flex-basis it only caps the automatic minimum, so a shorter term keeps its own. */
   .term {
-    flex: 0 1 auto;
-    overflow: hidden;
+    flex: 0 1 max-content;
+    width: 12rem;
+    overflow-x: clip;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -90,6 +103,7 @@
     flex: 1 0 11rem;
     justify-content: flex-end;
     min-width: 0;
+    margin-top: 0;
     text-align: end;
   }
 
@@ -101,30 +115,5 @@
 
   .note + .count {
     width: 9rem;
-  }
-}
-
-/* A phone has no tooltip for a cut term, so a long one wraps there. */
-@media (width <= bp.$bp-sm) {
-  :host {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .term {
-    overflow-wrap: anywhere;
-  }
-
-  .count {
-    grid-area: 2 / 1;
-  }
-
-  .actions {
-    grid-area: 1 / 2 / span 2;
-  }
-
-  .note {
-    grid-area: 3 / 1 / auto / -1;
-    margin-top: var(--space-1);
   }
 }
