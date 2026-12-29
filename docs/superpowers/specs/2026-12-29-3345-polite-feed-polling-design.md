@@ -14,8 +14,11 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
 - **503 with `Retry-After`.** Handled like a 429: no failure counted, no retry over another route, next fetch when the
   site said. A 503 whose `Retry-After` is missing, unreadable, past or under a minute stays a failure: error pages carry
   a few seconds by default, and a dead site must keep running into our growing back-off.
-- **Host waits.** While a host's wait runs, a scheduled refresh sends nothing to any RSS/Atom feed on that host. The
-  feed's next fetch moves to the end of the wait; no failure is counted. A manual refresh still asks (#304).
+- **Host waits.** While a host's wait runs, a scheduled refresh sends nothing to any RSS/Atom feed on that host. A feed
+  held back waits until the host's wait ends, and at least its own interval, counted at most as 2 hours: with the host's
+  minute alone, hundreds of held feeds would come due every minute and crowd other hosts out of the batch. No failure is
+  counted. The host that answered is the one that waits, so a feed redirected elsewhere does not hold back its own
+  host. A manual refresh still asks (#304).
 - **Publisher's minimum wait.** The next fetch is never earlier than the freshness the answer states: `Cache-Control:
   max-age`, else `Expires` minus `Date`, less `Age`; `no-cache` and `no-store` mean none, `s-maxage` is for shared
   caches and ignored. An RSS `<ttl>` (minutes) is a lower bound for the interval. Both are capped at 24 hours: some
@@ -30,7 +33,8 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
 
   The interval still grows by half per empty fetch, and a new entry still resets it to the floor. This saves about 25%
   of all requests. A post that ends a quiet spell can appear up to 6 or 12 hours late.
-  The back-off after a failure counts from at most 2 hours, as today: one timeout must not silence a quiet feed for a day.
+  The back-off after a failure, and the wait after a 429 without `Retry-After`, count from at most 2 hours, as today:
+  one bad answer must not silence a quiet feed for a day.
 
 ## Rulings
 
