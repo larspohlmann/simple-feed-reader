@@ -102,6 +102,25 @@
   color: var(--warning);
 }
 
+.group-head {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-2) var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+  background: var(--surface-0);
+}
+
+/* An empty band, or its rules would read as those of the label above. */
+.group + .group:not([role='group'])::before {
+  content: '';
+  display: block;
+  height: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-0);
+}
+
 .add-row {
   padding: var(--space-3) var(--panel-inset-x);
   border-top: 1px solid var(--border);

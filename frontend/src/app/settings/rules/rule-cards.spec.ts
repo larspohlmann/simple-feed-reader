@@ -1,6 +1,16 @@
+import { aLabelTally } from '../../../testing/label-testing';
 import { aRule } from '../../../testing/rule-testing';
+import { buildNameCollator } from './name-collator';
 import { RuleKind } from './rule';
-import { cardKeyOf, countMatches, groupIntoCards, labelIdsOf, presetOf } from './rule-cards';
+import {
+  cardKeyOf,
+  countMatches,
+  groupByLabel,
+  groupIntoCards,
+  labelIdsOf,
+  presetOf,
+} from './rule-cards';
+import { RuleDto } from './rules-api';
 
 const mute = (id: number, kind: RuleKind) => aRule({ id, kind });
 const label = (id: number, labelId: number, kind: RuleKind = 'words') =>
@@ -41,5 +51,38 @@ describe('rule cards', () => {
 
   it('names each label once, in the order of its rules', () => {
     expect(labelIdsOf([label(1, 7), label(2, 9), label(3, 7), mute(4, 'words')])).toEqual([7, 9]);
+  });
+
+  describe('grouped by label', () => {
+    const labels = [
+      aLabelTally({ id: 7, name: 'zoo' }),
+      aLabelTally({ id: 8, name: 'Äpfel' }),
+      aLabelTally({ id: 9, name: 'Birnen' }),
+    ];
+    const group = (rules: readonly RuleDto[]) =>
+      groupByLabel(
+        rules,
+        (id) => labels.find((held) => held.id === id) ?? null,
+        buildNameCollator('de'),
+      ).map((found) => [found.label?.name ?? null, found.rules.map((rule) => rule.id)]);
+
+    it('orders the labels by name and keeps the given order of their rules', () => {
+      expect(group([label(1, 7), label(6, 9), label(2, 8), label(5, 7), label(3, 9)])).toEqual([
+        ['Äpfel', [2]],
+        ['Birnen', [6, 3]],
+        ['zoo', [1, 5]],
+      ]);
+    });
+
+    it('puts the rules whose label is not known last, under none', () => {
+      expect(group([label(4, 99), label(2, 7), label(3, 98)])).toEqual([
+        ['zoo', [2]],
+        [null, [4, 3]],
+      ]);
+    });
+
+    it('keeps mute rules in one group under none', () => {
+      expect(group([mute(2, 'words'), mute(1, 'words')])).toEqual([[null, [2, 1]]]);
+    });
   });
 });

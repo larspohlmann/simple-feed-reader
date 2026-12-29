@@ -1,17 +1,27 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { pluralKey } from '../../../core/i18n/plural-key';
 import { formatInteger } from '../../../reader/format';
 import { LabelsStore } from '../../../reader/labels/labels.store';
+import { selectionQueryParams } from '../../../reader/query/selection-params';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { DisclosureComponent } from '../../../shared/disclosure/disclosure.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { PillDirective } from '../../../shared/pill/pill.directive';
 import { ProgressRingComponent } from '../../../shared/progress-ring/progress-ring.component';
-import { CARD_SYMBOLS, countMatches, labelIdsOf, NAMED_IN_CARD, RuleCardKey } from '../rule-cards';
+import { injectNameCollator } from '../name-collator';
+import {
+  CARD_SYMBOLS,
+  countMatches,
+  groupByLabel,
+  labelIdsOf,
+  NAMED_IN_CARD,
+  RuleCardKey,
+} from '../rule-cards';
 import { hasNoFeedLeft } from '../rule-feeds';
 import { RuleRowComponent } from '../rule-row/rule-row.component';
 import { RuleDto } from '../rules-api';
@@ -27,6 +37,7 @@ import { RuleDto } from '../rules-api';
     NgTemplateOutlet,
     PillDirective,
     ProgressRingComponent,
+    RouterLink,
     RuleRowComponent,
     TranslocoPipe,
   ],
@@ -49,8 +60,10 @@ export class RuleCardComponent {
 
   private readonly labels = inject(LabelsStore);
   private readonly language = inject(LanguageService);
+  private readonly collator = injectNameCollator();
 
   protected readonly pluralKey = pluralKey;
+  protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly symbol = computed(() => CARD_SYMBOLS[this.key()]);
   protected readonly searching = computed(() => this.marked() !== '');
 
@@ -73,6 +86,10 @@ export class RuleCardComponent {
   );
   protected readonly namedLabels = computed(() => this.knownLabels().slice(0, NAMED_IN_CARD));
   protected readonly unnamedLabelCount = computed(() => this.knownLabels().length - NAMED_IN_CARD);
+
+  protected readonly labelGroups = computed(() =>
+    groupByLabel(this.rules(), (id) => this.labels.byId(id), this.collator()),
+  );
 
   /** Of the rule that is least far; null when none is matching. */
   protected readonly matchingProgress = computed(() => {

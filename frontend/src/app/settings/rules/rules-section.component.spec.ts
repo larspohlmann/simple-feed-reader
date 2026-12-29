@@ -9,7 +9,7 @@ import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { toggleByHand } from '../../../testing/disclosure-testing';
 import { spokenText, textWithout } from '../../../testing/dom-text-testing';
-import { heldLabels } from '../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../testing/label-testing';
 import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
@@ -440,6 +440,28 @@ describe('RulesSectionComponent', () => {
 
       await search('ENERGY');
       expect(terms()).toEqual(['climate*']);
+    });
+
+    it('keeps only the labels with a match, and counts the matches of each', async () => {
+      labels.labels.set([ENERGY, aLabelTally({ id: 7, name: 'Bikes' })]);
+      const forBikes = { action: { type: 'label', labelId: 7 } } as const;
+      mount([
+        ...SIX,
+        aLabelRule({ id: 8, term: 'solar panel' }),
+        aLabelRule({ id: 9, term: 'wind' }),
+        aLabelRule({ id: 10, term: 'solar park' }),
+        aLabelRule({ id: 11, term: 'gravel', ...forBikes }),
+      ]);
+      await toggle('label');
+      const shownLabels = (): string[] =>
+        Array.from(root().querySelectorAll('[data-testid="rule-group"] h4')).map((head) =>
+          textWithout(head, 'app-label-glyph'),
+        );
+      expect(shownLabels()).toEqual(['Bikes 1', 'Energy 3']);
+
+      await search('solar');
+      expect(shownLabels()).toEqual(['Energy 2']);
+      expect(terms(cardOf('label'))).toEqual(['solar park', 'solar panel']);
     });
 
     it('says so when no rule matches', async () => {

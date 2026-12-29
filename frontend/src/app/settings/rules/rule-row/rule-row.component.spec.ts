@@ -4,14 +4,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { spokenText, textWithout } from '../../../../testing/dom-text-testing';
-import { heldLabels } from '../../../../testing/label-testing';
-import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../../testing/rule-testing';
+import { aLabelRule, aRule, FEEDS, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { DigestAvailabilityService } from '../../../core/preferences/digest-availability.service';
-import { LabelTally } from '../../../reader/labels/labels.models';
-import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
@@ -23,7 +20,6 @@ describe('RuleRowComponent', () => {
   let fixture: ComponentFixture<RuleRowComponent>;
   const edited = jest.fn();
   const digestToggled = jest.fn();
-  const labels = heldLabels(signal<LabelTally[]>([]));
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>([]),
     resolved: signal(true),
@@ -39,7 +35,6 @@ describe('RuleRowComponent', () => {
         provideRouter([]),
         { provide: API_BASE_URL, useValue: '' },
         RuleFeedLines,
-        { provide: LabelsStore, useValue: labels },
         { provide: SubscriptionsStore, useValue: subscriptions },
         { provide: DigestAvailabilityService, useValue: digest },
       ],
@@ -56,8 +51,7 @@ describe('RuleRowComponent', () => {
   const find = <T extends HTMLElement>(testId: string): T | null =>
     root().querySelector<T>(`[data-testid="${testId}"]`);
 
-  const textOf = (element: Element | null): string =>
-    textWithout(element, '.sr-only, app-favicon, app-label-glyph');
+  const textOf = (element: Element | null): string => textWithout(element, '.sr-only, app-favicon');
   const text = (testId: string): string => textOf(find(testId));
 
   const editButton = (): HTMLButtonElement => find('rule-edit')!.querySelector('button')!;
@@ -75,20 +69,18 @@ describe('RuleRowComponent', () => {
     jest.clearAllMocks();
     subscriptions.subscriptions.set(FEEDS);
     subscriptions.resolved.set(true);
-    labels.labels.set([ENERGY]);
     digest.digestOn.set(true);
   });
 
   afterEach(() => localStorage.clear());
 
-  it('shows a mute rule on all feeds as its term and its count, with no pill, kind or feeds', () => {
+  it('shows a mute rule on all feeds as its term and its count, with no kind or feeds', () => {
     mount(aRule({ term: 'crypto', matchCount: 3 }));
 
     expect(root().dataset['testid']).toBe('rule-row');
     expect(text('rule-term')).toBe('crypto');
     expect(text('rule-count')).toBe('3 hidden');
     expect(find('rule-count')!.getAttribute('href')).toBe('/settings/rules/muted/1');
-    expect(find('rule-result')).toBeNull();
     expect(find('rule-kind')).toBeNull();
     expect(find('rule-feeds')).toBeNull();
   });
@@ -198,36 +190,26 @@ describe('RuleRowComponent', () => {
   });
 
   describe('a label rule', () => {
-    it('shows its kind, its label as a link to its posts, and its count as that link too', () => {
+    it('shows its kind, and its count as a link to the posts with its label', () => {
       mount(aLabelRule());
 
       expect(text('rule-kind')).toBe('Words');
-      expect(text('rule-result')).toBe('Energy');
-      expect(find('rule-result')!.querySelector('app-tag-glyph')).not.toBeNull();
-      expect(find('rule-result')!.getAttribute('href')).toBe('/?view=labeled&label=2');
       expect(text('rule-count')).toBe('23 labelled');
       expect(find('rule-count')!.getAttribute('href')).toBe('/?view=labeled&label=2');
     });
 
-    it('names its feeds after the label', () => {
+    it('names its feeds after its kind', () => {
       mount(aLabelRule(onlyFeeds(2)));
       const note = find('rule-kind')!.parentElement;
 
-      expect(textOf(note)).toMatch(/^Words\s*Energy\s*Only in Golem$/);
+      expect(textOf(note)).toMatch(/^Words\s*Only in Golem$/);
     });
 
-    it('shows no pill for a label that is not known, and still switches the digest', () => {
-      labels.labels.set([]);
+    it('announces a click on its digest switch', () => {
       mount(aLabelRule());
-      expect(find('rule-result')).toBeNull();
-      expect(text('rule-count')).toBe('23 labelled');
 
       digestSwitch()!.click();
       expect(digestToggled).toHaveBeenCalledTimes(1);
-
-      labels.labels.set([ENERGY]);
-      fixture.detectChanges();
-      expect(text('rule-result')).toBe('Energy');
     });
 
     it.each([
@@ -269,7 +251,7 @@ describe('RuleRowComponent', () => {
   it.each<[string, RuleDto, unknown[]]>([
     ['a mute rule on all feeds', aRule(), ['3 hidden']],
     ['a mute rule on some', aRule(onlyFeeds(2)), ['Only in Golem', '3 hidden']],
-    ['a label rule', aLabelRule(), [expect.stringMatching(/^Words\s*Energy$/), '23 labelled']],
+    ['a label rule', aLabelRule(), ['Words', '23 labelled']],
   ])('describes the Edit button of %s by the parts it shows', (_name, rule, parts) => {
     mount(rule);
 

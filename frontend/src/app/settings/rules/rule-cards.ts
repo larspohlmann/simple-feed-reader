@@ -1,3 +1,4 @@
+import { LabelTally } from '../../reader/labels/labels.models';
 import { RULE_KINDS, RulePreset } from './rule';
 import { RuleDto } from './rules-api';
 
@@ -14,6 +15,11 @@ export const NAMED_IN_CARD = 3;
 
 export interface RuleCard {
   readonly key: RuleCardKey;
+  readonly rules: readonly RuleDto[];
+}
+
+export interface LabelGroup {
+  readonly label: LabelTally | null;
   readonly rules: readonly RuleDto[];
 }
 
@@ -48,4 +54,22 @@ export function labelIdsOf(rules: readonly RuleDto[]): number[] {
   );
 
   return [...new Set(labelIds)];
+}
+
+/** The labels stand in name order; the rules without a known label come last, under null. */
+export function groupByLabel(
+  rules: readonly RuleDto[],
+  findLabel: (id: number) => LabelTally | null,
+  collator: Intl.Collator,
+): LabelGroup[] {
+  const findLabelOf = ({ action }: RuleDto): LabelTally | null =>
+    action.type === 'label' ? findLabel(action.labelId) : null;
+  const labels = labelIdsOf(rules)
+    .map(findLabel)
+    .filter((label) => label !== null)
+    .sort((left, right) => collator.compare(left.name, right.name));
+
+  return [...labels, null]
+    .map((label) => ({ label, rules: rules.filter((rule) => findLabelOf(rule) === label) }))
+    .filter((group) => group.rules.length > 0);
 }

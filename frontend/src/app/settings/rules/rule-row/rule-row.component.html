@@ -9,12 +9,6 @@
     <span class="note" [id]="'rule-note-' + id">
       @if (action.type === 'label') {
         <span data-testid="rule-kind">{{ 'settings.rules.kind.' + rule().kind | transloco }}</span>
-        @if (label(); as label) {
-          <a appPill="chip" data-testid="rule-result" routerLink="/" [queryParams]="labelledView()">
-            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
-            <span class="pill-label">{{ label.name }}</span>
-          </a>
-        }
       }
       @if (showsFeeds()) {
         @let onlyIn = 'settings.rules.feeds.onlyIn' | transloco;

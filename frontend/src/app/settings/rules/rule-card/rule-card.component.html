@@ -64,13 +64,38 @@
     </div>
   </div>
 
-  @for (rule of rules(); track rule.id) {
-    <app-rule-row
-      [rule]="rule"
-      [marked]="marked()"
-      (edit)="edit.emit(rule)"
-      (digestToggled)="digestToggled.emit(rule)"
-    />
+  @for (group of labelGroups(); track group.label?.id) {
+    @let headId = group.label === null ? null : 'rule-group-label-' + group.label.id;
+    <div
+      class="group"
+      data-testid="rule-group"
+      [attr.role]="headId === null ? null : 'group'"
+      [attr.aria-labelledby]="headId"
+    >
+      @if (group.label; as label) {
+        <h4 class="group-head">
+          <a
+            appPill="chip"
+            data-testid="rule-group-label"
+            routerLink="/"
+            [id]="headId"
+            [queryParams]="selectionQueryParams({ view: 'labeled', label: label.id })"
+          >
+            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+            <span class="pill-label">{{ label.name }}</span>
+          </a>
+          &ngsp;<span class="count" data-testid="rule-group-count">{{ group.rules.length }}</span>
+        </h4>
+      }
+      @for (rule of group.rules; track rule.id) {
+        <app-rule-row
+          [rule]="rule"
+          [marked]="marked()"
+          (edit)="edit.emit(rule)"
+          (digestToggled)="digestToggled.emit(rule)"
+        />
+      }
+    </div>
   }
   @if (!searching()) {
     <div class="add-row">
