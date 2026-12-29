@@ -44,7 +44,7 @@ final readonly class RefreshFeedsCommand
 
         $report = $this->refreshRunner->run($request);
 
-        if ($report->status === 'busy') {
+        if ($report->isBusy()) {
             $io->warning('Another refresh run is already in progress.');
 
             return Command::SUCCESS;

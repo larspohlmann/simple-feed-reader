@@ -1,0 +1,36 @@
+src/Enum/Support/BackedValues.php
+	tests/Entity/EntryShareReclassifyPersistenceTest.php
+	tests/Service/Social/BlueskyPost/EntryEmbedWriter/EntryEmbedWriterTest.php
+src/Service/Foundation/Clock/Support/DeadlineFit.php
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php
+src/Service/Foundation/Text/Support/DerivedTitle.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Entity/EntryShareReclassifyPersistenceTest.php
+	tests/Service/Social/BlueskyPost/EntryEmbedWriter/EntryEmbedWriterTest.php
+src/Service/Ingestion/Refresh/Model/RefreshReportModel.php
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php
+src/Service/Ingestion/Refresh/Model/RefreshRequestModel.php
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php
+src/Service/Ingestion/Refresh/RefreshCatchUp.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/SearchReindexCommandTest.php
+	tests/Entity/SubscriptionTest.php
+	tests/Repository/AiProviderSettingsRepositoryTest.php
+	tests/Repository/FailedMessageRepositoryTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationRunPurgerTest.php
+	tests/Service/Curation/Recommendation/Scoring/ScoringProtocolWiringTest.php
+	tests/Service/Ingestion/Ingest/EntryCategoryWriterTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Social/Social/SelfThreadEnricherTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Ingestion/Refresh/RefreshCatchUpTest.php
+src/Service/Social/BlueskyPost/BlueskyPendingEmbed.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php

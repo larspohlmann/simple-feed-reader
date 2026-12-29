@@ -10,8 +10,7 @@ use App\Enum\PlannedTaskMissReason;
 use App\Service\Foundation\Persistence\ManagerReopener;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
-use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
-use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
+use App\Service\Ingestion\Refresh\RefreshCatchUp;
 use App\Service\Operations\Logging\Loki\LokiSpoolShipper;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
@@ -24,9 +23,9 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * Refresh first, then the sweeps; the log spool ships last, even when the work or its recording throws. A refresh
- * that aborted on a persistence failure skips the sweeps that tick: the database just failed, so they wait for the
- * next one. A sweep that closes the manager has it reset before the next one runs.
+ * Refresh first, catching up within the window's first half, sweeps next, log spool last, even on a throw. A refresh
+ * that aborted on a persistence failure skips that tick's sweeps: the database just failed, so they wait for the next
+ * one. A sweep that closes the manager has it reset before the next one runs.
  */
 final readonly class MaintenanceTick
 {
@@ -34,7 +33,7 @@ final readonly class MaintenanceTick
 
     /** @param iterable<string, MaintenanceSweepInterface> $sweeps */
     public function __construct(
-        private RefreshRunner $refreshRunner,
+        private RefreshCatchUp $refreshCatchUp,
         #[AutowireIterator('app.maintenance_sweep', indexAttribute: 'index')]
         private iterable $sweeps,
         private LokiSpoolShipper $logSpoolShipper,
@@ -62,11 +61,14 @@ final readonly class MaintenanceTick
 
     private function runTick(): MaintenanceTickWorkModel
     {
-        $deadline = $this->clock->now()->modify(\sprintf('+%d seconds', $this->tickWindowSeconds));
+        $startedAt = $this->clock->now();
+        $deadline = $startedAt->modify(\sprintf('+%d seconds', $this->tickWindowSeconds));
+        $refreshDeadline = $startedAt->modify(\sprintf('+%d seconds', intdiv($this->tickWindowSeconds, 2)));
         $refresh = $this->plannedTaskRecorder->recordAround(
             $this->tickRun(PlannedTask::Refresh),
-            fn (): RefreshReportModel => $this->refreshRunner->run(
-                RefreshRequestModel::allDue(self::REFRESH_BUDGET_SECONDS),
+            fn (): RefreshReportModel => $this->refreshCatchUp->runUntil(
+                $refreshDeadline,
+                self::REFRESH_BUDGET_SECONDS,
             ),
         );
         $this->managerReopener->ensureManagerOpen();

@@ -75,6 +75,33 @@ final readonly class RefreshReportModel implements VerdictReportInterface
         return new self(self::STATUS_ABORTED, $total, $fetched, $notModified, $failed, $throttled, 0, $remaining, 0);
     }
 
+    /** Feeds whose turn ended. Those the budget deferred are absent on purpose: `remaining` still counts them. */
+    public function handled(): int
+    {
+        return $this->fetched + $this->notModified + $this->failed + $this->throttled;
+    }
+
+    /** This report followed by a later pass, which retries what this one deferred; a busy pass ran nothing. */
+    #[\NoDiscard]
+    public function plus(self $later): self
+    {
+        if ($later->isBusy()) {
+            return $this;
+        }
+
+        return new self(
+            $later->status,
+            $this->total - $this->skippedForBudget + $later->total,
+            $this->fetched + $later->fetched,
+            $this->notModified + $later->notModified,
+            $this->failed + $later->failed,
+            $this->throttled + $later->throttled,
+            $later->skippedForBudget,
+            $later->remaining,
+            $this->pruned + $later->pruned,
+        );
+    }
+
     /**
      * Whether persistence failed and the shared EntityManager is closed. A caller sharing it with other work in the
      * same request (MaintenanceTick, with the recommendation sweep) checks this before touching it again.
@@ -82,6 +109,11 @@ final readonly class RefreshReportModel implements VerdictReportInterface
     public function isAborted(): bool
     {
         return self::STATUS_ABORTED === $this->status;
+    }
+
+    public function isBusy(): bool
+    {
+        return self::STATUS_BUSY === $this->status;
     }
 
     /**
@@ -108,10 +140,10 @@ final readonly class RefreshReportModel implements VerdictReportInterface
         if ($this->isAborted()) {
             return RunVerdict::Failed;
         }
-        if (self::STATUS_BUSY === $this->status) {
+        if ($this->isBusy()) {
             return RunVerdict::Worked;
         }
 
-        return RunVerdict::fromWorkDone($this->fetched + $this->notModified + $this->failed + $this->throttled);
+        return RunVerdict::fromWorkDone($this->handled());
     }
 }
