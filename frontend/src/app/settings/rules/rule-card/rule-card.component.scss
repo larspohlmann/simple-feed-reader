@@ -1,0 +1,125 @@
+@use '../../../theme/breakpoints' as bp;
+@use '../../../theme/icon-lead';
+@use '../../../theme/icon-tile';
+@use '../../../theme/settings-panel';
+
+:host {
+  @include settings-panel.surface;
+
+  display: block;
+}
+
+.head {
+  @include icon-lead.first-line('> .icon', null);
+
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.icon {
+  @include icon-tile.look;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clear of the chevron, which stands over this line and takes no width of its own. */
+.title-line {
+  padding-inline-end: var(--space-5);
+}
+
+.title {
+  display: inline;
+  font-size: inherit;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.count {
+  margin-inline-start: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.caption,
+.info,
+.warning {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.caption {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+}
+
+.info {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.total {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.separator {
+  margin-inline: var(--space-1);
+  color: var(--text-muted);
+}
+
+.terms {
+  overflow-wrap: anywhere;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+
+  &:empty {
+    display: none;
+  }
+
+  > .matching {
+    flex: 1 0 100%;
+  }
+}
+
+.matching {
+  white-space: nowrap;
+}
+
+.matching-ring {
+  vertical-align: middle;
+}
+
+.warning {
+  margin-top: var(--space-1);
+  color: var(--warning);
+}
+
+.add-row {
+  padding: var(--space-3) var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+}
+
+@media (width <= bp.$bp-sm) {
+  .info:not(.labels) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-items: flex-start;
+  }
+
+  .separator {
+    display: none;
+  }
+}

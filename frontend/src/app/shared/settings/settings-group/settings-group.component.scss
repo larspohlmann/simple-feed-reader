@@ -1,4 +1,5 @@
 @use '../../../theme/icon-lead';
+@use '../../../theme/icon-tile';
 @use '../../../theme/settings-panel';
 
 .g-head {
@@ -14,11 +15,7 @@
 }
 
 .g-icon {
-  @include icon-lead.padded-slot(var(--icon-sm), var(--space-2));
-
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  color: var(--accent);
+  @include icon-tile.look;
 }
 
 .g-text {

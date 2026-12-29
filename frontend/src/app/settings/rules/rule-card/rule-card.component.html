@@ -1,0 +1,98 @@
+<app-disclosure appearance="card" [startOpen]="open()" (toggled)="toggled.emit($event)">
+  <div summary class="head">
+    <span class="icon"><app-icon [name]="symbol()" size="sm" /></span>
+    <div class="text">
+      <div class="title-line">
+        <h3 class="title" data-testid="rule-card-title">
+          {{ 'settings.rules.card.' + key() + '.title' | transloco }}
+        </h3>
+        &ngsp;<span class="count" data-testid="rule-card-count">{{ rules().length }}</span>
+      </div>
+      <p class="caption">{{ 'settings.rules.card.' + key() + '.caption' | transloco }}</p>
+
+      @if (key() !== 'label') {
+        <p class="info">
+          <span class="total" data-testid="rule-card-total">{{
+            matchTotal() === 0
+              ? ('settings.rules.none.mute' | transloco)
+              : ('settings.rules.count.mute' | transloco: { count: formattedTotal() })
+          }}</span>
+          @if (!open()) {
+            <ng-container [ngTemplateOutlet]="separator" />
+            <span class="terms" data-testid="rule-card-terms">
+              {{ namedTerms() }}
+              @if (unnamedTerms() > 0) {
+                {{
+                  pluralKey('settings.rules.more', unnamedTerms())
+                    | transloco: { count: unnamedTerms() }
+                }}
+              }
+            </span>
+            @if (matchingProgress() !== null) {
+              <ng-container [ngTemplateOutlet]="separator" />
+              <ng-container [ngTemplateOutlet]="matching" />
+            }
+          }
+        </p>
+      } @else if (!open()) {
+        <div class="info labels" data-testid="rule-card-labels">
+          @for (label of namedLabels(); track label.id) {
+            <span appPill="chip">
+              <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+              <span class="pill-label">{{ label.name }}</span>
+            </span>
+          }
+          @if (unnamedLabels() > 0) {
+            <span>{{
+              pluralKey('settings.rules.more', unnamedLabels())
+                | transloco: { count: unnamedLabels() }
+            }}</span>
+          }
+          @if (matchingProgress() !== null) {
+            <ng-container [ngTemplateOutlet]="matching" />
+          }
+        </div>
+      }
+
+      @if (!open() && withoutFeeds() > 0) {
+        <p class="warning" data-testid="rule-card-warning">
+          {{
+            pluralKey('settings.rules.noFeedLeft', withoutFeeds())
+              | transloco: { count: withoutFeeds() }
+          }}
+        </p>
+      }
+    </div>
+  </div>
+
+  @for (rule of rules(); track rule.id) {
+    <app-rule-row
+      [rule]="rule"
+      [marked]="marked()"
+      (edit)="edit.emit(rule)"
+      (digestToggled)="digestToggled.emit(rule)"
+    />
+  }
+  @if (!searching()) {
+    <div class="add-row">
+      <app-button variant="outline" size="sm" data-testid="rule-card-add" (click)="add.emit()">
+        {{ 'settings.rules.card.' + key() + '.add' | transloco }}
+      </app-button>
+    </div>
+  }
+</app-disclosure>
+
+<ng-template #separator>
+  &ngsp;<span class="separator" aria-hidden="true">·</span>&ngsp;
+</ng-template>
+
+<ng-template #matching>
+  <span class="matching" data-testid="rule-card-matching">
+    {{ 'settings.rules.matching' | transloco }}
+    <app-progress-ring
+      class="matching-ring"
+      [value]="matchingProgress() ?? 0"
+      [ariaLabel]="'settings.rules.matching' | transloco"
+    />
+  </span>
+</ng-template>

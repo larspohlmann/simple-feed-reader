@@ -1,0 +1,10 @@
+@use 'icon-lead';
+
+// The tinted tile round the `sm` icon that leads a settings head.
+@mixin look {
+  @include icon-lead.padded-slot(var(--icon-sm), var(--space-2));
+
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
