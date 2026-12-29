@@ -104,6 +104,7 @@ final class FeedOutcomePersisters
         return $copy;
     }
 
+    #[\NoDiscard]
     public function throttlingHostsWith(HostThrottle $hostThrottle): self
     {
         $copy = clone $this;

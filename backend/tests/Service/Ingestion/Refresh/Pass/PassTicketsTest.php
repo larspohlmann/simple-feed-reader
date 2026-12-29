@@ -141,6 +141,7 @@ final class PassTicketsTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 5,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         self::assertSame([7, 4], PassTickets::collectPrivateFeedIds($pass));
@@ -158,6 +159,7 @@ final class PassTicketsTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
         $socialFeedsByFeedId = [];
         foreach ($socialFeeds as $socialFeed) {

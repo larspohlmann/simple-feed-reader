@@ -41,6 +41,8 @@ final class Rss2ParserTest extends TestCase
     public static function ttls(): iterable
     {
         yield 'minutes' => ['<ttl>60</ttl>', 60];
+        yield 'minutes in whitespace' => ['<ttl> 60 </ttl>', 60];
+        yield 'zero' => ['<ttl>0</ttl>', 0];
         yield 'missing' => ['', null];
         yield 'empty' => ['<ttl></ttl>', null];
         yield 'no number' => ['<ttl>abc</ttl>', null];

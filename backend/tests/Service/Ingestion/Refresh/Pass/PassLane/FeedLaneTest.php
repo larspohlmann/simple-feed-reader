@@ -118,7 +118,13 @@ final class FeedLaneTest extends TestCase
 
     private function pass(Feed ...$feeds): RefreshPass
     {
-        return new RefreshPass(array_values($feeds), $this->clock, $this->deadline(), $this->claims());
+        return new RefreshPass(
+            array_values($feeds),
+            $this->clock,
+            $this->deadline(),
+            $this->claims(),
+            honoursHostWaits: false,
+        );
     }
 
     private function passHonouringHostWaits(Feed ...$feeds): RefreshPass

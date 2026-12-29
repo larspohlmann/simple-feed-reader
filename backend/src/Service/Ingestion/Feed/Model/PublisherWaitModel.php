@@ -7,8 +7,8 @@ namespace App\Service\Ingestion\Feed\Model;
 /** How long a publisher asks us to stay away: its answer's freshness, and its document's `<ttl>`. */
 final readonly class PublisherWaitModel
 {
-    private const int MAXIMUM_SECONDS = 86400;
     private const int MAXIMUM_MINUTES = 1440;
+    private const int MAXIMUM_SECONDS = self::MAXIMUM_MINUTES * 60;
 
     public int $freshForSeconds;
     public int $ttlMinutes;

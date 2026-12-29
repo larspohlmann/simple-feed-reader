@@ -708,6 +708,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 5,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         $outcomes = [];
@@ -820,6 +821,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         $outcomes = iterator_to_array($this->fetcher($respond)->fetchAll($pass, [self::idOf($home) => $home]));
@@ -1066,6 +1068,7 @@ final class ConcurrentPassFetcherTest extends TestCase
             $clock,
             $clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory(new InMemoryStore())),
+            honoursHostWaits: false,
         );
 
         foreach ($fetcher->fetchAll($pass, $socialFeedsByFeedId) as $feedId => $outcome) {

@@ -276,6 +276,7 @@ final class RefreshPassRecorderTest extends DbTestCase
             $this->clock,
             $this->clock->now()->getTimestamp() + 300,
             new FeedClaims(new LockFactory($this->lockStore)),
+            honoursHostWaits: false,
         );
     }
 
