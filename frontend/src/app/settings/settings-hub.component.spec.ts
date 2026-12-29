@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { provideFeatureCountStubs } from '../../testing/feature-count-testing';
 import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import { AuthService } from '../core/auth/auth.service';
 import { VersionService } from '../core/version.service';
@@ -25,6 +26,7 @@ describe('SettingsHubComponent', () => {
         { provide: LayoutService, useValue: { isWide } },
         { provide: AuthService, useValue: { user: () => null, isAdmin: () => false } },
         { provide: SubscriptionsStore, useValue: { unhealthyCount: signal(0) } },
+        provideFeatureCountStubs(),
         { provide: MailHealthStore, useValue: { failureCount: signal(0), refresh: jest.fn() } },
         {
           provide: VersionService,

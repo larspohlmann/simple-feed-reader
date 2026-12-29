@@ -18,6 +18,8 @@ when something is wrong: a queue that is catching up settles by itself and must 
   languages. The whole line links to Settings › Tasks.
 - **Where.** Above the "All items" card: on the phone directly below the "Feeds" title, on desktop below the search
   field. Hidden while organising and while offline.
+- **In the settings menu.** The "Background tasks" entry wears the same warning glyph, named with the same text; while
+  the Admin group is closed, its heading wears it. The menu asks for the count when it opens.
 - **No dismissing.** It goes away once the tasks have had a good run.
 
 The Tasks page keeps its statuses. A task can read "Late" there for up to an hour before the sidebar warns.

@@ -13,6 +13,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../core/auth/auth.service';
 import { PersistedToggle } from '../core/preferences/persisted-toggle';
 import { VersionService } from '../core/version.service';
+import { OverdueTasksStore } from '../reader/state/overdue-tasks.store';
 import { SubscriptionsStore } from '../reader/state/subscriptions.store';
 import { IconComponent } from '../shared/icon/icon.component';
 import { MailHealthStore } from './admin/mail/mail-health.store';
@@ -31,6 +32,7 @@ import { PillDirective } from '../shared/pill/pill.directive';
 
 type NavBadge =
   | { readonly kind: 'count'; readonly count: number; readonly labelKey: string }
+  | { readonly kind: 'warning'; readonly count: number; readonly labelKey: string }
   | { readonly kind: 'update'; readonly version: string };
 
 interface NavGroup {
@@ -65,6 +67,7 @@ export class SettingsNavComponent {
   private readonly mailHealth = inject(MailHealthStore);
   private readonly unhealthyCount = inject(SubscriptionsStore).unhealthyCount;
   private readonly mailFailureCount = this.mailHealth.failureCount;
+  private readonly overdueTasks = inject(OverdueTasksStore);
   private readonly versions = inject(VersionService);
   private readonly updateAvailable = this.versions.updateAvailable;
   private readonly latestVersion = computed(() => this.versions.latest()?.version ?? '');
@@ -86,6 +89,14 @@ export class SettingsNavComponent {
         kind: 'count',
         count: this.mailFailureCount(),
         labelKey: 'settings.mail.health.badgeLabel',
+      });
+    }
+    const overdueCount = this.overdueTasks.count();
+    if (overdueCount) {
+      badges.set('admin/tasks', {
+        kind: 'warning',
+        count: overdueCount,
+        labelKey: overdueCount === 1 ? 'reader.taskBehind' : 'reader.tasksBehind',
       });
     }
     if (this.updateAvailable()) {
@@ -124,6 +135,7 @@ export class SettingsNavComponent {
       checkedForAdmin = true;
       untracked(() => {
         this.mailHealth.refresh();
+        this.overdueTasks.reloadIfStale();
         this.versions.loadIfStale();
       });
     });
