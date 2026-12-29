@@ -32,6 +32,7 @@ const MUTED_ENTRY = {
 };
 
 const LONG_TERM = 'Donaudampfschifffahrtsgesellschaft'.padEnd(80, 'n');
+const LONG_LABEL = 'Straßenbahnhaltestellenverzeichnis'.padEnd(60, 's');
 const LONG_FEED_TITLE = 'Rindfleischetikettierungsanzeiger'.padEnd(60, 'r');
 
 const ENERGY = aLabelTally({ id: 1, name: 'Energy' });
@@ -40,6 +41,9 @@ const CREATED_RULE_ID = 7;
 
 const aMuteRule = (over: Partial<RuleDto> = {}): RuleDto =>
   aRule({ id: 5, term: '(g+)', matchCount: 1, ...over });
+
+const aLabelRule = (labelId: number, over: Partial<RuleDto>): RuleDto =>
+  aRule({ action: { type: 'label', labelId }, ...over });
 
 interface Account {
   rules: RuleDto[];
@@ -146,7 +150,19 @@ const ruleCard = (page: Page, title: string): Locator =>
   });
 
 async function openCard(page: Page, title: string): Promise<void> {
-  await ruleCard(page, title).locator('summary').click();
+  await ruleCard(page, title).locator('summary').first().click();
+}
+
+const labelGroup = (page: Page, label: string): Locator =>
+  page.getByTestId('rule-group').filter({
+    has: page.getByTestId('rule-group-label').getByText(label, { exact: true }),
+  });
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 }
 
 async function openNewRule(page: Page): Promise<Locator> {
@@ -192,9 +208,7 @@ for (const layout of LAYOUTS) {
       await expect(newRule).toHaveCount(0);
       await expect(ruleCard(page, 'Labelled automatically').getByTestId('rule-row')).toBeVisible();
       await expect(ruleRow(page)).toContainText('(g+)');
-      await expect(
-        page.getByRole('group', { name: 'Google', exact: true }).getByTestId('rule-row'),
-      ).toBeVisible();
+      await expect(labelGroup(page, 'Google').getByTestId('rule-row')).toBeVisible();
       await expect(
         ruleRow(page).getByRole('link', { name: '1 labelled', exact: true }),
       ).toHaveAttribute('href', `/?view=labeled&label=${CREATED_LABEL_ID}`);
@@ -206,7 +220,7 @@ for (const layout of LAYOUTS) {
       await expect(editRule).toHaveCount(0);
       await expect(ruleCard(page, 'Muted words').getByTestId('rule-row')).toBeVisible();
       await expect(ruleCard(page, 'Labelled automatically')).toHaveCount(0);
-      await expect(page.getByTestId('rule-group-label')).toHaveCount(0);
+      await expect(page.getByTestId('rule-group')).toHaveCount(0);
 
       await ruleRow(page).getByRole('link', { name: '1 hidden', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/rules\/muted\/7$/);
@@ -292,11 +306,35 @@ test.describe('rules on a narrow screen', () => {
     await openCard(page, 'Muted words');
     await expect(ruleRow(page)).toContainText(LONG_TERM);
     await expect(ruleRow(page).getByTestId('rule-feeds')).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+  test('a label group sums its rules up, opens on its own and cuts a long label', async ({
+    page,
+  }) => {
+    const labels = [
+      aLabelTally({ id: 1, name: LONG_LABEL, articleCount: 3 }),
+      aLabelTally({ id: 2, name: 'Energy' }),
+    ];
+    const rules = [
+      aLabelRule(1, { id: 5, term: 'nightjet', matchCount: 3 }),
+      aLabelRule(1, { id: 6, term: 'sleeper', matchCount: 2 }),
+      aLabelRule(2, { id: 7, term: 'solar', matchCount: 0 }),
+    ];
+    await stubAccount(page, { labels, rules });
+
+    await page.goto('/settings/rules');
+    await openCard(page, 'Labelled automatically');
+    const group = labelGroup(page, LONG_LABEL);
+    await expect(group.getByTestId('rule-group-count')).toHaveText('2 rules');
+    await expect(group.getByTestId('rule-group-total')).toHaveText('3 labelled');
+    await expect(group.getByTestId('rule-group-terms')).toContainText('sleeper, nightjet');
+    await expect(ruleRow(page).filter({ visible: true })).toHaveCount(0);
+
+    await group.locator('summary').click();
+    await expect(ruleRow(page).filter({ visible: true })).toHaveCount(2);
+    await expect(group.getByTestId('rule-group-terms')).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
   });
 });
 
