@@ -1141,6 +1141,14 @@
         "oldest": "Ältestes",
         "status": "Status"
       },
+      "warning": {
+        "stuckOne": "1 Aufgabe ist seit über einer Stunde nicht mehr gut durchgelaufen: {{tasks}}.",
+        "stuck": "{{count}} Aufgaben sind seit über einer Stunde nicht mehr gut durchgelaufen: {{tasks}}.",
+        "stopped": {
+          "tick": "Zuletzt lief eine Hintergrundaufgabe {{ago}}. Prüfe den Cronjob, der den Wartungs-Tick aufruft.",
+          "scheduler": "Zuletzt lief eine Hintergrundaufgabe {{ago}}. Prüfe, ob der Worker läuft."
+        }
+      },
       "every": "alle {{interval}}",
       "everyMinute": "jede Minute",
       "hourly": "stündlich",
@@ -2490,6 +2498,8 @@
     "updateAvailableAdminLabel": "Update verfügbar: Version {{version}} — „Über“ öffnen",
     "trialDaysLeft": "Testphase · noch {{days}} Tage",
     "trialDayLeft": "Testphase · noch 1 Tag",
+    "taskBehind": "1 Hintergrundaufgabe hängt",
+    "tasksBehind": "{{count}} Hintergrundaufgaben hängen",
     "forYouReady": "Empfehlungen sind fertig",
     "forYouView": "Ansehen",
     "forYouFailed": "Empfehlungen fehlgeschlagen. Versuch es noch einmal.",

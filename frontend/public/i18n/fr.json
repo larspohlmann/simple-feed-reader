@@ -1141,6 +1141,14 @@
         "oldest": "Plus ancien",
         "status": "Statut"
       },
+      "warning": {
+        "stuckOne": "1 tâche n'a pas abouti depuis plus d'une heure : {{tasks}}.",
+        "stuck": "{{count}} tâches n'ont pas abouti depuis plus d'une heure : {{tasks}}.",
+        "stopped": {
+          "tick": "La dernière tâche de fond a tourné {{ago}}. Vérifiez la tâche cron qui appelle le tick de maintenance.",
+          "scheduler": "La dernière tâche de fond a tourné {{ago}}. Vérifiez que le worker est en marche."
+        }
+      },
       "every": "toutes les {{interval}}",
       "everyMinute": "chaque minute",
       "hourly": "toutes les heures",
@@ -2490,6 +2498,8 @@
     "updateAvailableAdminLabel": "Mise à jour disponible : version {{version}} — ouvrir À propos",
     "trialDaysLeft": "Essai · {{days}} jours restants",
     "trialDayLeft": "Essai · 1 jour restant",
+    "taskBehind": "1 tâche de fond est en retard",
+    "tasksBehind": "{{count}} tâches de fond sont en retard",
     "forYouReady": "Recommandations prêtes",
     "forYouView": "Voir",
     "forYouFailed": "Échec des recommandations. Réessayez.",

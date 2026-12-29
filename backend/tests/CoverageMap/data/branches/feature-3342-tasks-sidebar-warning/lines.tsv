@@ -1,0 +1,86 @@
+src/Controller/Admin/AdminTaskController.php	d0992ff971bf3554ac8c6b18cc563f403c61ad39
+	__construct()	17-21
+	list()	23-27
+	overdueCount()	29-33
+	tests/Controller/Admin/AdminTaskControllerTest.php	21,26,32
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	21
+src/Entity/PlannedTaskRun.php	807cb86bbd13f0c2832c15c295cd2127d3ad8225
+	__construct()	52-56
+	getDriver()	63-66
+	getFailedAt()	103-106
+	getFailureMessage()	108-111
+	getFinishedAt()	73-76
+	getKeptUpAt()	78-81
+	getKeptUpMillis()	83-86
+	getLastAttemptAt()	113-118
+	getMissReason()	93-96
+	getMissedAt()	88-91
+	getMissesSinceKeptUp()	98-101
+	getStartedAt()	68-71
+	getTask()	58-61
+	isUnfinished()	120-123
+	tests/Controller/Admin/AdminTaskControllerTest.php	54-55,60,65,70,75,80,85,90,95,100,105,110,115,117,122
+	tests/Entity/PlannedTaskRunTest.php	54-55,122
+	tests/EventListener/PlannedTaskRunListenerTest.php	60,65,70,80,105,115,117,122
+	tests/Http/Admin/PlannedTasksJsonTest.php	60,65,70,75,80,85,90,95,100,105,110,122
+	tests/Repository/PlannedTaskRunRepositoryTest.php	60,65,70,75,80,85,95,100,105,110,122
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	60,65,70,75,80,90,95,100,105,110,122
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php	54-55,60,65,80,115,117
+	tests/Service/Operations/PlannedTask/PlannedTaskOverviewTest.php	54-55,65,70,80,105,115,117,122
+	tests/Service/Operations/PlannedTask/PlannedTaskRecorderTest.php	60,65,75,80,85,95,100,105,110
+src/Http/Admin/OverdueTasksJson.php	36ce9d07ac6fde2da4d018f6da895644ab2cbdc2
+	from()	10-13
+	tests/Controller/Admin/AdminTaskControllerTest.php	12
+src/Http/Admin/PlannedTasksJson.php	1074d1b005d3807b72e2aef65315b2ae0e26858e
+	backlog()	85-92
+	from()	39-48
+	stopped()	76-82
+	task()	51-73
+	tests/Controller/Admin/AdminTaskControllerTest.php	41-47,53,55-72,78-81,87-91
+	tests/Http/Admin/PlannedTasksJsonTest.php	41-47,53,55-72,78-81
+src/Service/Operations/PlannedTask/Model/OverdueTasksModel.php	750a5f37f1b0ca163a9142997fd0f544cd3e17c0
+	__construct()	12-16
+	tests/Controller/Admin/AdminTaskControllerTest.php	16
+	tests/Http/Admin/PlannedTasksJsonTest.php	16
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php	16
+src/Service/Operations/PlannedTask/Model/StoppedDriverModel.php	012d25b88657e05175ca2cb79e40341bc42df3c7
+	__construct()	11-15
+	tests/Controller/Admin/AdminTaskControllerTest.php	15
+	tests/Http/Admin/PlannedTasksJsonTest.php	15
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php	15
+src/Service/Operations/PlannedTask/OverdueTasks.php	859e9a13d3371a3733e7fe0e1e841a78782744b6
+	__construct()	19-25
+	findLapsedTasks()	45-56
+	findOverdue()	27-38
+	findStoppedDriver()	58-66
+	isOverdue()	75-85
+	isRunBy()	68-73
+	tests/Controller/Admin/AdminTaskControllerTest.php	25,29-32,34-37,47-51,55,60-62,65,70,72,77-78,81-82,84
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	25
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php	25,29-32,34-37,47-51,55,60-62,65,70,72,77-79,81-82,84
+src/Service/Operations/PlannedTask/PlannedTaskExpectations.php	7ff6abf97a1012f64e3de69613e95e5fdc7d2516
+	__construct()	16-18
+	findNewestRun()	35-46
+	resolveExpectedSeconds()	20-27
+	resolveLateSeconds()	29-32
+	tests/Controller/Admin/AdminTaskControllerTest.php	18,22-23,26,31,37-41,45
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	18
+	tests/EventListener/PlannedTaskRunListenerTest.php	18,22-23,31,37-41,45
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php	18,22-23,26,31,37-41,45
+	tests/Service/Operations/PlannedTask/PlannedTaskOverviewTest.php	18,22-23,26,31,37-41,45
+src/Service/Operations/PlannedTask/PlannedTaskOverview.php	0e9f0fe8d3f08fb619e5dadf8a53a7f81c266220
+	__construct()	21-29
+	buildLateSince()	78-81
+	decideStatus()	84-101
+	findRecordingBegan()	174-182
+	hasFailedLastAttempt()	103-109
+	hasWaitingWork()	162-171
+	isHidden()	145-159
+	isLate()	111-126
+	isPilingUp()	129-139
+	list()	32-61
+	pickBacklogs()	68-76
+	tests/Controller/Admin/AdminTaskControllerTest.php	29,34-43,45-47,49-57,60,70,72-75,80,90,93-94,96,100,105-106,108,116-117,119-121,123,125,131-133,138,147-149,151-154,158,164-165,170,176-179,181
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php	29
+	tests/EventListener/PlannedTaskRunListenerTest.php	29,34-43,45-47,49-57,60,70,72-75,80,90,93,96,100,105-106,108,116-117,119-120,123,125,131-133,138,147-149,151-154,158,164-165,170,176-179,181
+	tests/Service/Operations/PlannedTask/PlannedTaskOverviewTest.php	29,34-43,45-47,49-57,60,70,72-75,80,90-91,93-94,96-97,100,105-106,108,116-117,119-121,123,125,131-134,138,147-149,151-154,158,164-166,170,176-179,181

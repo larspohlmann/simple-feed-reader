@@ -1,0 +1,53 @@
+src/Entity/PlannedTaskRun.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Enum/PlannedTask.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Enum/Support/BackedValues.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Http/Admin/OverdueTasksJson.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+src/Service/Foundation/Clock/NaiveUtcClock.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/KernelTimezoneTest.php
+	tests/Repository/MailSendFailureRepositoryTest.php
+	tests/Repository/MailServerSettingsRepositoryTest.php
+	tests/Repository/MutedEntryCurationReadsTest.php
+	tests/Repository/RecommendationRunTimingRepositoryTest.php
+	tests/Repository/SavedSearchRepositoryTest.php
+	tests/Repository/SharedLinkRepositoryTest.php
+	tests/Service/Content/Comments/CommentsSource/LemmyCommentsSourceTest.php
+	tests/Service/Curation/Recommendation/Llm/LlmRecommendationEngineTest.php
+	tests/Service/Curation/Recommendation/Llm/Run/RecommendationProviderCallTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationCallRecorderTest.php
+	tests/Service/Curation/Trending/TrendingDayTickTest.php
+	tests/Service/Library/EntryList/ConnectedAccountStatesTest.php
+	tests/Service/Library/Search/SavedSearchNetworksTest.php
+	tests/Service/Operations/Worker/WorkerRunSweepTest.php
+	tests/Service/Outbound/Fetch/FetchConcurrencyWiringTest.php
+	tests/Service/Social/Social/FeedNetworkListenerTest.php
+	tests/Service/Social/Social/SelfThreadFolderTest.php
+src/Service/Operations/PlannedTask/Model/OverdueTasksModel.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Http/Admin/PlannedTasksJsonTest.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Service/Operations/PlannedTask/Model/StoppedDriverModel.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Http/Admin/PlannedTasksJsonTest.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Service/Operations/PlannedTask/OverdueTasks.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Service/Operations/PlannedTask/PlannedTaskActivity.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+src/Service/Operations/PlannedTask/PlannedTaskExpectations.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php
+	tests/Service/Operations/PlannedTask/PlannedTaskOverviewTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Service/Operations/PlannedTask/OverdueTasksTest.php

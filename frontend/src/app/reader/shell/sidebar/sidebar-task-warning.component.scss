@@ -1,0 +1,27 @@
+:host {
+  display: contents;
+}
+
+.task-warning {
+  display: grid;
+  flex: none;
+  min-height: var(--sidebar-row-h);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+// Drawn inside the link: the sidebar's scroller would clip a ring outside it.
+.task-warning:focus-visible {
+  outline-offset: calc(var(--space-0) * -1);
+}
+
+@media (pointer: coarse) {
+  .task-warning {
+    min-height: var(--tap-target);
+  }
+}
+
+:host-context(.sidebar-airy) .task-warning {
+  margin: var(--space-2) var(--sidebar-card-pad) var(--space-1);
+}

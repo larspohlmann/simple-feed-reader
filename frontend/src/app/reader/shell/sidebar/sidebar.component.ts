@@ -38,6 +38,7 @@ import { OrganiseFolders, organisableToggle } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
+import { SidebarTaskWarningComponent } from './sidebar-task-warning.component';
 import { SidebarViewsComponent } from './sidebar-views.component';
 import {
   TagNode,
@@ -73,6 +74,7 @@ import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.s
 import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { sameIds } from '../../../core/same-ids';
 import { LabelsStore } from '../../labels/labels.store';
+import { AuthService } from '../../../core/auth/auth.service';
 import { TagsStore } from '../../state/tags.store';
 import { injectOffline } from '../../../offline/connectivity.service';
 
@@ -100,6 +102,7 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
     CdkDrag,
     SidebarTagTreeComponent,
     SidebarTagsHeadMenuComponent,
+    SidebarTaskWarningComponent,
     SidebarViewsComponent,
     NgTemplateOutlet,
     ScrollOutsideZoneDirective,
@@ -117,6 +120,7 @@ export class SidebarComponent {
   protected readonly notificationCount = inject(NotificationCountStore);
   protected readonly trendingCount = inject(TrendingCountStore);
   protected readonly labels = inject(LabelsStore);
+  protected readonly auth = inject(AuthService);
 
   readonly tagTree = input.required<TagNode[]>();
   private readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));

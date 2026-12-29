@@ -239,7 +239,7 @@ services:
         arguments:
             $concurrency: '%fetch_concurrency%'
 
-    App\Service\Operations\PlannedTask\PlannedTaskOverview:
+    App\Service\Operations\PlannedTask\PlannedTaskExpectations:
         arguments:
             $tickIntervalSeconds: '%maintenance_tick_interval_seconds%'
 

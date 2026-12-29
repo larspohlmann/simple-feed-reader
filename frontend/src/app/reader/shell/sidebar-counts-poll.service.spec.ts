@@ -231,6 +231,7 @@ describe('SidebarCountsPoll', () => {
     expect(featureCounts.forYou.reloadIfStale).toHaveBeenCalledTimes(1);
     expect(featureCounts.yourStream.reloadIfStale).toHaveBeenCalledTimes(1);
     expect(featureCounts.notifications.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.overdueTasks.reloadIfStale).toHaveBeenCalledTimes(1);
   });
 
   it('regaining the tab reloads each feature count', async () => {
@@ -242,6 +243,7 @@ describe('SidebarCountsPoll', () => {
     expect(featureCounts.forYou.reloadIfStale).toHaveBeenCalledTimes(1);
     expect(featureCounts.yourStream.reloadIfStale).toHaveBeenCalledTimes(1);
     expect(featureCounts.notifications.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.overdueTasks.reloadIfStale).toHaveBeenCalledTimes(1);
   });
 
   it('reloads the followed stories on tab regain even before the next build is due', async () => {
@@ -293,6 +295,17 @@ describe('SidebarCountsPoll', () => {
       expect(refreshes()).toBe(beforeSlowTicks + 1);
       expect(reloadFull).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(markerReads);
+    });
+
+    it('asks for the overdue tasks on a slow tick too (#3342)', async () => {
+      await start('a');
+      setVisibility('hidden');
+      await elapse(SIDEBAR_HIDDEN_SLOWDOWN_AFTER_MS);
+      featureCounts.overdueTasks.reloadIfStale.mockClear();
+
+      await elapse(SIDEBAR_HIDDEN_POLL_INTERVAL_MS);
+
+      expect(featureCounts.overdueTasks.reloadIfStale).toHaveBeenCalledTimes(1);
     });
 
     it('starts its time over each time it is hidden', async () => {

@@ -1,0 +1,10 @@
+@if (overdueTasks.count(); as count) {
+  <a class="task-warning" routerLink="/settings/admin/tasks">
+    <app-warning-box>
+      <span class="warning-glyph" aria-hidden="true">⚠</span>
+      <span class="warning-text">{{
+        (count === 1 ? 'reader.taskBehind' : 'reader.tasksBehind') | transloco: { count }
+      }}</span>
+    </app-warning-box>
+  </a>
+}

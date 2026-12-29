@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Router, provideRouter } from '@angular/router';
+import { provideFeatureCountStubs } from '../../testing/feature-count-testing';
 import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import { AuthService } from '../core/auth/auth.service';
 import { ReaderLocationService } from '../core/auth/reader-location.service';
@@ -153,6 +154,7 @@ describe('SettingsShellComponent reader return link', () => {
           useValue: { user: () => ({ id: 1 }), isAdmin: () => false },
         },
         { provide: SubscriptionsStore, useValue: { unhealthyCount: () => 0 } },
+        provideFeatureCountStubs(),
         { provide: MailHealthStore, useValue: { failureCount: () => 0, refresh: () => undefined } },
         {
           provide: VersionService,

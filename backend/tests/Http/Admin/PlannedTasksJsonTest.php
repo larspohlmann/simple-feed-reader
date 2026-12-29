@@ -10,9 +10,11 @@ use App\Enum\PlannedTaskDriver;
 use App\Enum\PlannedTaskMissReason;
 use App\Http\Admin\PlannedTasksJson;
 use App\Repository\PlannedTaskRunRepository;
+use App\Service\Operations\PlannedTask\Model\OverdueTasksModel;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatusModel;
+use App\Service\Operations\PlannedTask\Model\StoppedDriverModel;
 use App\Tests\DbTestCase;
 
 /** @phpstan-import-type TaskJson from PlannedTasksJson */
@@ -76,7 +78,7 @@ final class PlannedTasksJsonTest extends DbTestCase
     {
         $json = PlannedTasksJson::from([
             new PlannedTaskStatusModel(PlannedTask::Transcripts, null, 120, PlannedTaskStatus::Late, []),
-        ]);
+        ], new OverdueTasksModel([], null));
 
         $task = $json['tasks'][0];
         self::assertSame('transcripts', $task['task']);
@@ -94,13 +96,36 @@ final class PlannedTasksJsonTest extends DbTestCase
         self::assertNull($task['failureMessage']);
     }
 
-    /** @return array{task: string, status: string, expectedSeconds: int, driver: ?string, startedAt: ?string, finishedAt: ?string, unfinished: bool, keptUpAt: ?string, keptUpMillis: ?int, missedAt: ?string, missReason: ?string, missesSinceKeptUp: int, failedAt: ?string, failureMessage: ?string, backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>} */
+    public function testOnlyTheOverdueTasksAreMarked(): void
+    {
+        $json = PlannedTasksJson::from([
+            new PlannedTaskStatusModel(PlannedTask::Refresh, null, 60, PlannedTaskStatus::Late, []),
+            new PlannedTaskStatusModel(PlannedTask::Digests, null, 60, PlannedTaskStatus::Late, []),
+        ], new OverdueTasksModel([PlannedTask::Digests], null));
+
+        self::assertSame([false, true], array_column($json['tasks'], 'overdue'));
+        self::assertNull($json['stopped']);
+    }
+
+    public function testAStoppedDriverIsNamedWithItsLastAttempt(): void
+    {
+        $since = new \DateTimeImmutable('2026-12-14 08:00:00', new \DateTimeZone('UTC'));
+        $stopped = new StoppedDriverModel(PlannedTaskDriver::Tick, $since);
+
+        $json = PlannedTasksJson::from([], new OverdueTasksModel([], $stopped));
+
+        self::assertSame(['driver' => 'tick', 'since' => '2026-12-14T08:00:00+00:00'], $json['stopped']);
+    }
+
+    /** @return array{task: string, status: string, expectedSeconds: int, driver: ?string, startedAt: ?string, finishedAt: ?string, unfinished: bool, keptUpAt: ?string, keptUpMillis: ?int, missedAt: ?string, missReason: ?string, missesSinceKeptUp: int, failedAt: ?string, failureMessage: ?string, backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>, overdue: bool} */
     private function taskJson(PlannedTask $task, PlannedTaskStatus $status): array
     {
         $this->entityManager->clear();
         $run = $this->repository()->findAllByTask()[$task->value];
 
-        return PlannedTasksJson::from([new PlannedTaskStatusModel($task, $run, 60, $status, [])])['tasks'][0];
+        $models = [new PlannedTaskStatusModel($task, $run, 60, $status, [])];
+
+        return PlannedTasksJson::from($models, new OverdueTasksModel([], null))['tasks'][0];
     }
 
     private function event(PlannedTask $task, string $at): PlannedTaskEventModel

@@ -1164,8 +1164,10 @@ and in-sentence link or retry button take the global `.warning-glyph`,
 `.note-link` is amber inside the box and accent outside it. Spacing to its
 neighbours and the wording belong to the consumer — the box holds no i18n. Used
 by `app-paywall-notice` (#785, #855), the reader's fallback note, the throttled
-comments note (#1140), the unhealthy-feed error box (#847) and the email
-digest's image address check (#3269).
+comments note (#1140), the unhealthy-feed error box (#847), the email
+digest's image address check (#3269), the admin's sidebar line about background
+tasks that are behind (`app-sidebar-task-warning`, #3342) and the Tasks page's
+explanation of it.
 
 **Not for:** a danger message with an action — that is `error-banner`. The
 amber ring reads as "heads up", not "this failed".

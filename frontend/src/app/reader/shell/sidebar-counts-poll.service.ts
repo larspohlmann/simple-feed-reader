@@ -11,6 +11,7 @@ import { SubscriptionsStore } from '../state/subscriptions.store';
 import { ForYouCountStore } from '../state/for-you-count.store';
 import { YourStreamCountStore } from '../state/your-stream-count.store';
 import { NotificationCountStore } from '../notifications/notification-count.store';
+import { OverdueTasksStore } from '../state/overdue-tasks.store';
 
 /** How long a visible page may sit untouched before the poll gives up on it: a
  *  reader left open with nobody at the screen. A hidden tab is never given up on.
@@ -69,6 +70,7 @@ export class SidebarCountsPoll {
   private readonly forYouCount = inject(ForYouCountStore);
   private readonly yourStreamCount = inject(YourStreamCountStore);
   private readonly notificationCount = inject(NotificationCountStore);
+  private readonly overdueTasks = inject(OverdueTasksStore);
   private readonly zone = inject(NgZone);
   private readonly apiBase = inject(API_BASE_URL);
 
@@ -195,6 +197,7 @@ export class SidebarCountsPoll {
     this.forYouCount.reloadIfStale();
     this.yourStreamCount.reloadIfStale();
     this.notificationCount.reloadIfStale();
+    this.overdueTasks.reloadIfStale();
   }
 
   private async refreshMarkerBaseline(): Promise<void> {

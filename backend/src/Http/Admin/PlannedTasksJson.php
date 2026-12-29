@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Admin;
 
+use App\Service\Operations\PlannedTask\Model\OverdueTasksModel;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatusModel;
+use App\Service\Operations\PlannedTask\Model\StoppedDriverModel;
 use App\Service\Operations\Queue\Model\QueueDepthModel;
 
 /**
@@ -23,7 +25,8 @@ use App\Service\Operations\Queue\Model\QueueDepthModel;
  *     missesSinceKeptUp: int,
  *     failedAt: ?string,
  *     failureMessage: ?string,
- *     backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>
+ *     backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>,
+ *     overdue: bool
  * }
  */
 final readonly class PlannedTasksJson
@@ -31,15 +34,21 @@ final readonly class PlannedTasksJson
     /**
      * @param list<PlannedTaskStatusModel> $statuses
      *
-     * @return array{tasks: list<TaskJson>}
+     * @return array{tasks: list<TaskJson>, stopped: ?array{driver: string, since: string}}
      */
-    public static function from(array $statuses): array
+    public static function from(array $statuses, OverdueTasksModel $overdue): array
     {
-        return ['tasks' => array_map(self::task(...), $statuses)];
+        return [
+            'tasks' => array_map(
+                static fn (PlannedTaskStatusModel $status): array => self::task($status, $overdue),
+                $statuses,
+            ),
+            'stopped' => self::stopped($overdue->stopped),
+        ];
     }
 
     /** @return TaskJson */
-    private static function task(PlannedTaskStatusModel $status): array
+    private static function task(PlannedTaskStatusModel $status, OverdueTasksModel $overdue): array
     {
         $run = $status->run;
 
@@ -59,6 +68,16 @@ final readonly class PlannedTasksJson
             'failedAt' => $run?->getFailedAt()?->format(\DATE_ATOM),
             'failureMessage' => $run?->getFailureMessage(),
             'backlogs' => array_map(self::backlog(...), $status->backlogs),
+            'overdue' => in_array($status->task, $overdue->tasks, true),
+        ];
+    }
+
+    /** @return ?array{driver: string, since: string} */
+    private static function stopped(?StoppedDriverModel $stopped): ?array
+    {
+        return $stopped === null ? null : [
+            'driver' => $stopped->driver->value,
+            'since' => $stopped->since->format(\DATE_ATOM),
         ];
     }
 

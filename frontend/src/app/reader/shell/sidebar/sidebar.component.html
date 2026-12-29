@@ -55,6 +55,9 @@
         </button>
       </div>
     }
+    @if (auth.isAdmin() && !organising() && !offline()) {
+      <app-sidebar-task-warning />
+    }
     <div class="card views-group">
       @if (!organising()) {
         <app-sidebar-views

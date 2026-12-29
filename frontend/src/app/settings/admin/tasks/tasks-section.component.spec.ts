@@ -2,8 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../../core/api';
+import { TranslocoService } from '@jsverse/transloco';
+import {
+  provideFeatureCountStubs,
+  stubOverdueTasks,
+} from '../../../../testing/feature-count-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { PlannedTaskDto } from '../../../admin/admin.models';
+import { PlannedTaskDto, StoppedDriverDto } from '../../../admin/admin.models';
 import { TasksSectionComponent } from './tasks-section.component';
 
 const BASE = 'https://api.test';
@@ -11,15 +16,18 @@ const ENDPOINT = `${BASE}/api/admin/tasks`;
 
 describe('TasksSectionComponent', () => {
   let http: HttpTestingController;
+  let overdueTasks: ReturnType<typeof stubOverdueTasks>;
 
   function mount(): ComponentFixture<TasksSectionComponent> {
     TestBed.resetTestingModule();
+    overdueTasks = stubOverdueTasks();
     TestBed.configureTestingModule({
       imports: [TasksSectionComponent, provideTranslocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: BASE },
+        provideFeatureCountStubs({ overdueTasks }),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -28,9 +36,12 @@ describe('TasksSectionComponent', () => {
     return fixture;
   }
 
-  function show(tasks: PlannedTaskDto[]): ComponentFixture<TasksSectionComponent> {
+  function show(
+    tasks: PlannedTaskDto[],
+    stopped: StoppedDriverDto | null = null,
+  ): ComponentFixture<TasksSectionComponent> {
     const fixture = mount();
-    http.expectOne(ENDPOINT).flush({ tasks });
+    http.expectOne(ENDPOINT).flush({ tasks, stopped });
     fixture.detectChanges();
     return fixture;
   }
@@ -52,6 +63,7 @@ describe('TasksSectionComponent', () => {
       failedAt: null,
       failureMessage: null,
       backlogs: [],
+      overdue: false,
       ...overrides,
     };
   }
@@ -325,7 +337,7 @@ describe('TasksSectionComponent', () => {
   it('reloads on refresh', () => {
     const fixture = show([]);
     fixture.nativeElement.querySelector('.refresh button').click();
-    http.expectOne(ENDPOINT).flush({ tasks: [task({})] });
+    http.expectOne(ENDPOINT).flush({ tasks: [task({})], stopped: null });
     fixture.detectChanges();
 
     expect(rows(fixture)).toHaveLength(1);
@@ -337,5 +349,87 @@ describe('TasksSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-error-banner')).not.toBeNull();
+  });
+
+  function warning(fixture: ComponentFixture<TasksSectionComponent>): Element | null {
+    return fixture.nativeElement.querySelector('app-warning-box');
+  }
+
+  function stoppedBy(driver: StoppedDriverDto['driver']): StoppedDriverDto {
+    return { driver, since: '2026-12-14T08:00:00+00:00' };
+  }
+
+  it('shows no warning while nothing is overdue, even when nothing runs', () => {
+    const fixture = show([task({ status: 'late' })], stoppedBy('tick'));
+
+    expect(warning(fixture)).toBeNull();
+  });
+
+  it('names the one stuck task above the table', () => {
+    const fixture = show([task({ overdue: true }), task({ task: 'digests' })]);
+
+    expect(text(warning(fixture)!.querySelector('.warning-text'))).toBe(
+      '1 task has had no good run for over an hour: Feed refresh.',
+    );
+    expect(warning(fixture)!.nextElementSibling?.classList).toContain('scroll');
+  });
+
+  it('counts several stuck tasks and names them in the order of the answer', () => {
+    const fixture = show([
+      task({ task: 'refresh', overdue: true }),
+      task({ task: 'digests' }),
+      task({ task: 'link_cards', overdue: true, status: 'failing' }),
+    ]);
+
+    expect(text(warning(fixture))).toContain(
+      '2 tasks have had no good run for over an hour: Feed refresh, Link cards.',
+    );
+  });
+
+  it.each([
+    ['tick', 'Check the cron job that calls the maintenance tick.'],
+    ['scheduler', 'Check that the worker is running.'],
+  ] as const)('says when the %s stopped instead of naming the tasks', (driver, advice) => {
+    const fixture = show([task({ overdue: true })], stoppedBy(driver));
+
+    expect(text(warning(fixture)!.querySelector('.warning-text'))).toBe(
+      `The last background task ran 2 hr. ago. ${advice}`,
+    );
+  });
+
+  it('keeps the menu icon in step: a load asks for the overdue count too', () => {
+    const fixture = show([]);
+    expect(overdueTasks.reloadIfStale).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.load();
+    http.expectOne(ENDPOINT).flush({ tasks: [], stopped: null });
+
+    expect(overdueTasks.reloadIfStale).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the stuck tasks in a language that arrives later', () => {
+    const fixture = show([task({ overdue: true })]);
+
+    TestBed.inject(TranslocoService).setTranslation(
+      { 'settings.tasks.name.refresh': 'Feed-Aktualisierung' },
+      'en',
+    );
+    fixture.detectChanges();
+
+    expect(text(fixture.nativeElement.querySelector('app-warning-box'))).toContain(
+      'Feed-Aktualisierung',
+    );
+  });
+
+  it('drops the warning once a refresh finds nothing overdue', () => {
+    const fixture = show([task({ overdue: true })]);
+    expect(warning(fixture)).not.toBeNull();
+
+    fixture.nativeElement.querySelector('.refresh button').click();
+    http.expectOne(ENDPOINT).flush({ tasks: [task({})], stopped: null });
+    fixture.detectChanges();
+
+    expect(rows(fixture)).toHaveLength(1);
+    expect(warning(fixture)).toBeNull();
   });
 });
