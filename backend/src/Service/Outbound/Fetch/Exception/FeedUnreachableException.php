@@ -6,7 +6,7 @@ namespace App\Service\Outbound\Fetch\Exception;
 
 /**
  * Nothing usable arrived: no answer at all, or an answer that was not the feed
- * (any non-2xx but 304, 410, 429 and a 503 with a Retry-After, which have their own meanings).
+ * (any non-2xx but 304, 410, 429 and a 503 naming a wait of a minute or more, which have their own meanings).
  */
 final class FeedUnreachableException extends FetchException
 {

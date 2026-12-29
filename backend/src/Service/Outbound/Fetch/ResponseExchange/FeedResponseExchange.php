@@ -7,6 +7,7 @@ namespace App\Service\Outbound\Fetch\ResponseExchange;
 use App\Service\Outbound\Fetch\Exception\FeedGoneException;
 use App\Service\Outbound\Fetch\Exception\FeedThrottledException;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\ExchangeStepModel;
 use App\Service\Outbound\Fetch\Model\FetchAttemptModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
@@ -129,7 +130,8 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
     private function isThrottle(int $status, ?int $retryAfterSeconds): bool
     {
         return FeedThrottledException::STATUS_CODE === $status
-            || (Response::HTTP_SERVICE_UNAVAILABLE === $status && null !== $retryAfterSeconds);
+            || (Response::HTTP_SERVICE_UNAVAILABLE === $status
+                && $retryAfterSeconds >= HostThrottle::MINIMUM_WAIT_SECONDS);
     }
 
     private function retryAfterSeconds(ResponseInterface $response): ?int

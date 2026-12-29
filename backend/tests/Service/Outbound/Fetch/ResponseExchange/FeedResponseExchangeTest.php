@@ -227,10 +227,28 @@ final class FeedResponseExchangeTest extends TestCase
         }
     }
 
+    public function testAnOutageThatEndsInExactlyAMinuteIsAThrottle(): void
+    {
+        try {
+            $this->exchange()->onHeaders(
+                $this->respond(new MockResponse('', [
+                    'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
+                    'response_headers' => ['retry-after' => '60'],
+                ])),
+                $this->attempt(),
+            );
+            self::fail('Expected a FeedThrottledException.');
+        } catch (FeedThrottledException $exception) {
+            self::assertSame(60, $exception->retryAfterSeconds);
+        }
+    }
+
     /** @return iterable<string, array{string|null}> */
     public static function unusableEnds(): iterable
     {
         yield 'no header at all' => [null];
+        yield 'no wait at all' => ['0'];
+        yield 'just under a minute' => ['59'];
         yield 'something unparseable' => ['soon'];
         yield 'a date already past' => ['Wed, 05 Aug 2026 11:59:00 GMT'];
     }
