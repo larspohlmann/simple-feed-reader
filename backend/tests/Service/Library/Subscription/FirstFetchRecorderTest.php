@@ -114,6 +114,19 @@ final class FirstFetchRecorderTest extends DbTestCase
         self::assertSame('Mon, 20 Jul 2026 08:30:00 GMT', $feed->getLastModified());
     }
 
+    public function testAFirstFetchKeepsToTheDocumentsTtl(): void
+    {
+        $feed = $this->feed();
+        $discovered = new DiscoveredFeedModel(
+            $feed->getUrl(),
+            new ParsedFeedModel('Discovered', null, null, null, [$this->parsedEntry('a', null)], ttlMinutes: 60),
+        );
+
+        $this->recordFirstFetch($feed, $discovered);
+
+        self::assertSame(60, $feed->getFetchIntervalMinutes());
+    }
+
     /**
      * EntryIngestor never flushes, so an entry has no id before record()'s flush: the index must get the id the
      * database assigned, which calling index() anywhere inside record() would not ensure.

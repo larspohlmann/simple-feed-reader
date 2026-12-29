@@ -172,6 +172,52 @@ final class FeedOutcomePersisterTest extends DbTestCase
         self::assertNull($reloaded->getLastNewEntryAt());
     }
 
+    public function testAStoredDocumentWaitsUntilItsAnswerIsStale(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(
+                FetchResponseModel::fetched($feed->getUrl(), false, $this->rss(), null, null, 900),
+            ),
+            $this->clock->now(),
+        );
+
+        $reloaded = $this->reload($feed);
+        self::assertSame('2026-07-21 12:15:00', $reloaded->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(5, $reloaded->getFetchIntervalMinutes());
+    }
+
+    public function testAStoredDocumentsTtlBecomesItsInterval(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+        $body = str_replace('<title>T</title>', '<title>T</title><ttl>60</ttl>', $this->rss());
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(FetchResponseModel::fetched($feed->getUrl(), false, $body, null, null)),
+            $this->clock->now(),
+        );
+
+        self::assertSame(60, $this->reload($feed)->getFetchIntervalMinutes());
+    }
+
+    public function testANotModifiedFeedWaitsUntilItsAnswerIsStale(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+
+        $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::succeeded(FetchResponseModel::notModified($feed->getUrl(), false, null, null, 14400)),
+            $this->clock->now(),
+        );
+
+        $reloaded = $this->reload($feed);
+        self::assertSame('2026-07-21 16:00:00', $reloaded->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(90, $reloaded->getFetchIntervalMinutes());
+    }
+
     public function testAFailedFlushAbortsAndIsLoggedAsAnError(): void
     {
         $feed = $this->feed('https://one.example.com/feed');

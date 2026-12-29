@@ -7,6 +7,7 @@ namespace App\Service\Library\Subscription;
 use App\Entity\Subscription;
 use App\Repository\UnreadCountRepository;
 use App\Service\Ingestion\Feed\FeedScheduler;
+use App\Service\Ingestion\Feed\Model\PublisherWaitModel;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
@@ -61,7 +62,11 @@ final readonly class FirstFetchRecorder
             new FeedIngestContext($this->clock->now(), null),
         );
         $feed->recordCacheValidators($discovered->etag, $discovered->lastModified);
-        $this->scheduler->recordSuccess($feed, \count($createdEntries));
+        $this->scheduler->recordSuccess(
+            $feed,
+            \count($createdEntries),
+            new PublisherWaitModel(ttlMinutes: $discovered->document->ttlMinutes ?? 0),
+        );
         $this->enrichmentQueue->queue($createdEntries);
         $this->entityManager->flush();
 

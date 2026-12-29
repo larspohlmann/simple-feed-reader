@@ -7,6 +7,7 @@ namespace App\Service\Ingestion\Refresh;
 use App\Entity\Feed;
 use App\Repository\FeedRepository;
 use App\Service\Ingestion\Feed\FeedScheduler;
+use App\Service\Ingestion\Feed\Model\PublisherWaitModel;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Exception\FeedParseException;
 use App\Service\Ingestion\Refresh\Model\FeedOutcome;
@@ -126,7 +127,11 @@ final readonly class FeedOutcomePersister
         $this->applyPermanentRedirect($feed, $response);
 
         // Outside the try: recording a failure flushes, which would bring a rolled-back page back.
-        return $this->pageStore->store($feed, IncomingFeedModel::parsed($parsed), $context);
+        return $this->pageStore->store(
+            $feed,
+            IncomingFeedModel::parsed($parsed, $response->freshForSeconds),
+            $context,
+        );
     }
 
     /** @throws \DateMalformedStringException */
@@ -134,7 +139,7 @@ final readonly class FeedOutcomePersister
     {
         // A moved feed can answer 304 at its new address; without this the redirect chain is re-walked every time.
         $this->applyPermanentRedirect($feed, $response);
-        $this->scheduler->recordNotModified($feed);
+        $this->scheduler->recordNotModified($feed, new PublisherWaitModel($response->freshForSeconds));
         $this->entityManager->flush();
         $this->shareEnrichment->enrich($feed);
 

@@ -313,6 +313,44 @@ final class FeedResponseExchangeTest extends TestCase
         self::assertSame('https://example.com/feed', $fetched->finalUrl);
     }
 
+    public function testAFetchedAnswerSaysHowLongItStaysFresh(): void
+    {
+        $response = $this->respond(new MockResponse('<rss/>', [
+            'http_code' => Response::HTTP_OK,
+            'response_headers' => ['cache-control' => 'max-age=900'],
+        ]));
+
+        $fetched = $this->exchange()->onBody($response, $this->attempt())->responseOrThrow();
+
+        self::assertSame(900, $fetched->freshForSeconds);
+    }
+
+    public function testANotModifiedAnswerSaysHowLongItStaysFresh(): void
+    {
+        $step = $this->exchange()->onHeaders(
+            $this->respond(new MockResponse('', [
+                'http_code' => Response::HTTP_NOT_MODIFIED,
+                'response_headers' => ['cache-control' => 'max-age=900'],
+            ])),
+            $this->attempt(),
+        );
+
+        self::assertNotNull($step->outcome);
+        self::assertSame(900, $step->outcome->responseOrThrow()->freshForSeconds);
+    }
+
+    public function testAnExpiryWithoutADateCountsFromTheClock(): void
+    {
+        $response = $this->respond(new MockResponse('<rss/>', [
+            'http_code' => Response::HTTP_OK,
+            'response_headers' => ['expires' => 'Wed, 05 Aug 2026 12:10:00 GMT'],
+        ]));
+
+        $fetched = $this->exchange()->onBody($response, $this->attempt())->responseOrThrow();
+
+        self::assertSame(600, $fetched->freshForSeconds);
+    }
+
     public function testABodyOverTheSizeCapIsRejected(): void
     {
         $oversized = new MockResponse(str_repeat('x', ResponseSizeLimit::Feed->bytes() + 1), ['http_code' => 200]);

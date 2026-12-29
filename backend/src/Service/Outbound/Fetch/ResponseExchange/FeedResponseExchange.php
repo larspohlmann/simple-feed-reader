@@ -13,6 +13,7 @@ use App\Service\Outbound\Fetch\Model\FetchAttemptModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Service\Outbound\Fetch\Model\ResponseExchangeKind;
+use App\Service\Outbound\Fetch\Support\FreshnessHeader;
 use App\Service\Outbound\Fetch\Support\ResponseBody;
 use App\Service\Outbound\Fetch\Support\ResponseHeader;
 use App\Service\Outbound\Fetch\Support\RetryAfterHeader;
@@ -52,7 +53,9 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
         }
 
         if (Response::HTTP_NOT_MODIFIED === $status) {
-            return ExchangeStepModel::concluded(FetchOutcomeModel::succeeded($this->notModifiedOrEmptyFetch($attempt)));
+            return ExchangeStepModel::concluded(
+                FetchOutcomeModel::succeeded($this->notModifiedOrEmptyFetch($response, $attempt)),
+            );
         }
 
         if (Response::HTTP_GONE === $status) {
@@ -84,12 +87,15 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             $body,
             ResponseHeader::first($response, 'etag'),
             ResponseHeader::first($response, 'last-modified'),
+            FreshnessHeader::secondsFrom($response, $this->clock->now()),
         ));
     }
 
     /** A 304 answering an unconditional request confirms nothing; it becomes an empty fetch instead. */
-    private function notModifiedOrEmptyFetch(FetchAttemptModel $attempt): FetchResponseModel
-    {
+    private function notModifiedOrEmptyFetch(
+        ResponseInterface $response,
+        FetchAttemptModel $attempt,
+    ): FetchResponseModel {
         $ticket = $attempt->ticket->feedTicket();
         if (!$ticket->isConditional()) {
             return FetchResponseModel::fetched($attempt->url, $attempt->permanentRedirect, '', null, null);
@@ -100,6 +106,7 @@ final readonly class FeedResponseExchange implements ResponseExchangeInterface
             $attempt->permanentRedirect,
             $ticket->etag,
             $ticket->lastModified,
+            FreshnessHeader::secondsFrom($response, $this->clock->now()),
         );
     }
 

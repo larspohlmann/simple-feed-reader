@@ -8,6 +8,7 @@ use App\Enum\CommentsLoad;
 use App\Service\Ingestion\Parser\Exception\FeedParseException;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Tests\Support\FeedFormatParsers;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class Rss2ParserTest extends TestCase
@@ -24,6 +25,26 @@ final class Rss2ParserTest extends TestCase
             XML;
 
         return FeedFormatParsers::feed($xml)->entries[0];
+    }
+
+    #[DataProvider('ttls')]
+    public function testReadsHowManyMinutesTheChannelAsksToBeKept(string $ttlXml, ?int $minutes): void
+    {
+        $feed = FeedFormatParsers::feed(
+            '<rss version="2.0"><channel><title>Blog</title>' . $ttlXml . '</channel></rss>',
+        );
+
+        self::assertSame($minutes, $feed->ttlMinutes);
+    }
+
+    /** @return iterable<string, array{string, ?int}> */
+    public static function ttls(): iterable
+    {
+        yield 'minutes' => ['<ttl>60</ttl>', 60];
+        yield 'missing' => ['', null];
+        yield 'empty' => ['<ttl></ttl>', null];
+        yield 'no number' => ['<ttl>abc</ttl>', null];
+        yield 'negative' => ['<ttl>-5</ttl>', null];
     }
 
     public function testCarriesPodcastEnclosureIntoAttachments(): void

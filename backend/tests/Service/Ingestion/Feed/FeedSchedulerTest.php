@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Enum\FeedStatus;
 use App\Enum\SourceFormat;
 use App\Service\Ingestion\Feed\FeedScheduler;
+use App\Service\Ingestion\Feed\Model\PublisherWaitModel;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Support\RetryAfterHeader;
 use App\Service\Social\Social\PrivateFeedKindByAddress;
@@ -40,7 +41,7 @@ final class FeedSchedulerTest extends TestCase
         $feed = new Feed('https://example.com/feed');
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 120);
 
-        $this->scheduler->recordSuccess($feed, 3);
+        $this->scheduler->recordSuccess($feed, 3, PublisherWaitModel::none());
 
         // A source that shows life is polled at the floor at once, so the rest
         // of a burst interleaves instead of blocking the top of All items.
@@ -52,7 +53,7 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame('2026-07-21 12:05:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
 
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 8);
-        $this->scheduler->recordSuccess($feed, 1);
+        $this->scheduler->recordSuccess($feed, 1, PublisherWaitModel::none());
         self::assertSame(5, $feed->getFetchIntervalMinutes());
     }
 
@@ -60,7 +61,7 @@ final class FeedSchedulerTest extends TestCase
     {
         $feed = new Feed('https://example.com/feed');
 
-        $this->scheduler->recordSuccess($feed, 2);
+        $this->scheduler->recordSuccess($feed, 2, PublisherWaitModel::none());
 
         self::assertSame('2026-07-21 12:00:00', $feed->getLastNewEntryAt()?->format('Y-m-d H:i:s'));
     }
@@ -70,7 +71,7 @@ final class FeedSchedulerTest extends TestCase
         $feed = new Feed('https://example.com/feed');
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 7);
 
-        $this->scheduler->recordNotModified($feed);
+        $this->scheduler->recordNotModified($feed, PublisherWaitModel::none());
 
         self::assertSame(11, $feed->getFetchIntervalMinutes());
     }
@@ -82,7 +83,7 @@ final class FeedSchedulerTest extends TestCase
 
         // A 200 that carried nothing new is a successful fetch, but not an
         // update: the "last new content" mark must not advance on it.
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
 
         self::assertSame('2026-07-20 08:00:00', $feed->getLastNewEntryAt()?->format('Y-m-d H:i:s'));
         self::assertSame('2026-07-21 12:00:00', $feed->getLastSuccessfulFetchAt()?->format('Y-m-d H:i:s'));
@@ -94,7 +95,7 @@ final class FeedSchedulerTest extends TestCase
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 60);
         $feed->recordNewEntries(new \DateTimeImmutable('2026-07-20 08:00:00'));
 
-        $this->scheduler->recordNotModified($feed);
+        $this->scheduler->recordNotModified($feed, PublisherWaitModel::none());
 
         self::assertSame(90, $feed->getFetchIntervalMinutes());
         self::assertSame('2026-07-21 12:00:00', $feed->getLastSuccessfulFetchAt()?->format('Y-m-d H:i:s'));
@@ -205,13 +206,13 @@ final class FeedSchedulerTest extends TestCase
         $feed = new Feed('https://example.com/feed');
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 60);
 
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
         self::assertSame(90, $feed->getFetchIntervalMinutes());
 
         // The grow-on-empty branch is capped at 2 h, so the first fetch after a
         // quiet spell cannot accumulate more than that (#643).
         $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 300);
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
         self::assertSame(120, $feed->getFetchIntervalMinutes());
     }
 
@@ -221,7 +222,7 @@ final class FeedSchedulerTest extends TestCase
             $feed = new Feed('https://example.com/feed');
             $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), $corrupted);
 
-            $this->scheduler->recordSuccess($feed, 0);
+            $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
 
             self::assertSame(5, $feed->getFetchIntervalMinutes());
             self::assertGreaterThan($this->clock->now(), $feed->getNextFetchAt());
@@ -233,7 +234,7 @@ final class FeedSchedulerTest extends TestCase
         $feed = new Feed('https://example.com/feed');
         $this->failedTimes($feed, 5);
 
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
 
         self::assertSame(0, $feed->getConsecutiveFailures());
         self::assertNull($feed->getLastErrorMessage());
@@ -344,8 +345,8 @@ final class FeedSchedulerTest extends TestCase
         $busy = self::buildFeed($url, $sourceFormat, 110);
         $quiet = self::buildFeed($url, $sourceFormat, 110);
 
-        $this->scheduler->recordSuccess($busy, 3);
-        $this->scheduler->recordSuccess($quiet, 0);
+        $this->scheduler->recordSuccess($busy, 3, PublisherWaitModel::none());
+        $this->scheduler->recordSuccess($quiet, 0, PublisherWaitModel::none());
 
         self::assertSame($floorMinutes, $busy->getFetchIntervalMinutes());
         self::assertSame($ceilingMinutes, $quiet->getFetchIntervalMinutes());
@@ -370,7 +371,7 @@ final class FeedSchedulerTest extends TestCase
     {
         $feed = self::buildFeed('social:mastodon:1:list:7', SourceFormat::MASTODON_API, 1);
 
-        $this->scheduler->recordSuccess($feed, 0);
+        $this->scheduler->recordSuccess($feed, 0, PublisherWaitModel::none());
 
         self::assertSame(15, $feed->getFetchIntervalMinutes());
     }
@@ -396,7 +397,7 @@ final class FeedSchedulerTest extends TestCase
             $feed->recordNewEntries(new \DateTimeImmutable($lastNewEntryAt));
         }
 
-        $this->scheduler->recordNotModified($feed);
+        $this->scheduler->recordNotModified($feed, PublisherWaitModel::none());
 
         self::assertSame($expectedMinutes, $feed->getFetchIntervalMinutes());
     }
@@ -424,7 +425,7 @@ final class FeedSchedulerTest extends TestCase
         $intervals = [];
 
         for ($fetch = 0; $fetch < 5; ++$fetch) {
-            $this->scheduler->recordNotModified($feed);
+            $this->scheduler->recordNotModified($feed, PublisherWaitModel::none());
             $intervals[] = $feed->getFetchIntervalMinutes();
         }
 
@@ -436,9 +437,74 @@ final class FeedSchedulerTest extends TestCase
         $feed = self::buildFeed('https://example.com/feed', SourceFormat::XML, 720);
         $feed->recordNewEntries(new \DateTimeImmutable('2026-07-01 00:00:00'));
 
-        $this->scheduler->recordSuccess($feed, 1);
+        $this->scheduler->recordSuccess($feed, 1, PublisherWaitModel::none());
 
         self::assertSame(5, $feed->getFetchIntervalMinutes());
+    }
+
+    #[DataProvider('publisherWaits')]
+    public function testAFeedIsNotAskedBeforeItsPublisherAllowsIt(
+        int $newEntryCount,
+        PublisherWaitModel $wait,
+        int $expectedInterval,
+        string $expectedNextFetch,
+    ): void {
+        $feed = self::buildFeed('https://example.com/feed', SourceFormat::XML, 60);
+
+        $this->scheduler->recordSuccess($feed, $newEntryCount, $wait);
+
+        self::assertSame($expectedInterval, $feed->getFetchIntervalMinutes());
+        self::assertSame($expectedNextFetch, $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
+    /** @return iterable<string, array{int, PublisherWaitModel, int, string}> */
+    public static function publisherWaits(): iterable
+    {
+        yield 'fresh for longer than the floor' => [1, new PublisherWaitModel(900), 5, '2026-07-21 12:15:00'];
+        yield 'fresh for less than the floor' => [1, new PublisherWaitModel(60), 5, '2026-07-21 12:05:00'];
+        yield 'fresh for a year' => [1, new PublisherWaitModel(31536000), 5, '2026-07-22 12:00:00'];
+        yield 'fresh for longer than an integer holds' => [
+            1,
+            new PublisherWaitModel(PHP_INT_MAX),
+            5,
+            '2026-07-22 12:00:00',
+        ];
+        yield 'a ttl of an hour' => [1, new PublisherWaitModel(ttlMinutes: 60), 60, '2026-07-21 13:00:00'];
+        yield 'a ttl below the floor' => [1, new PublisherWaitModel(ttlMinutes: 1), 5, '2026-07-21 12:05:00'];
+        yield 'a ttl of a week' => [1, new PublisherWaitModel(ttlMinutes: 10000), 1440, '2026-07-22 12:00:00'];
+        yield 'nothing new, a ttl below the grown interval' => [
+            0,
+            new PublisherWaitModel(ttlMinutes: 60),
+            90,
+            '2026-07-21 13:30:00',
+        ];
+        yield 'nothing new, a ttl above the grown interval' => [
+            0,
+            new PublisherWaitModel(ttlMinutes: 240),
+            240,
+            '2026-07-21 16:00:00',
+        ];
+        yield 'fresh for longer than the ttl' => [1, new PublisherWaitModel(7200, 60), 60, '2026-07-21 14:00:00'];
+    }
+
+    #[DataProvider('notModifiedFreshness')]
+    public function testANotModifiedFeedWaitsUntilItsAnswerIsStale(
+        int $freshForSeconds,
+        string $expectedNextFetch,
+    ): void {
+        $feed = self::buildFeed('https://example.com/feed', SourceFormat::XML, 60);
+
+        $this->scheduler->recordNotModified($feed, new PublisherWaitModel($freshForSeconds));
+
+        self::assertSame(90, $feed->getFetchIntervalMinutes());
+        self::assertSame($expectedNextFetch, $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
+    /** @return iterable<string, array{int, string}> */
+    public static function notModifiedFreshness(): iterable
+    {
+        yield 'stale before the grown interval ends' => [60, '2026-07-21 13:30:00'];
+        yield 'fresh beyond the grown interval' => [7200, '2026-07-21 14:00:00'];
     }
 
     private static function buildFeed(string $url, string $sourceFormat, int $intervalMinutes): Feed

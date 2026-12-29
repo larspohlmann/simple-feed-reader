@@ -7,6 +7,7 @@ namespace App\Service\Ingestion\Feed;
 use App\Entity\Feed;
 use App\Enum\SocialFeedKind;
 use App\Service\Ingestion\Feed\Model\PollPaceModel;
+use App\Service\Ingestion\Feed\Model\PublisherWaitModel;
 use App\Service\Ingestion\Feed\PrivateFeedKind\PrivateFeedKindInterface;
 use App\Service\Outbound\Fetch\HostThrottle;
 use Symfony\Component\Clock\ClockInterface;
@@ -36,13 +37,14 @@ final readonly class FeedScheduler
     /**
      * @throws \DateMalformedStringException
      */
-    public function recordSuccess(Feed $feed, int $newEntryCount): void
+    public function recordSuccess(Feed $feed, int $newEntryCount, PublisherWaitModel $wait): void
     {
         // New entries reset to the floor at once, not by halving, or a burst blocks the top of All items (#643).
         $interval = $newEntryCount > 0 ? $this->pickPace($feed)->floorMinutes : $this->grownInterval($feed);
 
         $now = $this->clock->now();
-        $feed->recordSuccessfulFetch($now, $interval);
+        $feed->recordSuccessfulFetch($now, max($interval, $wait->ttlMinutes));
+        $this->waitUntilStale($feed, $wait);
         if ($newEntryCount > 0) {
             $feed->recordNewEntries($now);
         }
@@ -51,9 +53,9 @@ final readonly class FeedScheduler
     /**
      * @throws \DateMalformedStringException
      */
-    public function recordNotModified(Feed $feed): void
+    public function recordNotModified(Feed $feed, PublisherWaitModel $wait): void
     {
-        $feed->recordSuccessfulFetch($this->clock->now(), $this->grownInterval($feed));
+        $this->recordSuccess($feed, 0, $wait);
     }
 
     /**
@@ -77,6 +79,15 @@ final readonly class FeedScheduler
         $wait = $this->hostThrottle->remainingSeconds($feed->getUrl());
 
         $feed->scheduleNextFetchAt($this->clock->now()->modify(sprintf('+%d seconds', $wait)));
+    }
+
+    /** @throws \DateMalformedStringException */
+    private function waitUntilStale(Feed $feed, PublisherWaitModel $wait): void
+    {
+        $staleAt = $this->clock->now()->modify(sprintf('+%d seconds', $wait->freshForSeconds));
+        if ($staleAt > $feed->getNextFetchAt()) {
+            $feed->scheduleNextFetchAt($staleAt);
+        }
     }
 
     private function cadenceSeconds(Feed $feed): int
