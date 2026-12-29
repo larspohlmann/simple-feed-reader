@@ -7,6 +7,7 @@ import {
   totalUnseen,
   unseenNetworks,
 } from '../app/reader/state/notification-counts';
+import { OverdueTasksStore } from '../app/reader/state/overdue-tasks.store';
 import { YourStreamCountStore } from '../app/reader/state/your-stream-count.store';
 import { NO_YOUR_STREAM_TALLY } from '../app/reader/state/your-stream-tally';
 
@@ -39,10 +40,18 @@ export function stubNotificationCount() {
   } satisfies Pick<NotificationCountStore, keyof NotificationCountStore>;
 }
 
+export function stubOverdueTasks() {
+  return {
+    count: signal(0),
+    reloadIfStale: jest.fn(),
+  } satisfies Pick<OverdueTasksStore, keyof OverdueTasksStore>;
+}
+
 export interface FeatureCountStubs {
   forYou: ReturnType<typeof stubForYouCount>;
   yourStream: ReturnType<typeof stubYourStreamCount>;
   notifications: ReturnType<typeof stubNotificationCount>;
+  overdueTasks: ReturnType<typeof stubOverdueTasks>;
 }
 
 export function stubFeatureCounts(): FeatureCountStubs {
@@ -50,6 +59,7 @@ export function stubFeatureCounts(): FeatureCountStubs {
     forYou: stubForYouCount(),
     yourStream: stubYourStreamCount(),
     notifications: stubNotificationCount(),
+    overdueTasks: stubOverdueTasks(),
   };
 }
 
@@ -66,5 +76,6 @@ export function provideFeatureCountStubs(stubs: Partial<FeatureCountStubs> = {})
     { provide: ForYouCountStore, useValue: stubs.forYou ?? stubForYouCount() },
     { provide: YourStreamCountStore, useValue: stubs.yourStream ?? stubYourStreamCount() },
     { provide: NotificationCountStore, useValue: stubs.notifications ?? stubNotificationCount() },
+    { provide: OverdueTasksStore, useValue: stubs.overdueTasks ?? stubOverdueTasks() },
   ];
 }
