@@ -125,6 +125,44 @@ Copy, under `reader`, beside `trialDayLeft`:
 - [ ] **Step 5: Name the sidebar warning** in the design language's list of `<app-warning-box>` users.
 - [ ] **Step 6: Commit** `feat(#3342): admins see stuck background tasks in the sidebar`.
 
+### Task 5: The Tasks page explains the warning
+
+Added on request after Task 3, together with the menu icon (already built).
+
+**Files:**
+- Rename: `OverdueTaskCount` → `backend/src/Service/Operations/PlannedTask/OverdueTasks.php`, its test likewise
+- Create: `backend/src/Service/Operations/PlannedTask/Model/OverdueTasksModel.php`, `.../Model/StoppedDriverModel.php`
+- Modify: `PlannedTaskExpectations`, `PlannedTaskOverview` (call only), `AdminTaskController`, `PlannedTasksJson` and their tests; `frontend/src/app/admin/admin.models.ts`, `admin-api.ts`, `frontend/src/app/settings/admin/tasks/tasks-section.component.{ts,html,scss,spec.ts}`, `frontend/public/i18n/{en,de,fr,es}.json`, `docs/design-language.md` (users of `<app-warning-box>`)
+
+**Interfaces — Produces:**
+- `PlannedTaskExpectations::findNewestRun(array $runs): ?PlannedTaskRun`, the run with the latest attempt; replaces `findNewestDriver()`, whose callers read `?->getDriver()`
+- `StoppedDriverModel(PlannedTaskDriver $driver, \DateTimeImmutable $since)`
+- `OverdueTasksModel(list<PlannedTask> $tasks, ?StoppedDriverModel $stopped)`
+- `OverdueTasks::findOverdue(): OverdueTasksModel`; `stopped` is set when the newest attempt is more than 3600 s old, exactly 3600 s is not. No extra query.
+- `PlannedTasksJson::from(array $statuses, OverdueTasksModel $overdue)`: each task gains `overdue: bool`, the top level gains `stopped: {driver: string, since: string}|null` (`DATE_ATOM`). `/overdue-count` keeps its response.
+- `PlannedTaskDto.overdue: boolean`; `StoppedDriverDto { driver: 'scheduler' | 'tick'; since: string }`; `AdminApi.tasks()` answers `{ tasks, stopped }`
+
+Copy, under `settings.tasks.warning`; `{{tasks}}` is the overdue tasks' translated names in the order of the response, joined by ", "; `{{ago}}` is `formatAgo(stopped.since)`:
+
+| Key | en | de |
+|---|---|---|
+| `stuckOne` | 1 task has had no good run for over an hour: {{tasks}}. | 1 Aufgabe ist seit über einer Stunde nicht mehr gut durchgelaufen: {{tasks}}. |
+| `stuck` | {{count}} tasks have had no good run for over an hour: {{tasks}}. | {{count}} Aufgaben sind seit über einer Stunde nicht mehr gut durchgelaufen: {{tasks}}. |
+| `stopped.tick` | The last background task ran {{ago}}. Check the cron job that calls the maintenance tick. | Zuletzt lief eine Hintergrundaufgabe {{ago}}. Prüfe den Cronjob, der den Wartungs-Tick aufruft. |
+| `stopped.scheduler` | The last background task ran {{ago}}. Check that the worker is running. | Zuletzt lief eine Hintergrundaufgabe {{ago}}. Prüfe, ob der Worker läuft. |
+
+| Key | fr | es |
+|---|---|---|
+| `stuckOne` | 1 tâche n'a pas abouti depuis plus d'une heure : {{tasks}}. | 1 tarea lleva más de una hora sin completarse bien: {{tasks}}. |
+| `stuck` | {{count}} tâches n'ont pas abouti depuis plus d'une heure : {{tasks}}. | {{count}} tareas llevan más de una hora sin completarse bien: {{tasks}}. |
+| `stopped.tick` | La dernière tâche de fond a tourné {{ago}}. Vérifiez la tâche cron qui appelle le tick de maintenance. | La última tarea en segundo plano se ejecutó {{ago}}. Comprueba la tarea cron que llama al tick de mantenimiento. |
+| `stopped.scheduler` | La dernière tâche de fond a tourné {{ago}}. Vérifiez que le worker est en marche. | La última tarea en segundo plano se ejecutó {{ago}}. Comprueba que el worker esté en marcha. |
+
+- [ ] **Step 1: Rename and widen the service, tests first.** The existing cases assert `count($model->tasks)`. New: which tasks are named; `stopped` null at −3600 s and set at −3601 s with driver and time; null while any task was attempted recently, even as a miss or a failure; null with no rows; the newest attempt's driver wins.
+- [ ] **Step 2: Endpoint and mapper, tests first.** The list marks an overdue task and not a healthy one, `stopped` in both forms; `/overdue-count` is unchanged.
+- [ ] **Step 3: Component spec first:** no box when nothing is overdue, even with `stopped` set; one and several stuck tasks by name; both stopped texts, which win over the stuck text; the box goes when a refresh finds nothing overdue. The box sits above `.scroll`, inside the loaded branch.
+- [ ] **Step 4: Implement, run the specs, commit** `feat(#3342): the tasks page explains the warning`.
+
 ### Task 4: Sign-off, review, gates, PR
 
 - [ ] **Step 1: Render it for sign-off.** Serve the worktree's frontend natively on a spare port, with the count response stubbed to 19 and to 1. Screenshots for Lars: light and dark, desktop and phone width, boxed and airy sidebar. Wait for the sign-off; apply corrections.

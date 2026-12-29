@@ -20,9 +20,13 @@ when something is wrong: a queue that is catching up settles by itself and must 
   field. Hidden while organising and while offline.
 - **In the settings menu.** The "Background tasks" entry wears the same warning glyph, named with the same text; while
   the Admin group is closed, its heading wears it. The menu asks for the count when it opens.
+- **On the Tasks page.** While the count is above 0, a warning box above the table says why, in one of two forms:
+  - Some tasks are stuck: "2 tasks have had no good run for over an hour: Feed refresh, Link cards."
+  - Nothing has been attempted for over an hour: when the last background task ran, and what to check: the cron job that
+    calls the maintenance tick, or the worker, whichever ran last.
 - **No dismissing.** It goes away once the tasks have had a good run.
 
-The Tasks page keeps its statuses. A task can read "Late" there for up to an hour before the sidebar warns.
+The Tasks page keeps its statuses and its table. A task can read "Late" there for up to an hour before the sidebar warns.
 
 ## Server
 
@@ -31,6 +35,9 @@ It is a bearer-token JSON request like any other, so a native client can use it.
 
 It reads the task runs (at most 27 rows). Only for an overdue task it also asks whether that task's feature is in use,
 with the checks the tick already runs. It reads no queue depth, so it needs no cache.
+
+`GET /api/admin/tasks` additionally marks each task with `overdue`, by the same rule, and carries `stopped`: null, or the
+driver that ran last and since when, once nothing has been attempted for over an hour.
 
 The rules for the expected interval, the late limit and the newest driver live in `PlannedTaskOverview` today. They move
 to one service that the overview and the new count share; the overview's results do not change. A task only one driver
