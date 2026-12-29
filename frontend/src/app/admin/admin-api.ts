@@ -15,6 +15,7 @@ import {
   PlannedTaskDto,
   RedisDecision,
   SelfUpdateStatusDto,
+  StoppedDriverDto,
 } from './admin.models';
 
 @Injectable({ providedIn: 'root' })
@@ -22,8 +23,10 @@ export class AdminApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
 
-  tasks(): Observable<{ tasks: PlannedTaskDto[] }> {
-    return this.http.get<{ tasks: PlannedTaskDto[] }>(`${this.base}/api/admin/tasks`);
+  tasks(): Observable<{ tasks: PlannedTaskDto[]; stopped: StoppedDriverDto | null }> {
+    return this.http.get<{ tasks: PlannedTaskDto[]; stopped: StoppedDriverDto | null }>(
+      `${this.base}/api/admin/tasks`,
+    );
   }
 
   listUsers(): Observable<{ users: AdminUserDto[] }> {

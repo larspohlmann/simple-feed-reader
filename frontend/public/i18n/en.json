@@ -1141,6 +1141,14 @@
         "oldest": "Oldest",
         "status": "Status"
       },
+      "warning": {
+        "stuckOne": "1 task has had no good run for over an hour: {{tasks}}.",
+        "stuck": "{{count}} tasks have had no good run for over an hour: {{tasks}}.",
+        "stopped": {
+          "tick": "The last background task ran {{ago}}. Check the cron job that calls the maintenance tick.",
+          "scheduler": "The last background task ran {{ago}}. Check that the worker is running."
+        }
+      },
       "every": "every {{interval}}",
       "everyMinute": "every minute",
       "hourly": "hourly",

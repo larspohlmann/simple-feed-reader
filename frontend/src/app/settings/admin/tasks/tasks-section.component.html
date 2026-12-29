@@ -16,6 +16,12 @@
         (action)="load()"
       />
     } @else {
+      @if (warning(); as message) {
+        <app-warning-box class="warning">
+          <span class="warning-glyph" aria-hidden="true">⚠</span>
+          <span class="warning-text">{{ message.key | transloco: message.params }}</span>
+        </app-warning-box>
+      }
       <div class="scroll">
         <table class="tasks">
           <thead>

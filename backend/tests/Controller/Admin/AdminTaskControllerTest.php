@@ -141,16 +141,52 @@ final class AdminTaskControllerTest extends ApiTestCase
     public function testATaskWithoutAGoodRunForTwoHoursIsCounted(): void
     {
         $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
-        $run = new PlannedTaskRun(PlannedTask::Refresh, PlannedTaskDriver::Scheduler);
-        (new \ReflectionProperty(PlannedTaskRun::class, 'keptUpAt'))
-            ->setValue($run, new \DateTimeImmutable('-2 hours', new \DateTimeZone('UTC')));
-        $this->entityManager()->persist($run);
-        $this->entityManager()->flush();
+        $this->storeKeptUpRun(PlannedTask::Refresh, PlannedTaskDriver::Scheduler, '-2 hours');
 
         $this->getAs($admin, self::OVERDUE_COUNT);
 
         self::assertResponseIsSuccessful();
         self::assertSame(['overdue' => 1], $this->payload($this->client));
+    }
+
+    public function testTheListMarksTheOverdueTaskAndNotTheHealthyOne(): void
+    {
+        $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
+        $this->storeKeptUpRun(PlannedTask::Refresh, PlannedTaskDriver::Scheduler, '-2 hours');
+        $this->storeKeptUpRun(PlannedTask::ImageVerification, PlannedTaskDriver::Scheduler, '-10 seconds');
+
+        $this->getAs($admin);
+
+        $tasks = array_column($this->tasks(), null, 'task');
+        self::assertTrue($tasks['refresh']['overdue']);
+        self::assertFalse($tasks['image_verification']['overdue']);
+        self::assertNull($this->payload($this->client)['stopped']);
+    }
+
+    public function testTheListNamesTheDriverThatStopped(): void
+    {
+        $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
+        $since = $this->storeKeptUpRun(PlannedTask::Refresh, PlannedTaskDriver::Tick, '-2 hours');
+
+        $this->getAs($admin);
+
+        self::assertSame(
+            ['driver' => 'tick', 'since' => $since->format(\DATE_ATOM)],
+            $this->payload($this->client)['stopped'],
+        );
+    }
+
+    private function storeKeptUpRun(PlannedTask $task, PlannedTaskDriver $driver, string $ago): \DateTimeImmutable
+    {
+        $at = new \DateTimeImmutable($ago, new \DateTimeZone('UTC'));
+        $run = new PlannedTaskRun($task, $driver);
+        foreach (['startedAt', 'finishedAt', 'keptUpAt'] as $field) {
+            (new \ReflectionProperty(PlannedTaskRun::class, $field))->setValue($run, $at);
+        }
+        $this->entityManager()->persist($run);
+        $this->entityManager()->flush();
+
+        return $at;
     }
 
     private function getAs(User $user, string $path = self::TASKS): void

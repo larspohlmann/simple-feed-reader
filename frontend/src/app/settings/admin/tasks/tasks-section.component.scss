@@ -2,6 +2,10 @@
   margin-bottom: var(--space-4);
 }
 
+.warning {
+  margin: var(--panel-inset-y) var(--panel-inset-x);
+}
+
 .scroll {
   overflow-x: auto;
 }

@@ -8,16 +8,19 @@ use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
-use App\Service\Operations\PlannedTask\OverdueTaskCount;
+use App\Service\Operations\PlannedTask\Model\OverdueTasksModel;
+use App\Service\Operations\PlannedTask\Model\StoppedDriverModel;
+use App\Service\Operations\PlannedTask\OverdueTasks;
 use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskExpectations;
 use App\Tests\Support\BuildsPlannedTaskRuns;
 use App\Tests\Support\StubPlannedTaskRuns;
 use App\Tests\Support\UnusedFeatureUse;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
-final class OverdueTaskCountTest extends TestCase
+final class OverdueTasksTest extends TestCase
 {
     use BuildsPlannedTaskRuns;
 
@@ -158,6 +161,64 @@ final class OverdueTaskCountTest extends TestCase
         self::assertSame(2, $this->countOverdue());
     }
 
+    public function testTheOverdueTasksAreNamed(): void
+    {
+        $this->record($this->buildKeptUpRun(PlannedTask::Refresh, '-2 hours'));
+        $this->record($this->buildKeptUpRun(PlannedTask::LinkCards, '-10 seconds'));
+        $this->record($this->buildKeptUpRun(PlannedTask::Trending, '-2 hours'));
+
+        self::assertSame([PlannedTask::Refresh, PlannedTask::Trending], $this->findOverdue()->tasks);
+    }
+
+    public function testNothingRecordedHasNoStoppedDriver(): void
+    {
+        self::assertNull($this->findOverdue()->stopped);
+    }
+
+    public function testAnAttemptExactlyAnHourAgoIsNotStopped(): void
+    {
+        $this->record($this->buildKeptUpRun(PlannedTask::Refresh, '-3600 seconds'));
+
+        self::assertNull($this->findOverdue()->stopped);
+    }
+
+    public function testNoAttemptForOverAnHourIsStopped(): void
+    {
+        $this->record($this->buildKeptUpRun(PlannedTask::Refresh, '-3601 seconds'));
+
+        $stopped = $this->findOverdue()->stopped;
+
+        self::assertInstanceOf(StoppedDriverModel::class, $stopped);
+        self::assertSame(PlannedTaskDriver::Tick, $stopped->driver);
+        self::assertEquals($this->at('-3601 seconds'), $stopped->since);
+    }
+
+    #[TestWith(['missedAt'])]
+    #[TestWith(['failedAt'])]
+    #[TestWith(['startedAt'])]
+    public function testARecentAttemptWithoutAGoodRunIsNotStopped(string $attempt): void
+    {
+        $this->record($this->buildKeptUpRun(PlannedTask::Refresh, '-2 hours'));
+        $run = $this->buildKeptUpRun(PlannedTask::LinkCards, '-2 hours');
+        $this->stamp($run, $attempt, '-10 seconds');
+        $this->record($run);
+
+        self::assertNull($this->findOverdue()->stopped);
+    }
+
+    public function testTheNewestAttemptsDriverIsTheStoppedOne(): void
+    {
+        $this->record($this->buildKeptUpRun(PlannedTask::Refresh, '-3 hours'));
+        $this->record($this->buildKeptUpRun(PlannedTask::LinkCards, '-2 hours', PlannedTaskDriver::Scheduler));
+        $this->record($this->buildKeptUpRun(PlannedTask::Trending, '-4 hours'));
+
+        $stopped = $this->findOverdue()->stopped;
+
+        self::assertInstanceOf(StoppedDriverModel::class, $stopped);
+        self::assertSame(PlannedTaskDriver::Scheduler, $stopped->driver);
+        self::assertEquals($this->at('-2 hours'), $stopped->since);
+    }
+
     private function buildFailingRun(PlannedTask $task, string $lastGoodRunAgo): PlannedTaskRun
     {
         $run = $this->buildKeptUpRun($task, $lastGoodRunAgo);
@@ -169,14 +230,19 @@ final class OverdueTaskCountTest extends TestCase
 
     private function countOverdue(): int
     {
-        $overdueTaskCount = new OverdueTaskCount(
+        return count($this->findOverdue()->tasks);
+    }
+
+    private function findOverdue(): OverdueTasksModel
+    {
+        $overdueTasks = new OverdueTasks(
             new StubPlannedTaskRuns($this->runs),
             new PlannedTaskExpectations(300),
             new PlannedTaskActivity($this->unusedFeature === null ? [] : [$this->unusedFeature]),
             new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
         );
 
-        return $overdueTaskCount->countOverdue();
+        return $overdueTasks->findOverdue();
     }
 
     private function record(PlannedTaskRun $run): void

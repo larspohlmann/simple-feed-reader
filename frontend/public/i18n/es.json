@@ -1141,6 +1141,14 @@
         "oldest": "Más antiguo",
         "status": "Estado"
       },
+      "warning": {
+        "stuckOne": "1 tarea lleva más de una hora sin completarse bien: {{tasks}}.",
+        "stuck": "{{count}} tareas llevan más de una hora sin completarse bien: {{tasks}}.",
+        "stopped": {
+          "tick": "La última tarea en segundo plano se ejecutó {{ago}}. Comprueba la tarea cron que llama al tick de mantenimiento.",
+          "scheduler": "La última tarea en segundo plano se ejecutó {{ago}}. Comprueba que el worker esté en marcha."
+        }
+      },
       "every": "cada {{interval}}",
       "everyMinute": "cada minuto",
       "hourly": "cada hora",

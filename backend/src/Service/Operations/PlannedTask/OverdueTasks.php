@@ -8,9 +8,11 @@ use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Operations\PlannedTask\Model\OverdueTasksModel;
+use App\Service\Operations\PlannedTask\Model\StoppedDriverModel;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
 
-final readonly class OverdueTaskCount
+final readonly class OverdueTasks
 {
     private const int MINIMUM_SECONDS = 3600;
 
@@ -22,26 +24,45 @@ final readonly class OverdueTaskCount
     ) {
     }
 
-    public function countOverdue(): int
-    {
-        return count(array_filter($this->findOverdueTasks(), $this->activity->isActive(...)));
-    }
-
-    /** @return list<PlannedTask> */
-    private function findOverdueTasks(): array
+    public function findOverdue(): OverdueTasksModel
     {
         $runs = $this->runs->findAllByTask();
         $now = $this->clock->now();
-        $newestDriver = $this->expectations->findNewestDriver($runs);
-        $overdueTasks = [];
+        $newestRun = $this->expectations->findNewestRun($runs);
+        $lapsedTasks = $this->findLapsedTasks($runs, $now, $newestRun?->getDriver());
+
+        return new OverdueTasksModel(
+            array_values(array_filter($lapsedTasks, $this->activity->isActive(...))),
+            $this->findStoppedDriver($newestRun, $now),
+        );
+    }
+
+    /**
+     * @param array<string, PlannedTaskRun> $runs
+     *
+     * @return list<PlannedTask>
+     */
+    private function findLapsedTasks(array $runs, \DateTimeImmutable $now, ?PlannedTaskDriver $newestDriver): array
+    {
+        $lapsedTasks = [];
         foreach ($runs as $run) {
             $task = $run->getTask();
             if ($this->isOverdue($run, $now) && $this->isRunBy($task, $newestDriver)) {
-                $overdueTasks[] = $task;
+                $lapsedTasks[] = $task;
             }
         }
 
-        return $overdueTasks;
+        return $lapsedTasks;
+    }
+
+    private function findStoppedDriver(?PlannedTaskRun $newestRun, \DateTimeImmutable $now): ?StoppedDriverModel
+    {
+        $since = $newestRun?->getLastAttemptAt();
+        if ($since === null || $since >= $now->modify(\sprintf('-%d seconds', self::MINIMUM_SECONDS))) {
+            return null;
+        }
+
+        return new StoppedDriverModel($newestRun->getDriver(), $since);
     }
 
     private function isRunBy(PlannedTask $task, ?PlannedTaskDriver $driver): bool

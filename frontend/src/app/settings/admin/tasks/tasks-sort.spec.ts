@@ -18,6 +18,7 @@ function task(name: PlannedTaskNameDto, overrides: Partial<PlannedTaskDto> = {})
     failedAt: null,
     failureMessage: null,
     backlogs: [],
+    overdue: false,
     ...overrides,
   };
 }

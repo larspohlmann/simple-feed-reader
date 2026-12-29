@@ -32,15 +32,13 @@ final readonly class PlannedTaskExpectations
     }
 
     /** @param array<string, PlannedTaskRun> $runs */
-    public function findNewestDriver(array $runs): ?PlannedTaskDriver
+    public function findNewestRun(array $runs): ?PlannedTaskRun
     {
         $newest = null;
-        $newestAt = null;
         foreach ($runs as $run) {
             $attemptAt = $run->getLastAttemptAt();
-            if ($attemptAt !== null && ($newestAt === null || $attemptAt > $newestAt)) {
-                $newest = $run->getDriver();
-                $newestAt = $attemptAt;
+            if ($attemptAt !== null && ($newest === null || $attemptAt > $newest->getLastAttemptAt())) {
+                $newest = $run;
             }
         }
 

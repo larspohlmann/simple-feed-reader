@@ -179,6 +179,12 @@ export interface PlannedTaskDto {
   failedAt: string | null;
   failureMessage: string | null;
   backlogs: TaskBacklogDto[];
+  overdue: boolean;
+}
+
+export interface StoppedDriverDto {
+  driver: 'scheduler' | 'tick';
+  since: string;
 }
 
 export type SelfUpdatePhase = 'idle' | 'requested' | 'running' | 'succeeded' | 'failed';

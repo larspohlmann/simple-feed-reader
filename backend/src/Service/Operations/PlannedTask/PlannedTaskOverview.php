@@ -34,7 +34,7 @@ final readonly class PlannedTaskOverview
         $runs = $this->runs->findAllByTask();
         $now = $this->clock->now();
         $depths = $this->queueDepths->all();
-        $newestDriver = $this->expectations->findNewestDriver($runs);
+        $newestDriver = $this->expectations->findNewestRun($runs)?->getDriver();
         $recordingBegan = $this->findRecordingBegan($runs);
         $inactiveTasks = $this->activity->findInactiveTasks();
         $models = [];
