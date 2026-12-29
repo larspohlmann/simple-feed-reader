@@ -84,12 +84,12 @@ docker run --rm -v "$PWD/frontend:/app" -v simple-feed-reader_frontend-node-modu
 ### Task 2: Store and poll
 
 **Files:**
-- Create: `frontend/src/app/reader/state/overdue-tasks.store.ts` and `.spec.ts`
-- Modify: `frontend/src/app/admin/admin-api.ts`, `frontend/src/app/reader/shell/sidebar-counts-poll.service.ts` and `.spec.ts`, `frontend/src/testing/feature-count-testing.ts`
+- Create: `frontend/src/app/reader/overdue-tasks-api.ts`, `frontend/src/app/reader/state/overdue-tasks.store.ts` and `.spec.ts`
+- Modify: `frontend/src/app/reader/shell/sidebar-counts-poll.service.ts` and `.spec.ts`, `frontend/src/testing/feature-count-testing.ts`
 
 **Interfaces:**
 - Consumes: `GET /api/admin/tasks/overdue-count` → `{ overdue: number }`
-- Produces: `AdminApi.overdueTasks(): Observable<{ overdue: number }>`; `OverdueTasksStore` (root) with `count: Signal<number>` and `reloadIfStale(): void`; `stubOverdueTasks()` and `FeatureCountStubs.overdueTasks`, provided by `provideFeatureCountStubs()`
+- Produces: `OverdueTasksApi.overdueTasks(): Observable<{ overdue: number }>` (in `reader`, which may not import `admin`); `OverdueTasksStore` (root) with `count: Signal<number>` and `reloadIfStale(): void`; `stubOverdueTasks()` and `FeatureCountStubs.overdueTasks`, provided by `provideFeatureCountStubs()`
 
 - [ ] **Step 1: Write the store spec** after `notification-count.store.spec.ts`, with a stubbed `AuthService` whose `isAdmin` can change:
   - `asks nothing for a non-admin`: `reloadIfStale()`, `ctrl.expectNone(url)`, `count()` is 0
