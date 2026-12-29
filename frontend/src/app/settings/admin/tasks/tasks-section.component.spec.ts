@@ -2,6 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../../core/api';
+import { TranslocoService } from '@jsverse/transloco';
+import {
+  provideFeatureCountStubs,
+  stubOverdueTasks,
+} from '../../../../testing/feature-count-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { PlannedTaskDto, StoppedDriverDto } from '../../../admin/admin.models';
 import { TasksSectionComponent } from './tasks-section.component';
@@ -11,15 +16,18 @@ const ENDPOINT = `${BASE}/api/admin/tasks`;
 
 describe('TasksSectionComponent', () => {
   let http: HttpTestingController;
+  let overdueTasks: ReturnType<typeof stubOverdueTasks>;
 
   function mount(): ComponentFixture<TasksSectionComponent> {
     TestBed.resetTestingModule();
+    overdueTasks = stubOverdueTasks();
     TestBed.configureTestingModule({
       imports: [TasksSectionComponent, provideTranslocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: BASE },
+        provideFeatureCountStubs({ overdueTasks }),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -386,6 +394,30 @@ describe('TasksSectionComponent', () => {
 
     expect(text(warning(fixture)!.querySelector('.warning-text'))).toBe(
       `The last background task ran 2 hr. ago. ${advice}`,
+    );
+  });
+
+  it('keeps the menu icon in step: a load asks for the overdue count too', () => {
+    const fixture = show([]);
+    expect(overdueTasks.reloadIfStale).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.load();
+    http.expectOne(ENDPOINT).flush({ tasks: [], stopped: null });
+
+    expect(overdueTasks.reloadIfStale).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the stuck tasks in a language that arrives later', () => {
+    const fixture = show([task({ overdue: true })]);
+
+    TestBed.inject(TranslocoService).setTranslation(
+      { 'settings.tasks.name.refresh': 'Feed-Aktualisierung' },
+      'en',
+    );
+    fixture.detectChanges();
+
+    expect(text(fixture.nativeElement.querySelector('app-warning-box'))).toContain(
+      'Feed-Aktualisierung',
     );
   });
 

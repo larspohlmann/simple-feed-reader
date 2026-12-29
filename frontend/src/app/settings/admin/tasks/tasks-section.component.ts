@@ -4,8 +4,10 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AdminApi } from '../../../admin/admin-api';
 import { PlannedTaskDto, StoppedDriverDto, TaskBacklogDto } from '../../../admin/admin.models';
 import { Problem, parseProblem } from '../../../core/problem';
+import { ActiveDictionary } from '../../../core/i18n/active-dictionary';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { relativeTime } from '../../../reader/format';
+import { OverdueTasksStore } from '../../../reader/state/overdue-tasks.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { SettingsGroupComponent } from '../../../shared/settings/settings-group/settings-group.component';
@@ -62,7 +64,9 @@ export interface TranslatedText {
 })
 export class TasksSectionComponent {
   private readonly api = inject(AdminApi);
+  private readonly dictionary = inject(ActiveDictionary);
   private readonly language = inject(LanguageService);
+  private readonly overdueTasks = inject(OverdueTasksStore);
   private readonly transloco = inject(TranslocoService);
 
   readonly columns = COLUMNS;
@@ -83,6 +87,7 @@ export class TasksSectionComponent {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.overdueTasks.reloadIfStale();
     this.api.tasks().subscribe({
       next: (response) => {
         this.tasks.set(response.tasks);
@@ -152,6 +157,7 @@ export class TasksSectionComponent {
   }
 
   private translateName(task: PlannedTaskDto): string {
+    this.dictionary.loaded();
     return this.transloco.translate(`settings.tasks.name.${task.task}`);
   }
 
