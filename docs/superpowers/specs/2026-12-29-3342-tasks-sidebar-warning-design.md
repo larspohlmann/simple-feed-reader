@@ -12,6 +12,8 @@ when something is wrong: a queue that is catching up settles by itself and must 
   that is longer (hourly and daily tasks: two intervals). A good run is one that kept up, or found nothing to do.
 - **What it ignores.** A single failed run, and the "Piling up" status. A task that fails on every run counts once its
   last good run is old enough.
+- **Never had a good run.** Not counted: a task a deploy just added would warn until its first run. The Tasks page
+  shows it as late.
 - **What it says.** One line with a warning glyph: "19 background tasks are behind", with a singular form, in all four
   languages. The whole line links to Settings › Tasks.
 - **Where.** Above the "All items" card: on the phone directly below the "Feeds" title, on desktop below the search
@@ -25,11 +27,11 @@ The Tasks page keeps its statuses. A task can read "Late" there for up to an hou
 `GET /api/admin/tasks/overdue-count` answers `{"overdue": 19}`. `ROLE_ADMIN` applies through the `^/api/admin/` rule.
 It is a bearer-token JSON request like any other, so a native client can use it.
 
-It reads the task runs (at most 27 rows) and the "is this feature in use" checks the tick already runs. It reads no
-queue depth, so it needs no cache.
+It reads the task runs (at most 27 rows), and the "is this feature in use" checks the tick already runs only when a run
+is overdue. It reads no queue depth, so it needs no cache.
 
-The rules for late, expected interval and hidden tasks live in `PlannedTaskOverview` today. They move to one place that
-the overview and the new count share; the overview's results do not change. A task only one driver runs is judged
+The rules for the expected interval, the late limit and a silent sole driver live in `PlannedTaskOverview` today. They
+move to one service that the overview and the new count share; the overview's results do not change. A task only one driver runs is judged
 without its queue, so on an install that dropped the worker, waiting failed messages show on the Tasks page only.
 
 ## Client
@@ -63,7 +65,7 @@ operator would have to set up.
 ## Tests
 
 - Count: under and over an hour; hourly and daily tasks at two intervals; one failure against repeated failures; a
-  growing queue; an unused feature; a never-run task; no rows at all; the outage of 2026-12-29.
+  growing queue; an unused feature; a task without a good run yet; no rows at all; the outage of 2026-12-29.
 - Endpoint: an admin's answer, 403 for a user, 401 without a token.
 - Client: no request for a non-admin, the poll asks again, a failure keeps the last value, singular and plural, the
   link, hidden at zero, while organising and offline.
