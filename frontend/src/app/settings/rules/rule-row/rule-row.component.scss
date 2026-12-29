@@ -1,57 +1,45 @@
 @use '../../../theme/breakpoints' as bp;
 @use '../../../theme/tap-target';
 
-/* Term, note, count, actions. The count's column has one width in every row, so the notes end in line too. */
 :host {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) minmax(9rem, auto) auto;
-  column-gap: var(--space-4);
+  gap: 0 var(--space-4);
   align-items: center;
   padding: var(--space-2) var(--panel-inset-x);
   border-top: 1px solid var(--border);
 }
 
 .term {
-  grid-area: 1 / 1;
-  overflow: hidden;
+  min-width: 0;
   font-weight: 550;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.note,
+.count {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
 }
 
 .note {
   display: flex;
-  grid-area: 1 / 2;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
   align-items: center;
-  justify-content: flex-end;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
 }
 
-.feeds {
-  min-width: 0;
-  text-align: end;
-}
-
+/* Each feed stays on one line, unless its name alone is wider than the note. */
 .feed {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .count {
-  grid-area: 1 / 3;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  text-align: end;
 }
 
 .actions {
   display: flex;
-  grid-area: 1 / 4;
+  flex: none;
   gap: var(--space-2);
   align-items: center;
 }
@@ -97,20 +85,51 @@
   }
 }
 
+/* The term cannot wrap here, so it takes its width first: the note starts from its least width and grows into the rest.
+   Beside a note the count has one width, so the notes end in line too. */
+@media (width > bp.$bp-sm) {
+  :host {
+    display: flex;
+  }
+
+  .term {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note {
+    flex: 1 0 11rem;
+    justify-content: flex-end;
+    min-width: 0;
+    text-align: end;
+  }
+
+  .count {
+    flex: none;
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .note + .count {
+    width: 9rem;
+  }
+}
+
 /* A phone has no tooltip for a cut term, so a long one wraps there. */
 @media (width <= bp.$bp-sm) {
   :host {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .term {
     overflow-wrap: anywhere;
-    white-space: normal;
   }
 
   .count {
     grid-area: 2 / 1;
-    text-align: start;
   }
 
   .actions {
@@ -119,11 +138,6 @@
 
   .note {
     grid-area: 3 / 1 / auto / -1;
-    justify-content: flex-start;
     margin-top: var(--space-1);
-  }
-
-  .feeds {
-    text-align: start;
   }
 }

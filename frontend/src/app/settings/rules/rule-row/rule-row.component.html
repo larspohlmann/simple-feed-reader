@@ -25,7 +25,6 @@
       @let named = feedLines.pickNamed(rule());
       @let fullNames = feedLines.format(rule());
       <span
-        class="feeds"
         data-testid="rule-feeds"
         [attr.title]="fullNames === feedLines.formatShort(rule()) ? null : onlyIn + ' ' + fullNames"
       >
