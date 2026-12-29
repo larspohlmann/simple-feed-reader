@@ -443,7 +443,6 @@
         "remove": "Retirer {{name}}",
         "noMatch": "Aucun flux ne correspond.",
         "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là.",
-        "more": "{{names}} +{{count}}",
         "gone": "Il ne reste aucun de ses flux"
       },
       "dialog": {

@@ -443,7 +443,6 @@
         "remove": "Quitar {{name}}",
         "noMatch": "Ningún feed coincide.",
         "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
-        "more": "{{names}} +{{count}}",
         "gone": "Ya no queda ninguno de sus feeds"
       },
       "dialog": {

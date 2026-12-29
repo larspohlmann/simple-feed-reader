@@ -443,7 +443,6 @@
         "remove": "Remove {{name}}",
         "noMatch": "No feed matches.",
         "noSocial": "You follow no social feeds, and an account can only appear in those.",
-        "more": "{{names}} +{{count}}",
         "gone": "None of its feeds are left"
       },
       "dialog": {

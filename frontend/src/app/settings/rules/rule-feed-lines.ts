@@ -1,8 +1,17 @@
 import { Injectable, computed, inject, linkedSignal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
+import { pluralKey } from '../../core/i18n/plural-key';
+import { SubscriptionDto } from '../../reader/models';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { injectNameCollator } from './name-collator';
-import { RuleFeeds, hasKnownFeed, hasNoFeedLeft, namedFeeds, shortFeedName } from './rule-feeds';
+import {
+  RuleFeeds,
+  collectChosenFeeds,
+  hasKnownFeed,
+  hasNoFeedLeft,
+  namedFeeds,
+  shortFeedName,
+} from './rule-feeds';
 
 /** How the section names each rule's feeds, from the subscriptions held. */
 @Injectable()
@@ -51,6 +60,16 @@ export class RuleFeedLines {
     );
   }
 
+  named(feeds: RuleFeeds): { feeds: SubscriptionDto[]; more: number } {
+    return namedFeeds(feeds, this.sortedByTitle());
+  }
+
+  titles(feeds: RuleFeeds): string[] {
+    return collectChosenFeeds(feeds, this.sortedByTitle()).map(
+      (subscription) => subscription.title,
+    );
+  }
+
   format(feeds: RuleFeeds): string {
     return this.formatNamed(feeds, (title) => title);
   }
@@ -64,9 +83,10 @@ export class RuleFeedLines {
     if (!hasKnownFeed(feeds, this.knownIds())) {
       return this.i18n.translate('settings.rules.feeds.gone');
     }
-    const { names, more } = namedFeeds(feeds, this.sortedByTitle());
-    const joined = names.map(nameFor).join(', ');
+    const { feeds: named, more } = this.named(feeds);
+    const joined = named.map((subscription) => nameFor(subscription.title)).join(', ');
     if (more === 0) return joined;
-    return this.i18n.translate('settings.rules.feeds.more', { names: joined, count: more });
+    const rest = this.i18n.translate(pluralKey('settings.rules.more', more), { count: more });
+    return `${joined} ${rest}`;
   }
 }

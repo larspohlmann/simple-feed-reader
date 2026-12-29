@@ -784,7 +784,7 @@ describe('RulesSectionComponent', () => {
       expect(rows().map((row) => textOf(feeds(row)))).toEqual([
         'All feeds',
         'Golem, Heise',
-        'Golem, Heise +3',
+        'Golem, Heise and 3 more',
       ]);
       expect(rows().map((row) => feeds(row)!.closest('a, button'))).toEqual([null, null, null]);
     });
@@ -878,7 +878,7 @@ describe('RulesSectionComponent', () => {
       fixture.detectChanges();
 
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
-      expect(lineOf(rows()[0])).toBe('Words · Golem +1 · 3 hidden');
+      expect(lineOf(rows()[0])).toBe('Words · Golem and 1 more · 3 hidden');
     });
 
     it('waits for the subscriptions before it loads for a missing feed', () => {
@@ -902,7 +902,10 @@ describe('RulesSectionComponent', () => {
       subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title: 'Ars' })]);
       fixture.detectChanges();
 
-      expect(rows().map(lineOf)).toEqual(['Words · Ars +1 · 3 hidden', 'Words · Ars · Matching']);
+      expect(rows().map(lineOf)).toEqual([
+        'Words · Ars and 1 more · 3 hidden',
+        'Words · Ars · Matching',
+      ]);
       fixture.destroy();
     });
   });
