@@ -2,7 +2,14 @@ import { onlyFeeds } from '../../../testing/rule-testing';
 import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { SubscriptionDto } from '../../reader/models';
 import { buildNameCollator } from './name-collator';
-import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './rule-feeds';
+import {
+  ALL_FEEDS,
+  RuleFeeds,
+  feedOption,
+  namedFeeds,
+  offeredFeeds,
+  shortFeedName,
+} from './rule-feeds';
 
 const collator = buildNameCollator('en');
 
@@ -100,25 +107,28 @@ describe('namedFeeds', () => {
     collator.compare(left.title, right.title),
   );
 
+  const named = (ruleFeeds: RuleFeeds): { titles: string[]; more: number } => {
+    const { feeds, more } = namedFeeds(ruleFeeds, sorted);
+    return { titles: feeds.map((subscription) => subscription.title), more };
+  };
+
   it('names the first two in the order given and counts the rest', () => {
-    expect(namedFeeds(onlyFeeds(1, 2, 3, 4, 5), sorted)).toEqual({
-      names: ['Golem', 'Heise'],
-      more: 3,
-    });
+    expect(named(onlyFeeds(1, 2, 3, 4, 5))).toEqual({ titles: ['Golem', 'Heise'], more: 3 });
   });
 
   it('counts an id without a subscription among the rest', () => {
-    expect(namedFeeds(onlyFeeds(2, 99), sorted)).toEqual({
-      names: ['Heise'],
-      more: 1,
-    });
+    expect(named(onlyFeeds(2, 99))).toEqual({ titles: ['Heise'], more: 1 });
   });
 
-  it('gives no names for unknown ids', () => {
-    expect(namedFeeds(onlyFeeds(98, 99), sorted)).toEqual({ names: [], more: 2 });
+  it('gives no feeds for unknown ids', () => {
+    expect(named(onlyFeeds(98, 99))).toEqual({ titles: [], more: 2 });
   });
 
   it('has nothing to name for all feeds', () => {
-    expect(namedFeeds(ALL_FEEDS, sorted)).toEqual({ names: [], more: 0 });
+    expect(named(ALL_FEEDS)).toEqual({ titles: [], more: 0 });
+  });
+
+  it('gives the whole subscriptions, with what a row draws', () => {
+    expect(namedFeeds(onlyFeeds(2), sorted).feeds).toEqual([subscriptions[1]]);
   });
 });

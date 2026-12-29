@@ -1,0 +1,48 @@
+@if (postCount() !== null || showsMatching()) {
+  <p class="info">
+    @if (postCount() !== null) {
+      <span class="total" [attr.data-testid]="owner() + '-total'">{{
+        postCount() === 0
+          ? ('settings.rules.none.' + actionType() | transloco)
+          : ('settings.rules.count.' + actionType() | transloco: { count: formattedCount() })
+      }}</span>
+      @if (!open()) {
+        <ng-container [ngTemplateOutlet]="separator" />
+        <span class="terms" [attr.data-testid]="owner() + '-terms'"
+          >{{ namedTerms() }}
+          @if (unnamedTermCount() > 0) {
+            {{
+              pluralKey('settings.rules.more', unnamedTermCount())
+                | transloco: { count: unnamedTermCount() }
+            }}
+          }
+        </span>
+        @if (showsMatching()) {
+          <ng-container [ngTemplateOutlet]="separator" />
+        }
+      }
+    }
+    @if (showsMatching()) {
+      <span class="matching" [attr.data-testid]="owner() + '-matching'"
+        >{{ 'settings.rules.matching' | transloco }}
+        <app-progress-ring
+          class="matching-ring"
+          [value]="matchingProgress() ?? 0"
+          [ariaLabel]="'settings.rules.matching' | transloco"
+        />
+      </span>
+    }
+  </p>
+}
+@if (!open() && feedlessRuleCount() > 0) {
+  <p class="warning" [attr.data-testid]="owner() + '-warning'">
+    {{
+      pluralKey('settings.rules.noFeedLeft', feedlessRuleCount())
+        | transloco: { count: feedlessRuleCount() }
+    }}
+  </p>
+}
+
+<ng-template #separator>
+  &ngsp;<span class="separator" aria-hidden="true">·&nbsp;</span>
+</ng-template>

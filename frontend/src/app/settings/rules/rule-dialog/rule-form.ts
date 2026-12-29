@@ -2,7 +2,7 @@ import { Signal, computed, signal } from '@angular/core';
 import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
 import { Checklist } from '../../../shared/checklist/checklist';
-import { RuleAction, RuleActionType, RuleKind } from '../rule';
+import { RuleAction, RuleActionType, RuleKind, RulePreset } from '../rule';
 import {
   ALL_FEEDS,
   FeedOption,
@@ -72,14 +72,23 @@ export class RuleForm {
   constructor(
     private readonly rule: RuleDto | null,
     private readonly sources: RuleFormSources,
+    preset?: RulePreset,
   ) {
-    if (rule === null) return;
+    if (rule === null) {
+      if (preset !== undefined) this.startFrom(preset);
+      return;
+    }
     this.kind.set(rule.kind);
     this.term.set(rule.term);
     this.scope.set(rule.allFeeds ? 'all' : 'only');
     this.actionType.set(rule.action.type);
     this.includeInDigest.set(rule.includeInDigest);
     if (rule.action.type === 'label') this.labelId.set(rule.action.labelId);
+  }
+
+  private startFrom({ kind, actionType }: RulePreset): void {
+    this.kind.set(kind);
+    this.actionType.set(actionType);
   }
 
   /** The form drops these on its own, which is no change the reader made. */

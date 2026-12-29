@@ -345,10 +345,47 @@
       "edit": "Edit",
       "editRule": "Edit rule “{{term}}”",
       "editTitle": "Edit rule",
-      "empty": {
-        "all": "No rules yet.",
-        "mute": "No mute rules yet.",
-        "label": "No label rules yet."
+      "search": "Search rules",
+      "noMatch": "No rule matches.",
+      "add": "Add",
+      "start": "A rule hides posts you do not want to see, or puts a label on posts you want to find again. Start with one of these:",
+      "moreOne": "and 1 more",
+      "moreOther": "and {{count}} more",
+      "none": {
+        "mute": "Nothing hidden yet",
+        "label": "Nothing labelled yet"
+      },
+      "ruleCountOne": "1 rule",
+      "ruleCountOther": "{{count}} rules",
+      "noFeedLeftOne": "1 rule has no feed left",
+      "noFeedLeftOther": "{{count}} rules have no feed left",
+      "card": {
+        "words": {
+          "title": "Muted words",
+          "caption": "Posts with one of these in the title or the text are hidden.",
+          "add": "Mute words"
+        },
+        "account": {
+          "title": "Muted accounts",
+          "caption": "Posts these accounts wrote are hidden.",
+          "add": "Mute an account"
+        },
+        "title": {
+          "title": "Muted titles",
+          "caption": "Posts with one of these titles are hidden.",
+          "add": "Mute a title"
+        },
+        "category": {
+          "title": "Muted categories",
+          "caption": "Posts the feed filed under one of these are hidden.",
+          "add": "Mute a category"
+        },
+        "label": {
+          "title": "Labelled automatically",
+          "caption": "Matching posts get the label as they arrive.",
+          "add": "Label posts",
+          "example": "e.g. everything about Harry Potter"
+        }
       },
       "kind": {
         "words": "Words",
@@ -360,14 +397,9 @@
         "mute": "Mute",
         "label": "Add label"
       },
-      "filterRules": "Filter rules",
-      "filter": {
-        "all": "All",
-        "mute": "Mute",
-        "label": "Label"
-      },
       "sort": {
         "label": "Sort",
+        "newest": "Newest first",
         "nameAscending": "Name A–Z",
         "nameDescending": "Name Z–A",
         "matchesDescending": "Most matches",
@@ -397,11 +429,11 @@
         "choice": "Where the rule applies",
         "all": "All feeds",
         "only": "Only these feeds",
+        "onlyIn": "Only in",
         "filter": "Filter feeds",
         "remove": "Remove {{name}}",
         "noMatch": "No feed matches.",
         "noSocial": "You follow no social feeds, and an account can only appear in those.",
-        "more": "{{names}} +{{count}}",
         "gone": "None of its feeds are left"
       },
       "dialog": {

@@ -1,5 +1,6 @@
-@use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
+@use '../../../theme/icon-tile';
+@use '../../../theme/settings-panel';
 
 .g-head {
   @include icon-lead.first-line('> .g-icon', null);
@@ -14,11 +15,7 @@
 }
 
 .g-icon {
-  @include icon-lead.padded-slot(var(--icon-sm), var(--space-2));
-
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  color: var(--accent);
+  @include icon-tile.look;
 }
 
 .g-text {
@@ -70,9 +67,6 @@
   display: none;
 }
 
-.panel {
-  @include glass-rim.filled(var(--surface-1));
-
-  border-radius: var(--radius-lg);
-  box-shadow: var(--panel-shadow);
+.panel:not(.bare) {
+  @include settings-panel.surface;
 }

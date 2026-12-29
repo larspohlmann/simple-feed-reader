@@ -1,0 +1,118 @@
+@use '../../../theme/icon-lead';
+@use '../../../theme/icon-tile';
+@use '../../../theme/settings-panel';
+
+:host {
+  @include settings-panel.surface;
+
+  display: block;
+}
+
+.head {
+  @include icon-lead.first-line('> .icon', null);
+
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.icon {
+  @include icon-tile.look;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clear of the chevron, which stands over the first line and takes no width of its own. */
+.title {
+  margin: 0;
+  padding-inline-end: var(--space-5);
+  font-size: inherit;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.count {
+  margin-inline-start: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.caption {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* A band that tells a group from the rows; it reaches a card's corners only while a search leaves the add row out. */
+.group {
+  --panel-inset-y: var(--space-2);
+
+  border-top: 1px solid var(--border);
+  background: var(--surface-0);
+
+  &:last-child,
+  &:last-child .group-rows {
+    border-end-start-radius: var(--radius-lg);
+    border-end-end-radius: var(--radius-lg);
+  }
+}
+
+.group-title {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  block-size: 1lh;
+  margin: 0;
+  padding-inline-end: var(--space-5);
+  font-size: inherit;
+  font-weight: 400;
+
+  /* Alone in the head, it keeps the room a card's tile takes. */
+  &:last-child {
+    margin-bottom: icon-lead.line-offset(icon-tile.$size);
+  }
+
+  > .count {
+    flex: none;
+  }
+}
+
+.group-rows {
+  background: var(--surface-1);
+}
+
+/* An empty band, or its rules would read as those of the label above. */
+.group + .ungrouped::before {
+  content: '';
+  display: block;
+  height: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-0);
+}
+
+.add-row {
+  padding: var(--space-3) var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+}

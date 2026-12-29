@@ -7,8 +7,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
+import { toggleByHand } from '../../../testing/disclosure-testing';
+import { spokenText, textWithout } from '../../../testing/dom-text-testing';
 import { aLabelTally, heldLabels } from '../../../testing/label-testing';
-import { aRule, onlyFeeds } from '../../../testing/rule-testing';
+import { aLabelRule, aRule, ENERGY, FEEDS, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
   provideTrendingCountStub,
@@ -16,7 +18,6 @@ import {
 } from '../../../testing/trending-count-testing';
 import { API_BASE_URL } from '../../core/api';
 import { LanguageService } from '../../core/i18n/language.service';
-import { Problem } from '../../core/problem';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
@@ -24,8 +25,8 @@ import { SubscriptionDto } from '../../reader/models';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
-import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { MenuSelectComponent } from '../../shared/menu-select/menu-select.component';
+import { RuleCardKey } from './rule-cards';
 import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
 import { RuleChange, RuleDto } from './rules-api';
 import { RulesOrder } from './rules-order';
@@ -33,28 +34,11 @@ import { RulesSectionComponent } from './rules-section.component';
 import { WATCH_POLL_MS } from '../watched-list';
 
 const URL = '/api/me/rules';
-
-const FEEDS = ['Heise', 'Golem', 'Verge', 'Wired', 'Zeit'].map((title, index) =>
-  makeSubscription({ id: index + 1, title }),
-);
-
-const ENERGY = aLabelTally({
-  id: 2,
-  name: 'Energy',
-  icon: 'flag',
-  color: '#c08a3e',
-  articleCount: 23,
-});
-
-function aLabelRule(over: Partial<RuleDto> = {}): RuleDto {
-  return aRule({
-    id: 2,
-    term: 'climate*',
-    action: { type: 'label', labelId: ENERGY.id },
-    matchCount: 23,
-    ...over,
-  });
-}
+const SIX = [1, 2, 3, 4, 5, 6].map((id) => aRule({ id, term: `term ${id}` }));
+const BIKES = aLabelTally({ id: 7, name: 'Bikes' });
+const forBikes = (over: Partial<RuleDto> = {}): RuleDto =>
+  aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id }, ...over });
+const TAGESSCHAU = aRule({ id: 7, kind: 'title', term: 'Tagesschau', matchCount: 71 });
 
 describe('RulesSectionComponent', () => {
   let http: HttpTestingController;
@@ -71,7 +55,6 @@ describe('RulesSectionComponent', () => {
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>([]),
     resolved: signal(true),
-    error: signal<Problem | null>(null),
     loadIfStale: jest.fn(),
     load: jest.fn(),
   };
@@ -109,25 +92,55 @@ describe('RulesSectionComponent', () => {
   const root = (): HTMLElement => fixture.nativeElement;
   const find = <T extends HTMLElement>(testId: string, within = root()): T | null =>
     within.querySelector<T>(`[data-testid="${testId}"]`);
-  const rows = (): HTMLElement[] =>
-    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="rule-row"]'));
-  const terms = (): string[] => rows().map((row) => textOf(row.querySelector('.row-title')));
+  const cards = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="rule-card"]'));
+  const cardKeys = (): (string | undefined)[] => cards().map((card) => card.dataset['card']);
+  const cardOf = (key: RuleCardKey): HTMLElement =>
+    root().querySelector<HTMLElement>(`[data-card="${key}"]`)!;
+  const detailsOf = (key: RuleCardKey): HTMLDetailsElement => cardOf(key).querySelector('details')!;
+  const isOpen = (key: RuleCardKey): boolean => detailsOf(key).open;
+  const openKeys = (): (string | undefined)[] =>
+    cards()
+      .filter((card) => card.querySelector('details')!.open)
+      .map((card) => card.dataset['card']);
+  const rows = (within = root()): HTMLElement[] =>
+    Array.from(within.querySelectorAll<HTMLElement>('[data-testid="rule-row"]'));
+  const terms = (within = root()): string[] =>
+    rows(within).map((row) => textOf(find('rule-term', row)));
 
-  function textWithout(element: Element | null, selector: string): string {
-    const clone = element?.cloneNode(true) as HTMLElement | undefined;
-    clone?.querySelectorAll(selector).forEach((part) => part.remove());
-    return (clone?.textContent ?? '').replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
-  }
   const textOf = (element: Element | null): string => textWithout(element, '.sr-only');
-  const spokenText = (element: Element | null): string =>
-    textWithout(element, '[aria-hidden="true"]');
-  const lineOf = (row: HTMLElement): string => textOf(row.querySelector('.row-desc'));
 
-  const filterButtons = (): HTMLButtonElement[] =>
-    Array.from(find('rules-filter')!.querySelectorAll('button'));
-  function pickFilter(filter: 'all' | 'mute' | 'label'): void {
-    filterButtons()[['all', 'mute', 'label'].indexOf(filter)].click();
+  async function toggleDetails(details: HTMLDetailsElement): Promise<void> {
+    await toggleByHand(details);
     fixture.detectChanges();
+  }
+  const toggle = (key: RuleCardKey): Promise<void> => toggleDetails(detailsOf(key));
+
+  const groups = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="rule-group"]'));
+  const labelOf = (group: HTMLElement): string =>
+    textWithout(find('rule-group-label', group), 'app-label-glyph');
+  const groupOf = (label: string): HTMLDetailsElement =>
+    groups()
+      .find((group) => labelOf(group) === label)!
+      .querySelector('details')!;
+  const openGroups = (): string[] =>
+    groups()
+      .filter((group) => group.querySelector('details')!.open)
+      .map(labelOf);
+
+  /** Lets the toggles the page itself has written be reported too. */
+  async function settleToggles(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  }
+
+  const searchField = (): HTMLInputElement => find<HTMLInputElement>('rules-search')!;
+  async function search(text: string): Promise<void> {
+    searchField().value = text;
+    searchField().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await settleToggles();
   }
 
   const overlays = (): HTMLElement => TestBed.inject(OverlayContainer).getContainerElement();
@@ -154,9 +167,17 @@ describe('RulesSectionComponent', () => {
   const editButton = (row: HTMLElement): HTMLButtonElement =>
     row.querySelector<HTMLButtonElement>('[data-testid="rule-edit"] button')!;
 
+  const editButtonOf = (term: string): HTMLButtonElement =>
+    editButton(rows().find((row) => textOf(find('rule-term', row)) === term)!);
+  const newRuleButton = (): HTMLButtonElement => find('rule-new')!.querySelector('button')!;
+  const startButtons = (): HTMLButtonElement[] =>
+    Array.from(root().querySelectorAll('[data-testid="rules-start-add"] button'));
+
   function openNewRule(): void {
-    root().querySelector<HTMLButtonElement>('[data-testid="rule-new"] button')!.click();
+    newRuleButton().click();
   }
+
+  const openedWith = (): unknown => dialog.open.mock.lastCall[1].data;
 
   function closeDialog(result?: RuleChange): void {
     dialogClosed.next(result);
@@ -172,11 +193,9 @@ describe('RulesSectionComponent', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    dialogClosed = new Subject();
-    dialog.open.mockReturnValue({ closed: dialogClosed });
+    dialog.open.mockImplementation(() => ({ closed: (dialogClosed = new Subject()) }));
     subscriptions.subscriptions.set(FEEDS);
     subscriptions.resolved.set(true);
-    subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
     digest.digestOn.set(true);
   });
@@ -188,40 +207,27 @@ describe('RulesSectionComponent', () => {
     TestBed.inject(OverlayContainer).ngOnDestroy();
   });
 
-  it('lists the rules of every kind and action together', () => {
-    mount([
-      aRule(),
-      aLabelRule(),
-      aRule({
-        id: 3,
-        kind: 'account',
-        term: 'name@mastodon.social',
-        ...onlyFeeds(1),
-        matchCount: 8,
-      }),
-      aRule({ id: 4, kind: 'title', term: 'Weekly roundup', ...onlyFeeds(1, 2), matchCount: 54 }),
-      aRule({ id: 5, kind: 'category', term: 'Sponsored', matchCount: 0 }),
-    ]);
+  it('shows a card per kind that has rules, in the fixed order, all closed', () => {
+    mount([aLabelRule(), aRule({ id: 3, kind: 'category' }), aRule({ id: 4 })]);
 
-    expect(rows().map((row) => [textOf(row.querySelector('.row-title')), lineOf(row)])).toEqual([
-      ['climate*', 'Words · All feeds · 23 labelled'],
-      ['crypto', 'Words · All feeds · 3 hidden'],
-      ['name@mastodon.social', 'Account · Heise · 8 hidden'],
-      ['Sponsored', 'Category · All feeds · 0 hidden'],
-      ['Weekly roundup', 'Title · Golem, Heise · 54 hidden'],
-    ]);
+    expect(cardKeys()).toEqual(['words', 'category', 'label']);
+    expect(openKeys()).toEqual([]);
   });
 
-  it('says so when there are no rules, with no bar and no link to muted posts', () => {
-    create();
-    expect(find('rules-empty')).toBeNull();
+  it('lists the newest rule first', () => {
+    mount([aRule({ id: 1, term: 'a' }), aRule({ id: 3, term: 'c' }), aRule({ id: 2, term: 'b' })]);
 
-    http.expectOne(URL).flush({ rules: [] });
-    fixture.detectChanges();
+    expect(terms()).toEqual(['c', 'b', 'a']);
+    expect(textOf(find('rule-card-terms'))).toBe('c, b, a');
+  });
 
-    expect(textOf(find('rules-empty'))).toBe('No rules yet.');
+  it('has no bar for five rules and has it for six', () => {
+    mount(SIX.slice(0, 5));
     expect(find('rules-bar')).toBeNull();
-    expect(find('rules-show-all')).toBeNull();
+
+    openNewRule();
+    closeDialog({ type: 'saved', rule: SIX[5] });
+    expect(find('rules-bar')).not.toBeNull();
   });
 
   it('shows the rules of the last visit until the fresh ones arrive', () => {
@@ -231,30 +237,114 @@ describe('RulesSectionComponent', () => {
     fixture = TestBed.createComponent(RulesSectionComponent);
     fixture.detectChanges();
     expect(terms()).toEqual(['crypto']);
-    expect(find('rules-empty')).toBeNull();
+    expect(find('rules-start')).toBeNull();
 
     http.expectOne(URL).flush({ rules: [aRule(), aLabelRule()] });
     fixture.detectChanges();
-    expect(terms()).toEqual(['climate*', 'crypto']);
+    expect(terms()).toEqual(['crypto', 'climate*']);
   });
 
-  it.each<['mute' | 'label', RuleDto, string]>([
-    ['mute', aLabelRule(), 'No mute rules yet.'],
-    ['label', aRule(), 'No label rules yet.'],
-  ])('says which rules are missing under the %s filter', (filter, rule, text) => {
-    mount([rule, { ...rule, id: 9, term: 'other' }]);
-    pickFilter(filter);
-
-    expect(textOf(find('rules-empty'))).toBe(text);
-  });
-
-  it('shows the error and no empty line when the rules cannot be loaded', () => {
+  it('shows the error and offers no start when the rules cannot be loaded', () => {
     create();
     http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
     fixture.detectChanges();
 
     expect(root().querySelector('app-error-banner')).not.toBeNull();
-    expect(find('rules-empty')).toBeNull();
+    expect(find('rules-start')).toBeNull();
+  });
+
+  it('switches the digest for the rule of the row', () => {
+    mount([aLabelRule({ id: 1 }), aLabelRule({ id: 2 })]);
+
+    find<HTMLButtonElement>('rule-digest-switch', rows()[1])!.click();
+    fixture.detectChanges();
+
+    expect(
+      rows().map((row) => find('rule-digest-switch', row)!.getAttribute('aria-pressed')),
+    ).toEqual(['false', 'true']);
+    const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
+    expect(save.request.body).toEqual({ includeInDigest: true });
+  });
+
+  it('asks for the labels when the page opens', () => {
+    mount([]);
+
+    expect(labels.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(labels.reload).not.toHaveBeenCalled();
+  });
+
+  describe('the empty page', () => {
+    it('waits for the rules, then stands in for bar, cards and link', () => {
+      create();
+      expect(find('rules-start')).toBeNull();
+
+      http.expectOne(URL).flush({ rules: [] });
+      fixture.detectChanges();
+
+      expect(textOf(find('rules-start'))).toContain('Start with one of these:');
+      expect(find('rules-bar')).toBeNull();
+      expect(cards()).toEqual([]);
+      expect(find('rules-no-match')).toBeNull();
+      expect(find('rules-show-all')).toBeNull();
+    });
+
+    it('offers five ways to start, each with its icon and an example', () => {
+      mount([]);
+
+      expect(
+        Array.from(find('rules-start')!.querySelectorAll('li')).map((row) => [
+          textOf(row.querySelector('app-icon')),
+          textOf(row.querySelector('.start-title')),
+          textOf(row.querySelector('.start-example')),
+        ]),
+      ).toEqual([
+        ['notes', 'Mute words', 'e.g. crypto'],
+        ['person_off', 'Mute an account', 'e.g. name@mastodon.social'],
+        ['title', 'Mute a title', 'e.g. Weekly roundup'],
+        ['category', 'Mute a category', 'e.g. Sponsored'],
+        ['label', 'Label posts', 'e.g. everything about Harry Potter'],
+      ]);
+    });
+
+    it('says in the name of each Add button what it adds, and describes it by its example', () => {
+      mount([]);
+
+      expect(startButtons().map(textOf)).toEqual(['Add', 'Add', 'Add', 'Add', 'Add']);
+      expect(startButtons().map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Add, Mute words',
+        'Add, Mute an account',
+        'Add, Mute a title',
+        'Add, Mute a category',
+        'Add, Label posts',
+      ]);
+      expect(
+        textOf(root().querySelector(`#${startButtons()[1].getAttribute('aria-describedby')}`)),
+      ).toBe('e.g. name@mastodon.social');
+    });
+
+    it.each([
+      [0, { kind: 'words', actionType: 'mute' }],
+      [1, { kind: 'account', actionType: 'mute' }],
+      [2, { kind: 'title', actionType: 'mute' }],
+      [3, { kind: 'category', actionType: 'mute' }],
+      [4, { kind: 'words', actionType: 'label' }],
+    ])('opens the dialog with the preset of row %i', (index, preset) => {
+      mount([]);
+      startButtons()[index].click();
+
+      expect(openedWith()).toEqual({ rule: null, preset });
+    });
+
+    it('gives way to the open card of the first rule, with the focus on New rule', () => {
+      mount([]);
+      startButtons()[0].focus();
+      startButtons()[0].click();
+      closeDialog({ type: 'saved', rule: aRule() });
+
+      expect(find('rules-start')).toBeNull();
+      expect(openKeys()).toEqual(['words']);
+      expect(document.activeElement).toBe(newRuleButton());
+    });
   });
 
   it('explains each action, and what happens to a post that matches both', () => {
@@ -271,194 +361,14 @@ describe('RulesSectionComponent', () => {
     ]);
   });
 
-  describe('the result pill', () => {
-    const pill = (row: HTMLElement): HTMLElement | null => find('rule-result', row);
-
-    it('says Mute, or the label with its glyph and colour', () => {
-      mount([aRule(), aLabelRule()]);
-      const [label, mute] = rows().map((row) => pill(row)!);
-
-      expect(textOf(label.querySelector('.pill-label'))).toBe('Energy');
-      expect(textOf(label.querySelector('app-label-glyph'))).toBe('flag');
-      expect(label.querySelector('app-tag-glyph')).not.toBeNull();
-      expect(textOf(mute.querySelector('.pill-label'))).toBe('Mute');
-      expect(textOf(mute.querySelector('app-icon'))).toBe('visibility_off');
-    });
-
-    it('stays away until the label is known', () => {
-      labels.labels.set([]);
-      mount([aLabelRule()]);
-      expect(pill(rows()[0])).toBeNull();
-      expect(lineOf(rows()[0])).toBe('Words · All feeds · 23 labelled');
-
-      labels.labels.set([ENERGY]);
-      fixture.detectChanges();
-
-      expect(textOf(pill(rows()[0])!.querySelector('.pill-label'))).toBe('Energy');
-    });
-
-    it("links a label's pill to the label's posts, and leaves Mute plain", () => {
-      mount([aRule({ id: 4 }), aLabelRule()]);
-      const pills = rows().map((row) => pill(row)!);
-
-      expect(pills.map((shown) => [shown.tagName, shown.getAttribute('href')])).toEqual([
-        ['A', '/?view=labeled&label=2'],
-        ['SPAN', null],
-      ]);
-    });
-
-    it('asks for the labels when the page opens', () => {
-      mount([]);
-
-      expect(labels.reloadIfStale).toHaveBeenCalledTimes(1);
-      expect(labels.reload).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('the digest envelope', () => {
-    const pressed = (): (string | null)[] =>
-      rows().map((row) => find('rule-digest-switch', row)?.getAttribute('aria-pressed') ?? null);
-
-    it('is a switch on every label rule, pressed while the rule is included', () => {
-      mount([
-        aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
-        aLabelRule({ id: 2, term: 'b' }),
-        aRule({ id: 3, term: 'c', includeInDigest: true }),
-      ]);
-
-      expect(pressed()).toEqual(['true', 'false', null]);
-    });
-
-    it('is on no rule while the digest is off, and leaves no slot', () => {
-      digest.digestOn.set(false);
-      mount([aLabelRule({ includeInDigest: true }), aRule({ id: 3, term: 'c' })]);
-
-      expect(pressed()).toEqual([null, null]);
-      expect(find('rule-digest-slot')).toBeNull();
-    });
-
-    it('stands after the label pill, in its slot', () => {
-      mount([aLabelRule({ includeInDigest: true })]);
-      const pill = find('rule-result', rows()[0])!;
-      const slot = find('rule-digest-slot', rows()[0])!;
-
-      expect(pill.parentElement!.classList).toContain('row-pill');
-      expect(pill.nextElementSibling).toBe(slot);
-      expect(find('rule-digest-switch', slot)).not.toBeNull();
-    });
-
-    it('keeps its slot empty on a mute rule, so the pills line up', () => {
-      mount([aRule({ id: 3 })]);
-      const pill = find('rule-result', rows()[0])!;
-      const slot = find('rule-digest-slot', rows()[0])!;
-
-      expect(pill.nextElementSibling).toBe(slot);
-      expect(slot.childElementCount).toBe(0);
-    });
-
-    it.each([
-      [false, true],
-      [true, false],
-    ])('flips included=%s to %s at once and saves the choice', (included, flipped) => {
-      mount([aLabelRule({ id: 1, includeInDigest: included })]);
-
-      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
-      fixture.detectChanges();
-
-      expect(pressed()).toEqual([String(flipped)]);
-      const save = http.expectOne({ method: 'PATCH', url: `${URL}/1` });
-      expect(save.request.body).toEqual({ includeInDigest: flipped });
-    });
-
-    it('still switches while the label is not known', () => {
-      labels.labels.set([]);
-      mount([aLabelRule({ id: 1 })]);
-
-      expect(find('rule-result', rows()[0])).toBeNull();
-      find<HTMLButtonElement>('rule-digest-switch', rows()[0])!.click();
-      fixture.detectChanges();
-
-      expect(pressed()).toEqual(['true']);
-      http.expectOne({ method: 'PATCH', url: `${URL}/1` });
-    });
-
-    it('names the switch, and says in its tooltip whether the rule is included', () => {
-      mount([
-        aLabelRule({ id: 1, term: 'a', includeInDigest: true }),
-        aLabelRule({ id: 2, term: 'b' }),
-      ]);
-      const switches = rows().map((row) => find('rule-digest-switch', row)!);
-
-      expect(switches.map((button) => button.getAttribute('aria-label'))).toEqual([
-        'Include in digest',
-        'Include in digest',
-      ]);
-      expect(switches.map((button) => button.getAttribute('title'))).toEqual([
-        'In the digest',
-        'Include in digest',
-      ]);
-      expect(
-        switches.map(
-          (button) =>
-            root().querySelector(`#${button.getAttribute('aria-describedby')}`)?.textContent,
-        ),
-      ).toEqual(['a', 'b']);
-    });
-  });
-
-  describe('the count', () => {
-    const link = (row: HTMLElement): HTMLAnchorElement | null => find('rule-count', row);
-
-    it("opens the posts a mute rule hides, and a label rule's folder", () => {
-      mount([aRule({ id: 4 }), aLabelRule()]);
-
-      expect(rows().map((row) => [textOf(link(row)), link(row)?.getAttribute('href')])).toEqual([
-        ['23 labelled', '/?view=labeled&label=2'],
-        ['3 hidden', '/settings/rules/muted/4'],
-      ]);
-    });
-
-    it('is no link while the rule still matches, nor at zero', () => {
-      mount([
-        aRule({ id: 1, term: 'a', matching: true }),
-        aRule({ id: 2, term: 'b', matchCount: 0 }),
-        aLabelRule({ id: 3, term: 'c', matchCount: 0 }),
-      ]);
-
-      expect(rows().map(link)).toEqual([null, null, null]);
-      expect(rows().map(lineOf)).toEqual([
-        'Words · All feeds · Matching',
-        'Words · All feeds · 0 hidden',
-        'Words · All feeds · 0 labelled',
-      ]);
-    });
-
-    it('shows the ring with the progress only on a rule that is matching', () => {
-      mount([
-        aRule({ id: 1, term: 'a', matching: true, progress: 0.4 }),
-        aRule({ id: 2, term: 'b', matching: true }),
-        aRule({ id: 3, term: 'c' }),
-      ]);
-      const ring = (row: HTMLElement): Element | null => row.querySelector('app-progress-ring');
-
-      expect(rows().map((row) => ring(row)?.getAttribute('aria-valuenow') ?? null)).toEqual([
-        '40',
-        '0',
-        null,
-      ]);
-      expect(ring(rows()[0])!.getAttribute('aria-label')).toBe('Matching');
-      fixture.destroy();
-    });
-  });
-
   describe('the link to every muted post', () => {
-    it('stands under the list while there is a mute rule, whatever the filter shows', () => {
+    it('stands under the last card while there is a mute rule', () => {
       mount([aRule(), aLabelRule()]);
-      pickFilter('label');
       const link = find('rules-show-all');
 
       expect(textOf(link)).toBe('Show all muted posts');
       expect(link?.getAttribute('href')).toBe('/settings/rules/muted');
+      expect(link?.previousElementSibling).toBe(cardOf('label'));
     });
 
     it('is gone when every rule labels', () => {
@@ -468,102 +378,321 @@ describe('RulesSectionComponent', () => {
     });
   });
 
-  describe('filtering', () => {
-    const pressed = (): string[] =>
-      filterButtons()
-        .filter((button) => button.getAttribute('aria-pressed') === 'true')
-        .map(textOf);
+  describe('open cards', () => {
+    it('opens the card a new rule lands in, and no other', () => {
+      mount([aRule(), aLabelRule()]);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 9, term: 'new' }) });
 
-    it('numbers each filter and starts with all rules', () => {
-      mount([aRule(), aRule({ id: 3, term: 'ai' }), aLabelRule()]);
-
-      expect(filterButtons().map(textOf)).toEqual(['All 3', 'Mute 2', 'Label 1']);
-      expect(pressed()).toEqual(['All 3']);
+      expect(openKeys()).toEqual(['words']);
     });
 
-    it('narrows the list to one action', () => {
-      mount([aRule(), aLabelRule()]);
+    it('opens a card again that was closed by hand before a rule was saved into it', async () => {
+      mount(SIX);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 8, term: 'opens the card' }) });
+      await settleToggles();
+      expect(isOpen('words')).toBe(true);
+      await toggle('words');
+      expect(isOpen('words')).toBe(false);
 
-      pickFilter('label');
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 9, term: 'opens it again' }) });
+
+      expect(isOpen('words')).toBe(true);
+    });
+
+    it('moves a rule that changed its kind to its new card, opens that and drops the emptied one', async () => {
+      const account = aRule({ id: 1, kind: 'account', term: 'name@mastodon.social' });
+      mount([account, aRule({ id: 2 })]);
+      await toggle('account');
+      editButtonOf(account.term).focus();
+      editButtonOf(account.term).click();
+      closeDialog({ type: 'saved', rule: { ...account, kind: 'title' } });
+
+      expect(cardKeys()).toEqual(['words', 'title']);
+      expect(terms(cardOf('title'))).toEqual([account.term]);
+      expect(openKeys()).toEqual(['title']);
+      expect(document.activeElement).toBe(newRuleButton());
+    });
+  });
+
+  describe('open label groups', () => {
+    beforeEach(() => labels.labels.set([ENERGY, BIKES]));
+
+    it('are closed when their card opens, and open one by one', async () => {
+      mount([aLabelRule(), forBikes()]);
+      await toggle('label');
+      expect(openGroups()).toEqual([]);
+
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Energy']);
+      await toggleDetails(groupOf('Bikes'));
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Bikes']);
+    });
+
+    it('open with their card for a new rule, and no other does', () => {
+      mount([aLabelRule(), forBikes()]);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 12, term: 'wind' }) });
+
+      expect(openKeys()).toEqual(['label']);
+      expect(openGroups()).toEqual(['Energy']);
+    });
+
+    it('open for a rule that moved to another label, with the focus on New rule', async () => {
+      mount([aLabelRule(), aLabelRule({ id: 3, term: 'e-bike' }), forBikes()]);
+      await toggle('label');
+      await toggleDetails(groupOf('Energy'));
+      editButtonOf('e-bike').focus();
+      editButtonOf('e-bike').click();
+      closeDialog({ type: 'saved', rule: forBikes({ id: 3, term: 'e-bike' }) });
+
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
+      expect(terms(groupOf('Bikes'))).toEqual(['gravel', 'e-bike']);
+      expect(document.activeElement).toBe(newRuleButton());
+    });
+
+    it('open again for a saved rule after they were closed by hand', async () => {
+      mount([aLabelRule()]);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 12, term: 'wind' }) });
+      await settleToggles();
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual([]);
+
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 13, term: 'solar' }) });
+
+      expect(openGroups()).toEqual(['Energy']);
+    });
+
+    it('get their state back after a search, one closed by hand during it too', async () => {
+      mount([...SIX, aLabelRule({ id: 8, term: 'solar panel' }), forBikes({ term: 'solar bike' })]);
+      await toggle('label');
+      await toggleDetails(groupOf('Energy'));
+      await search('solar');
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
+
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Bikes']);
+
+      await search('');
+      expect(openGroups()).toEqual(['Energy']);
+    });
+  });
+
+  describe('searching', () => {
+    it('names the field, by label and by placeholder', () => {
+      mount(SIX);
+
+      expect(searchField().type).toBe('search');
+      expect(searchField().getAttribute('aria-label')).toBe('Search rules');
+      expect(searchField().placeholder).toBe('Search rules');
+    });
+
+    it('opens the cards with a match, lists only the matches and hides the rest', async () => {
+      mount([...SIX, TAGESSCHAU, aRule({ id: 8, kind: 'title', term: 'deals:*' })]);
+      await search(' tages ');
+
+      expect(cardKeys()).toEqual(['title']);
+      expect(isOpen('title')).toBe(true);
+      expect(terms()).toEqual(['Tagesschau']);
+      expect(rows()[0].querySelector('mark')!.textContent).toBe('Tages');
+      expect(textOf(find('rule-card-count'))).toBe('1');
+      expect(textOf(find('rule-card-total'))).toBe('71 hidden');
+      expect(find('rules-show-all')).toBeNull();
+      expect(find('rule-card-add')).toBeNull();
+    });
+
+    it('takes a blank text for no search', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await search('   ');
+
+      expect(cardKeys()).toEqual(['words', 'title']);
+      expect(openKeys()).toEqual([]);
+      expect(find('rules-show-all')).not.toBeNull();
+    });
+
+    it('finds a rule by the name of one of its feeds and by its label', async () => {
+      mount([...SIX, aRule({ id: 7, term: 'ai', ...onlyFeeds(2) }), aLabelRule({ id: 8 })]);
+
+      await search('golem');
+      expect(terms()).toEqual(['ai']);
+
+      await search('ENERGY');
       expect(terms()).toEqual(['climate*']);
-      expect(pressed()).toEqual(['Label 1']);
-
-      pickFilter('mute');
-      expect(terms()).toEqual(['crypto']);
-
-      pickFilter('all');
-      expect(terms()).toEqual(['climate*', 'crypto']);
     });
 
-    it('names the filter group', () => {
-      mount([aRule(), aLabelRule()]);
-      const group = find('rules-filter')!.querySelector('[role="group"]');
+    it('keeps only the labels with a match, open, and counts the matches of each', async () => {
+      labels.labels.set([ENERGY, BIKES]);
+      mount([
+        ...SIX,
+        aLabelRule({ id: 8, term: 'solar panel' }),
+        aLabelRule({ id: 9, term: 'wind' }),
+        aLabelRule({ id: 10, term: 'solar park' }),
+        forBikes(),
+      ]);
+      const shownHeads = (): string[] =>
+        groups().map((group) => textWithout(group.querySelector('h4'), 'app-label-glyph'));
+      expect(shownHeads()).toEqual(['Bikes 1 rule', 'Energy 3 rules']);
+      expect(find('rule-group-total')).not.toBeNull();
 
-      expect(group?.getAttribute('aria-label')).toBe('Filter rules');
+      await search('solar');
+      expect(shownHeads()).toEqual(['Energy 2 rules']);
+      expect(openGroups()).toEqual(['Energy']);
+      expect(find('rule-group-total')).toBeNull();
+      expect(terms(cardOf('label'))).toEqual(['solar park', 'solar panel']);
     });
 
-    it('gives the switch its larger look', () => {
-      mount([aRule(), aLabelRule()]);
+    it('says so when no rule matches', async () => {
+      mount(SIX);
+      expect(find('rules-no-match')).toBeNull();
+      await search('nothing like it');
 
-      expect(find('rules-filter')!.querySelector('.seg')!.classList).toContain('md');
+      expect(cards()).toEqual([]);
+      expect(textOf(find('rules-no-match'))).toBe('No rule matches.');
+      expect(find('rules-start')).toBeNull();
     });
 
-    it('lists the last rule even when the filter left without its bar would hide it', () => {
-      mount([aRule(), aLabelRule()]);
-      pickFilter('label');
-      editButton(rows()[0]).click();
-      closeDialog({ type: 'removed', ruleId: 2 });
+    it('gives every card its state back when the search is cleared', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await toggle('words');
+      await search('t');
+      expect(openKeys()).toEqual(['words', 'title']);
+
+      await search('');
+      expect(cardKeys()).toEqual(['words', 'title']);
+      expect(openKeys()).toEqual(['words']);
+    });
+
+    it('opens a card again after the search that was closed by hand during it', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await toggle('words');
+      await search('t');
+      await toggle('words');
+      expect(openKeys()).toEqual(['title']);
+
+      await search('');
+      expect(openKeys()).toEqual(['words']);
+    });
+
+    it('keeps the cards while the text only grows', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await search('t');
+      const card = cardOf('title');
+      await search('ta');
+
+      expect(cardOf('title')).toBe(card);
+    });
+
+    it('stops filtering when the rules drop to five, and starts afresh with a sixth', async () => {
+      mount(SIX);
+      await search('term 1');
+      expect(terms()).toEqual(['term 1']);
+      editButtonOf('term 1').focus();
+      editButtonOf('term 1').click();
+      closeDialog({ type: 'removed', ruleId: 1 });
 
       expect(find('rules-bar')).toBeNull();
-      expect(terms()).toEqual(['crypto']);
+      expect(rows()).toHaveLength(5);
+      expect(openKeys()).toEqual([]);
+      expect(document.activeElement).toBe(newRuleButton());
+
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 10, term: 'sixth' }) });
+
+      expect(searchField().value).toBe('');
+      expect(terms()).toEqual(['sixth', 'term 6', 'term 5', 'term 4', 'term 3', 'term 2']);
+      expect(openKeys()).toEqual(['words']);
+    });
+
+    it('is cleared by a new rule, which shows in its opened card', async () => {
+      mount(SIX);
+      await search('term 1');
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aRule({ id: 9, kind: 'title', term: 'Tagesschau' }) });
+
+      expect(searchField().value).toBe('');
+      expect(openKeys()).toEqual(['title']);
+      expect(terms(cardOf('title'))).toEqual(['Tagesschau']);
+    });
+
+    it('stays while a rule is edited', async () => {
+      mount(SIX);
+      await search('term 1');
+      editButtonOf('term 1').click();
+      closeDialog({ type: 'saved', rule: aRule({ id: 1, term: 'term 1b' }) });
+
+      expect(searchField().value).toBe('term 1');
+      expect(terms()).toEqual(['term 1b']);
+    });
+
+    it('stays while a rule is removed', async () => {
+      mount([...SIX, TAGESSCHAU]);
+      await search('t');
+      editButtonOf('term 1').click();
+      closeDialog({ type: 'removed', ruleId: 1 });
+
+      expect(searchField().value).toBe('t');
+      expect(terms()).not.toContain('term 1');
+      expect(openKeys()).toEqual(['words', 'title']);
     });
   });
 
   describe('sorting', () => {
-    it('offers four orders and opens sorted by name, A to Z', () => {
-      mount([aRule({ id: 1, term: 'crypto' }), aRule({ id: 2, term: 'Ai' })]);
+    it('offers five orders and starts with the newest first', () => {
+      mount(SIX);
 
       expect(sortMenu().getAttribute('aria-label')).toBe('Sort');
-      expect(sortedBy()).toBe('Name A–Z');
-      expect(sortLabels()).toEqual(['Name A–Z', 'Name Z–A', 'Most matches', 'Fewest matches']);
-      expect(terms()).toEqual(['Ai', 'crypto']);
+      expect(sortedBy()).toBe('Newest first');
+      expect(sortLabels()).toEqual([
+        'Newest first',
+        'Name A–Z',
+        'Name Z–A',
+        'Most matches',
+        'Fewest matches',
+      ]);
     });
 
     it('opens the menu flush with the end edge of its field', () => {
-      mount([aRule(), aLabelRule()]);
+      mount(SIX);
 
       const menu = fixture.debugElement.query(By.directive(MenuSelectComponent));
       expect((menu.componentInstance as MenuSelectComponent<RulesOrder>).align()).toBe('end');
     });
 
     it.each([
-      ['Name A–Z', ['a', 'b', 'c']],
-      ['Name Z–A', ['c', 'b', 'a']],
-      ['Most matches', ['b', 'c', 'a']],
-      ['Fewest matches', ['a', 'c', 'b']],
-    ])('sorts by %s', (label, expected) => {
-      mount([
-        aRule({ id: 1, term: 'a', matchCount: 3 }),
-        aRule({ id: 2, term: 'b', matchCount: 9 }),
-        aRule({ id: 3, term: 'c', matchCount: 5 }),
-      ]);
+      ['Name A–Z', 'a, b, c and 3 more'],
+      ['Name Z–A', 'f, e, d and 3 more'],
+      ['Most matches', 'b, c, a and 3 more'],
+      ['Fewest matches', 'd, e, f and 3 more'],
+    ])('sorts the rows and the terms a closed card names by %s', (label, named) => {
+      mount(
+        ['a', 'b', 'c', 'd', 'e', 'f'].map((term, index) =>
+          aRule({ id: index + 1, term, matchCount: [3, 9, 5, 0, 1, 2][index] }),
+        ),
+      );
       pickSort(label);
 
-      expect(terms()).toEqual(expected);
+      expect(textOf(find('rule-card-terms'))).toBe(named);
+      expect(terms().slice(0, 3).join(', ')).toBe(named.split(' and ')[0]);
       expect(sortedBy()).toBe(label);
     });
 
     it('keeps the order when the current one is picked again', () => {
-      mount([aRule({ id: 1, term: 'a' }), aRule({ id: 2, term: 'b' })]);
-      pickSort('Name Z–A');
-      pickSort('Name Z–A');
+      mount(SIX);
+      pickSort('Name A–Z');
+      pickSort('Name A–Z');
 
-      expect(terms()).toEqual(['b', 'a']);
+      expect(terms()[0]).toBe('term 1');
       expect(sortMenu().getAttribute('aria-expanded')).toBe('false');
     });
 
     it('names the orders in the language the account brings', () => {
-      mount([aRule(), aLabelRule()]);
+      mount(SIX);
       pickSort('Most matches');
       TestBed.inject(LanguageService).adopt('de');
       fixture.detectChanges();
@@ -571,37 +700,28 @@ describe('RulesSectionComponent', () => {
       expect(sortedBy()).toBe('Meiste Treffer');
     });
 
-    it('keeps the sort when the filter changes', () => {
-      mount([
-        aRule({ id: 1, term: 'a', matchCount: 3 }),
-        aRule({ id: 3, term: 'b', matchCount: 9 }),
-        aLabelRule({ id: 2, term: 'c' }),
-      ]);
-      pickSort('Most matches');
-      pickFilter('mute');
+    it('keeps the sort while a search is on', async () => {
+      mount(SIX);
+      pickSort('Name A–Z');
+      await search('term');
 
-      expect(terms()).toEqual(['b', 'a']);
-    });
-
-    it('shows no bar for a single rule', () => {
-      mount([aRule()]);
-
-      expect(find('rules-bar')).toBeNull();
+      expect(terms()).toEqual(SIX.map((rule) => rule.term));
     });
 
     it('orders names by the active language', () => {
-      mount([aRule({ id: 1, term: 'Ñu' }), aRule({ id: 2, term: 'Nz' })]);
-      expect(terms()).toEqual(['Ñu', 'Nz']);
+      mount([...SIX.slice(0, 4), aRule({ id: 7, term: 'Ñu' }), aRule({ id: 8, term: 'Nz' })]);
+      pickSort('Name A–Z');
+      expect(terms().slice(0, 2)).toEqual(['Ñu', 'Nz']);
       TestBed.inject(LanguageService).set('es');
       fixture.detectChanges();
 
-      expect(terms()).toEqual(['Nz', 'Ñu']);
+      expect(terms().slice(0, 2)).toEqual(['Nz', 'Ñu']);
     });
   });
 
   describe('the dialog', () => {
-    it('opens empty for a new rule', () => {
-      mount([]);
+    it('opens without a preset from New rule', () => {
+      mount([aRule()]);
       openNewRule();
 
       expect(dialog.open).toHaveBeenCalledWith(RuleDialogComponent, {
@@ -610,48 +730,22 @@ describe('RulesSectionComponent', () => {
       });
     });
 
+    it("opens with the card's preset from its add button", () => {
+      mount([aRule({ kind: 'title' }), aLabelRule()]);
+
+      find('rule-card-add', cardOf('title'))!.querySelector('button')!.click();
+      expect(openedWith()).toEqual({ rule: null, preset: { kind: 'title', actionType: 'mute' } });
+
+      find('rule-card-add', cardOf('label'))!.querySelector('button')!.click();
+      expect(openedWith()).toEqual({ rule: null, preset: { kind: 'words', actionType: 'label' } });
+    });
+
     it("opens with the row's rule from Edit", () => {
       const rule = aLabelRule();
       mount([aRule(), rule]);
-      editButton(rows()[0]).click();
+      editButtonOf(rule.term).click();
 
-      expect(dialog.open).toHaveBeenCalledWith(RuleDialogComponent, {
-        panelClass: 'app-dialog',
-        data: { rule },
-      });
-    });
-
-    it('says which rule each Edit button edits', () => {
-      mount([aRule(), aLabelRule()]);
-      const described = rows().map((row) =>
-        editButton(row)
-          .getAttribute('aria-describedby')!
-          .split(' ')
-          .map((id) => spokenText(root().querySelector(`[id="${id}"]`))),
-      );
-
-      expect(rows().map((row) => editButton(row).getAttribute('aria-label'))).toEqual([
-        'Edit rule “climate*”',
-        'Edit rule “crypto”',
-      ]);
-      expect(rows().map((row) => textOf(editButton(row)))).toEqual(['Edit', 'Edit']);
-      expect(described).toEqual([
-        ['Words All feeds 23 labelled', 'Energy'],
-        ['Words All feeds 3 hidden', 'Mute'],
-      ]);
-    });
-
-    it('describes an Edit button by the pill only once the label is known', () => {
-      labels.labels.set([]);
-      mount([aLabelRule()]);
-      const describedBy = (): string | null =>
-        editButton(rows()[0]).getAttribute('aria-describedby');
-      expect(describedBy()).toBe('rule-line-2');
-
-      labels.labels.set([ENERGY]);
-      fixture.detectChanges();
-
-      expect(describedBy()).toBe('rule-line-2 rule-result-2');
+      expect(openedWith()).toEqual({ rule });
     });
 
     it('lists a rule it added and reloads what the rule changes', () => {
@@ -659,60 +753,54 @@ describe('RulesSectionComponent', () => {
       openNewRule();
       closeDialog({ type: 'saved', rule: aLabelRule() });
 
-      expect(terms()).toEqual(['climate*', 'crypto']);
+      expect(terms()).toEqual(['crypto', 'climate*']);
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
     });
 
     it('replaces a rule it changed and reloads what the rule changes', () => {
       mount([aRule()]);
-      editButton(rows()[0]).click();
+      editButtonOf('crypto').click();
       closeDialog({ type: 'saved', rule: aRule({ term: 'bitcoin', matchCount: 9 }) });
 
       expect(terms()).toEqual(['bitcoin']);
-      expect(lineOf(rows()[0])).toBe('Words · All feeds · 9 hidden');
+      expect(textOf(find('rule-count', rows()[0]))).toBe('9 hidden');
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
     });
 
-    it('leaves the focus on the Edit button of a rule its new name moved', () => {
-      mount([
-        aRule({ id: 1, term: 'a' }),
-        aRule({ id: 2, term: 'b' }),
-        aRule({ id: 3, term: 'c' }),
-      ]);
-      const edit = editButton(rows()[0]);
+    it('leaves the focus on the Edit button of a rule its new name moved', async () => {
+      mount(SIX);
+      pickSort('Name A–Z');
+      await toggle('words');
+      const edit = editButtonOf('term 1');
       edit.focus();
       edit.click();
       closeDialog({ type: 'saved', rule: aRule({ id: 1, term: 'z' }) });
 
-      expect(terms()).toEqual(['b', 'c', 'z']);
-      expect(document.activeElement).toBe(editButton(rows()[2]));
+      expect(terms().at(-1)).toBe('z');
+      expect(document.activeElement).toBe(editButtonOf('z'));
     });
 
-    it('moves the focus to New rule once the row of its button is gone', () => {
-      mount([aRule(), aLabelRule()]);
-      const edit = editButton(rows()[0]);
+    it('drops a rule it removed, moves the focus to New rule and reloads what the rule changed', async () => {
+      mount([aRule(), aRule({ id: 3, term: 'other' })]);
+      await toggle('words');
+      const edit = editButtonOf('crypto');
       edit.focus();
       edit.click();
-      closeDialog({ type: 'removed', ruleId: 2 });
+      closeDialog({ type: 'removed', ruleId: 1 });
 
-      expect(document.activeElement).toBe(find('rule-new')!.querySelector('button'));
-    });
-
-    it('drops a rule it removed and reloads what the rule changed', () => {
-      mount([aRule(), aLabelRule()]);
-      editButton(rows()[0]).click();
-      closeDialog({ type: 'removed', ruleId: 2 });
-
-      expect(terms()).toEqual(['crypto']);
+      expect(terms()).toEqual(['other']);
+      expect(isOpen('words')).toBe(true);
+      expect(document.activeElement).toBe(newRuleButton());
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
     });
 
     it('leaves everything alone when it closes without a change', () => {
       mount([aRule()]);
-      editButton(rows()[0]).click();
+      editButtonOf('crypto').click();
       closeDialog();
 
       expect(terms()).toEqual(['crypto']);
+      expect(openKeys()).toEqual([]);
       reloads().forEach((reload) => expect(reload).not.toHaveBeenCalled());
     });
   });
@@ -720,26 +808,22 @@ describe('RulesSectionComponent', () => {
   describe('the poll while a rule matches', () => {
     beforeEach(() => jest.useFakeTimers());
 
-    it('keeps the filter and the sort', () => {
-      mount([
-        aLabelRule({ id: 1, term: 'a', matching: true }),
-        aLabelRule({ id: 2, term: 'b', matchCount: 4 }),
-        aRule({ id: 3 }),
-      ]);
-      pickFilter('label');
+    it('keeps the search and the sort', () => {
+      const matching = aRule({ id: 7, term: 'term 7', matching: true });
+      mount([...SIX, matching, TAGESSCHAU]);
       pickSort('Most matches');
-      expect(terms()).toEqual(['b', 'a']);
+      searchField().value = 'term';
+      searchField().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(terms().at(-1)).toBe('term 7');
       jest.advanceTimersByTime(WATCH_POLL_MS);
-      http.expectOne(URL).flush({
-        rules: [
-          aLabelRule({ id: 1, term: 'a', matchCount: 8 }),
-          aLabelRule({ id: 2, term: 'b', matchCount: 4 }),
-          aRule({ id: 3 }),
-        ],
-      });
+      http
+        .expectOne(URL)
+        .flush({ rules: [...SIX, { ...matching, matching: false, matchCount: 8 }, TAGESSCHAU] });
       fixture.detectChanges();
 
-      expect(terms()).toEqual(['a', 'b']);
+      expect(terms()[0]).toBe('term 7');
+      expect(cardKeys()).toEqual(['words']);
     });
 
     it('goes on after a failed poll', () => {
@@ -766,90 +850,6 @@ describe('RulesSectionComponent', () => {
   });
 
   describe('feeds', () => {
-    const feeds = (row: HTMLElement): HTMLElement | null => find('rule-feeds', row);
-
-    it('names two of them and counts the rest, as plain text', () => {
-      mount([
-        aRule({ id: 1, term: 'a' }),
-        aRule({ id: 2, term: 'b', ...onlyFeeds(1, 2) }),
-        aRule({ id: 3, term: 'c', ...onlyFeeds(5, 4, 3, 2, 1) }),
-      ]);
-
-      expect(rows().map((row) => textOf(feeds(row)))).toEqual([
-        'All feeds',
-        'Golem, Heise',
-        'Golem, Heise +3',
-      ]);
-      expect(rows().map((row) => feeds(row)!.closest('a, button'))).toEqual([null, null, null]);
-    });
-
-    it('says in the warning colour when none is left, in place of the count', () => {
-      mount([
-        aRule({ id: 1, term: 'a', ...onlyFeeds() }),
-        aRule({ id: 2, term: 'b', matching: true, ...onlyFeeds() }),
-        aRule({ id: 3, term: 'c' }),
-      ]);
-
-      expect(rows().map(lineOf)).toEqual([
-        'Words · None of its feeds are left',
-        'Words · None of its feeds are left',
-        'Words · All feeds · 3 hidden',
-      ]);
-      expect(rows().map((row) => feeds(row)!.classList.contains('gone'))).toEqual([
-        true,
-        true,
-        false,
-      ]);
-      fixture.destroy();
-    });
-
-    it('shortens a long name on screen and keeps the full one for the tooltip and the reader', () => {
-      const title = 'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten';
-      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title })]);
-      mount([
-        aRule({ id: 1, term: 'a', ...onlyFeeds(99, 2) }),
-        aRule({ id: 2, term: 'b', ...onlyFeeds(2) }),
-      ]);
-
-      expect(lineOf(rows()[0])).toBe('Words · DER SPIEGEL…, Golem · 3 hidden');
-      expect(feeds(rows()[0])!.title).toBe(`${title}, Golem`);
-      expect(spokenText(feeds(rows()[0]))).toBe(`${title}, Golem`);
-      expect(feeds(rows()[1])!.hasAttribute('title')).toBe(false);
-      expect(spokenText(feeds(rows()[1]))).toBe('Golem');
-    });
-
-    it('leaves them out until they have loaded', () => {
-      subscriptions.subscriptions.set([]);
-      subscriptions.resolved.set(false);
-      mount([aRule(onlyFeeds(1))]);
-
-      expect(lineOf(rows()[0])).toBe('Words · 3 hidden');
-    });
-
-    it('leaves them out when they could not be loaded', () => {
-      subscriptions.subscriptions.set([]);
-      subscriptions.error.set({ type: 'about:blank', title: 'x', status: 0 });
-      mount([aRule(onlyFeeds(1))]);
-
-      expect(lineOf(rows()[0])).toBe('Words · 3 hidden');
-    });
-
-    it('keeps them while the subscriptions reload', () => {
-      subscriptions.subscriptions.set([]);
-      mount([aRule()]);
-      subscriptions.resolved.set(false);
-      fixture.detectChanges();
-
-      expect(lineOf(rows()[0])).toBe('Words · All feeds · 3 hidden');
-    });
-
-    it('shows the held rows while they reload', () => {
-      subscriptions.resolved.set(false);
-      mount([aRule(onlyFeeds(2))]);
-
-      expect(lineOf(rows()[0])).toBe('Words · Golem · 3 hidden');
-    });
-
     it('asks for the subscriptions', () => {
       mount([aRule(onlyFeeds(1))]);
 
@@ -872,7 +872,7 @@ describe('RulesSectionComponent', () => {
       fixture.detectChanges();
 
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
-      expect(lineOf(rows()[0])).toBe('Words · Golem +1 · 3 hidden');
+      expect(spokenText(find('rule-feeds', rows()[0]))).toBe('Only in Golem and 1 more');
     });
 
     it('waits for the subscriptions before it loads for a missing feed', () => {
@@ -884,20 +884,6 @@ describe('RulesSectionComponent', () => {
       fixture.detectChanges();
 
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves out feeds it does not know yet, then names them', () => {
-      mount([
-        aRule(onlyFeeds(98, 99)),
-        aRule({ id: 2, term: 'x', matching: true, ...onlyFeeds(99) }),
-      ]);
-      expect(rows().map(lineOf)).toEqual(['Words · 3 hidden', 'Words · Matching']);
-
-      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title: 'Ars' })]);
-      fixture.detectChanges();
-
-      expect(rows().map(lineOf)).toEqual(['Words · Ars +1 · 3 hidden', 'Words · Ars · Matching']);
-      fixture.destroy();
     });
   });
 });

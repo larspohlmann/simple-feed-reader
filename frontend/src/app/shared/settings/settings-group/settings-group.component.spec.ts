@@ -53,6 +53,16 @@ class HeadlessHostComponent {}
 })
 class UntranslatedTitleHostComponent {}
 
+@Component({
+  imports: [SettingsGroupComponent],
+  template: `
+    <app-settings-group icon="rule" title="Rules" bare>
+      <div data-projected>row</div>
+    </app-settings-group>
+  `,
+})
+class BareHostComponent {}
+
 describe('SettingsGroupComponent', () => {
   async function render() {
     await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
@@ -122,6 +132,22 @@ describe('SettingsGroupComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.g-head')).not.toBeNull();
+  });
+
+  it('draws no panel around the content of a bare group, and keeps its head', async () => {
+    await TestBed.configureTestingModule({ imports: [BareHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(BareHostComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.panel')?.classList).toContain('bare');
+    expect(element.querySelector('.g-head')).not.toBeNull();
+    expect(element.querySelector('.panel [data-projected]')?.textContent).toBe('row');
+  });
+
+  it('draws the panel by default', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.panel')?.classList).not.toContain('bare');
   });
 
   it('omits the header of a headless group, so its panel continues the group above', async () => {

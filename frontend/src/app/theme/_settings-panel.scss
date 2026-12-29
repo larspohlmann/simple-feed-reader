@@ -1,0 +1,8 @@
+@use 'glass-rim';
+
+@mixin surface {
+  @include glass-rim.filled(var(--surface-1));
+
+  border-radius: var(--radius-lg);
+  box-shadow: var(--panel-shadow);
+}

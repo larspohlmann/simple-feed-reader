@@ -31,12 +31,19 @@ const MUTED_ENTRY = {
   mutedBy: { kind: 'words', term: '(g+)' },
 };
 
+const LONG_TERM = 'Donaudampfschifffahrtsgesellschaft'.padEnd(80, 'n');
+const LONG_LABEL = 'Straßenbahnhaltestellenverzeichnis'.padEnd(60, 's');
+const LONG_FEED_TITLE = 'Rindfleischetikettierungsanzeiger'.padEnd(60, 'r');
+
 const ENERGY = aLabelTally({ id: 1, name: 'Energy' });
 const CREATED_LABEL_ID = 8;
 const CREATED_RULE_ID = 7;
 
 const aMuteRule = (over: Partial<RuleDto> = {}): RuleDto =>
   aRule({ id: 5, term: '(g+)', matchCount: 1, ...over });
+
+const aLabelRule = (labelId: number, over: Partial<RuleDto>): RuleDto =>
+  aRule({ action: { type: 'label', labelId }, ...over });
 
 interface Account {
   rules: RuleDto[];
@@ -137,6 +144,27 @@ async function stubEntries(page: Page, account: Account): Promise<void> {
 
 const ruleRow = (page: Page): Locator => page.getByTestId('rule-row');
 
+const ruleCard = (page: Page, title: string): Locator =>
+  page.getByTestId('rule-card').filter({
+    has: page.getByTestId('rule-card-title').getByText(title, { exact: true }),
+  });
+
+async function openCard(page: Page, title: string): Promise<void> {
+  await ruleCard(page, title).locator('summary').first().click();
+}
+
+const labelGroup = (page: Page, label: string): Locator =>
+  page.getByTestId('rule-group').filter({
+    has: page.getByTestId('rule-group-label').getByText(label, { exact: true }),
+  });
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
 async function openNewRule(page: Page): Promise<Locator> {
   await page.goto('/settings/rules');
   await page.getByRole('button', { name: 'New rule', exact: true }).click();
@@ -178,8 +206,9 @@ for (const layout of LAYOUTS) {
       await save.click();
 
       await expect(newRule).toHaveCount(0);
+      await expect(ruleCard(page, 'Labelled automatically').getByTestId('rule-row')).toBeVisible();
       await expect(ruleRow(page)).toContainText('(g+)');
-      await expect(ruleRow(page).getByTestId('rule-result')).toHaveText(/Google/);
+      await expect(labelGroup(page, 'Google').getByTestId('rule-row')).toBeVisible();
       await expect(
         ruleRow(page).getByRole('link', { name: '1 labelled', exact: true }),
       ).toHaveAttribute('href', `/?view=labeled&label=${CREATED_LABEL_ID}`);
@@ -189,7 +218,9 @@ for (const layout of LAYOUTS) {
       await pickAction(editRule, 'Mute');
       await editRule.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(editRule).toHaveCount(0);
-      await expect(ruleRow(page).getByTestId('rule-result')).toHaveText(/Mute/);
+      await expect(ruleCard(page, 'Muted words').getByTestId('rule-row')).toBeVisible();
+      await expect(ruleCard(page, 'Labelled automatically')).toHaveCount(0);
+      await expect(page.getByTestId('rule-group')).toHaveCount(0);
 
       await ruleRow(page).getByRole('link', { name: '1 hidden', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/rules\/muted\/7$/);
@@ -200,12 +231,13 @@ for (const layout of LAYOUTS) {
       await page.getByTestId('muted-posts-back').click();
       await expect(page).toHaveURL(/\/settings\/rules$/);
 
+      await openCard(page, 'Muted words');
       const removing = await openEditRule(page);
       await removing.getByRole('button', { name: 'Remove', exact: true }).click();
       const question = page.getByRole('dialog', { name: 'Remove rule' });
       await question.getByRole('button', { name: 'Remove', exact: true }).click();
       await expect(removing).toHaveCount(0);
-      await expect(page.getByTestId('rules-empty')).toBeVisible();
+      await expect(page.getByTestId('rules-start')).toBeVisible();
 
       const condition = { kind: 'words', term: '(g+)', allFeeds: true, subscriptionIds: [] };
       expect(account.writes).toEqual([
@@ -258,6 +290,54 @@ for (const layout of LAYOUTS) {
   });
 }
 
+test.describe('rules on a narrow screen', () => {
+  test.use(LAYOUTS[1].use);
+
+  test('an open card stays inside the screen with a long term and feed name', async ({ page }) => {
+    const rule = aMuteRule({ term: LONG_TERM, allFeeds: false, subscriptionIds: [5] });
+    await stubAccount(page, { rules: [rule] });
+    const feeds = subscriptionsJson([aSubscription({ id: 5, title: LONG_FEED_TITLE })]);
+    await page.route(
+      (url) => url.pathname === '/api/subscriptions',
+      (route) => route.fulfill({ json: feeds }),
+    );
+
+    await page.goto('/settings/rules');
+    await openCard(page, 'Muted words');
+    await expect(ruleRow(page)).toContainText(LONG_TERM);
+    await expect(ruleRow(page).getByTestId('rule-feeds')).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('a label group sums its rules up, opens on its own and cuts a long label', async ({
+    page,
+  }) => {
+    const labels = [
+      aLabelTally({ id: 1, name: LONG_LABEL, articleCount: 3 }),
+      aLabelTally({ id: 2, name: 'Energy' }),
+    ];
+    const rules = [
+      aLabelRule(1, { id: 5, term: 'nightjet', matchCount: 3 }),
+      aLabelRule(1, { id: 6, term: 'sleeper', matchCount: 2 }),
+      aLabelRule(2, { id: 7, term: 'solar', matchCount: 0 }),
+    ];
+    await stubAccount(page, { labels, rules });
+
+    await page.goto('/settings/rules');
+    await openCard(page, 'Labelled automatically');
+    const group = labelGroup(page, LONG_LABEL);
+    await expect(group.getByTestId('rule-group-count')).toHaveText('2 rules');
+    await expect(group.getByTestId('rule-group-total')).toHaveText('3 labelled');
+    await expect(group.getByTestId('rule-group-terms')).toContainText('sleeper, nightjet');
+    await expect(ruleRow(page).filter({ visible: true })).toHaveCount(0);
+
+    await group.locator('summary').click();
+    await expect(ruleRow(page).filter({ visible: true })).toHaveCount(2);
+    await expect(group.getByTestId('rule-group-terms')).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+});
+
 for (const [old, current] of [
   ['/settings/muted-terms', '/settings/rules'],
   ['/settings/muted-terms/hidden', '/settings/rules/muted'],
@@ -269,6 +349,7 @@ for (const [old, current] of [
     await page.goto(old);
 
     await expect(page).toHaveURL((url) => url.pathname === current);
+    if (current === '/settings/rules') await openCard(page, 'Muted words');
     await expect(
       page.getByTestId(current === '/settings/rules' ? 'rule-row' : 'muted-post'),
     ).toBeVisible();
@@ -281,8 +362,13 @@ test('a rule still at work says so, then shows its count without a reload', asyn
   });
 
   await page.goto('/settings/rules');
+  const card = ruleCard(page, 'Muted words');
+  await expect(card.getByTestId('rule-card-matching')).toBeVisible();
+  await expect(card.getByRole('progressbar', { name: 'Matching' })).toBeVisible();
+  await expect(card.getByTestId('rule-card-total')).toHaveText('Nothing hidden yet');
+  await openCard(page, 'Muted words');
   await expect(ruleRow(page)).toContainText('Matching');
-  await expect(ruleRow(page).getByRole('progressbar', { name: 'Matching' })).toBeAttached();
+  await expect(ruleRow(page).getByRole('progressbar', { name: 'Matching' })).toBeVisible();
   await expect(ruleRow(page).getByTestId('rule-count')).toHaveCount(0);
 
   account.rules = [aMuteRule({ matchCount: 4 })];
@@ -291,6 +377,7 @@ test('a rule still at work says so, then shows its count without a reload', asyn
     timeout: 15_000,
   });
   await expect(ruleRow(page)).not.toContainText('Matching');
+  await expect(card.getByTestId('rule-card-total')).toHaveText('4 hidden');
 });
 
 test('a rule is limited to one feed and opened up again', async ({ page }) => {
@@ -302,7 +389,11 @@ test('a rule is limited to one feed and opened up again', async ({ page }) => {
   await newRule.getByRole('button', { name: 'Add rule', exact: true }).click();
 
   const feeds = ruleRow(page).getByTestId('rule-feeds');
-  await expect(feeds).toHaveText('Golem');
+  await expect(feeds).toBeVisible();
+  const shownFeeds = feeds.locator('> [aria-hidden="true"]');
+  // A feed without a favicon draws an icon ligature, which is text, before its name.
+  const onlyInGolem = /Only in\s+(rss_feed)?Golem/;
+  await expect(shownFeeds).toContainText(onlyInGolem);
 
   const abandoned = await openEditRule(page);
   await expect(abandoned.getByRole('checkbox', { name: /^Golem/ })).toBeChecked();
@@ -310,12 +401,14 @@ test('a rule is limited to one feed and opened up again', async ({ page }) => {
   await abandoned.getByRole('button', { name: 'All feeds', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(abandoned).toHaveCount(0);
-  await expect(feeds).toHaveText('Golem');
+  await expect(shownFeeds).toContainText(onlyInGolem);
 
   const editRule = await openEditRule(page);
   await editRule.getByRole('button', { name: 'All feeds', exact: true }).click();
   await editRule.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(feeds).toHaveText('All feeds');
+  await expect(editRule).toHaveCount(0);
+  await expect(ruleRow(page)).toBeVisible();
+  await expect(feeds).toHaveCount(0);
 
   expect(account.writes.map(({ method, body }) => ({ method, body }))).toEqual([
     {

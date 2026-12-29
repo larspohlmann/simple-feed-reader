@@ -18,3 +18,8 @@ export interface LabelAction {
   labelId: number;
 }
 export type RuleAction = { type: 'mute' } | LabelAction;
+
+export interface RulePreset {
+  readonly kind: RuleKind;
+  readonly actionType: RuleActionType;
+}

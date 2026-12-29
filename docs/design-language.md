@@ -1321,9 +1321,10 @@ ARIA reimplementation — `<details>` already gives all three for free.
 | Input / output | Type | Default |
 |---|---|---|
 | `label` | `string` | `''` — an already-translated summary line |
-| `appearance` | `'pill' \| 'row' \| 'drill-in'` | `'pill'` |
+| `appearance` | `'pill' \| 'row' \| 'row-lead' \| 'drill-in' \| 'card'` | `'pill'` |
 | `startOpen` | `boolean` | `false` — one-way; the caller's state decides the initial open state |
 | `opened` | `output<void>` | — fires when the body is revealed, and only then |
+| `toggled` | `output<boolean>` | — fires on every toggle with the new open state, also one `startOpen` wrote |
 
 ```html
 <app-disclosure [label]="'Show the fixed prompt' | transloco">
@@ -1348,7 +1349,11 @@ button. `row` is a flat, full-width list row for one disclosure per list item.
 sits on the left, a trailing chevron rotates when the `<details>` opens. It
 reuses the same `startOpen`/`opened`/`label`/`[summary]` API. Use `drill-in`
 for an advanced or Expert section that expands in place inside a settings
-group.
+group. `card` (#3339) is the `drill-in` row for a summary of several lines: its
+first line is set like a group head (`--fs-lg`, `--lh-tight`), the chevron stands
+on that line and takes no width, so the first line keeps clear of it with an end
+padding of its own. The further lines run on under it and set their own type. The
+top inset is measured to the icon tile that leads the head, not to the shorter title line.
 
 **A counter in the summary.** Settings › Email digest lists its sources as `drill-in`
 disclosures in one group: a `sm` icon, the title at weight 600, then "3 of 13" in
@@ -1458,7 +1463,6 @@ clicked option; the consumer owns the selection and passes it back as
 | `counts` | `Partial<Record<T, number>>` | `{}` — a number shown after an option's label, such as how many items a tab holds |
 | `links` | `Readonly<Record<T, Params>> \| null` | `null` — link mode: each option is a link merging these query params into the URL |
 | `compact` | `boolean` | `false` — tighter padding, no wrap; for many short options (offline cache size) |
-| `size` | `'sm' \| 'md'` | `'sm'`; `md` is as tall as a field, for a switch that heads a list (Settings → Rules) |
 
 ```html
 <app-segmented-choice
@@ -1590,10 +1594,13 @@ disclosures.
 | `title` | `string` | `''` |
 | `caption` | `string` | `''` — omits the caption line when empty |
 | `headless` | `boolean` | `false` — omits the whole header |
+| `bare` | `boolean` | `false` — draws no surface around the content |
 
 A `headless` group omits the whole header: the panel then continues the titled group above it
 (Settings › Offline, Settings › AI and Settings › Email digest put their explanation in a headless group below their controls).
 A titled group always renders its header, even while its translated title is still empty.
+A `bare` group (#3339) keeps the header and draws no surface, rim, radius or shadow around its content, which brings
+panels of its own; such a panel takes `settings-panel.surface` (`theme/_settings-panel.scss`), the group's own.
 
 ```html
 <app-settings-group
@@ -1662,12 +1669,9 @@ immediately after the title text inside `.row-title` — an `<app-info-tip>`, or
 small badge such as the preferences page's "Experimental" pill. The slot is
 positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
 under the title in place of `description` when the description is more than
-text, such as a rule's count, which links to the posts it counts. The
+text, such as a muted post's source with its favicon. The
 row sets it in its own `.row-desc` type, and hides the slot while it is empty;
-the projecting component styles only what it adds, such as its link. A third slot,
-`<ng-content select="[rowPill]">`, takes an `[appPill]` that says what the row stands for (a
-rule's label, #3219), with what belongs to it beside it, such as a rules row's digest switch. It sits before the control, at most 40% wide; on a phone it moves below the
-text and the control stays beside the title. The inset
+the projecting component styles only what it adds. The inset
 hairline divider between rows is
 automatic — `:host(:not(:last-child))` draws it, so the parent group supplies
 only the box. When `stackable`, on a narrow viewport (`bp.$bp-sm`) a select or
@@ -1711,6 +1715,23 @@ i18n keys. The unsaved indicator shows only when `dirty`. Save is disabled unles
 confirmation: the consumer decides when a persist succeeded and fires the global
 `shared/toast` itself. Coupling the toast in here would make the bar guess at an
 outcome it never sees.
+
+---
+
+### The rule cards (`settings/rules/`, #3339)
+
+Settings › Rules is a `bare` group holding one card per kind of rule that has rules, all closed when the page opens.
+A card is a panel (`settings-panel.surface`) around an `<app-disclosure appearance="card">`. Closed, it says the kind
+(its icon in the tile of `theme/_icon-tile.scss`, the title, the number of rules), one line that explains the kind,
+and what its rules do: a mute card how much they hide and the first three terms, the label card the first three labels
+they set, both with "and N more"; a rule still matching or left without a feed is said there too. The head is one
+native toggle and holds nothing clickable. Open, it lists one row per rule and an add button, which is gone while a
+search is on. The open label card groups its rows by label, in name order: each group is an
+`<app-disclosure appearance="card">` too, with a smaller `--panel-inset-y`, on a band in `--surface-0`, closed at first.
+Its head shows the label's `chip` pill (no link), the number of rules in words and the same info line as a mute card
+(`<app-rule-info>`), its total the label's own count of posts. No row shows a pill, and rules without a known label come
+last as a plain list under an empty band. A count in a row is the quiet link
+of `theme/_quiet-link.scss`; the row goes to one line by its own container query, `bp.$container-rule-row-one-line`.
 
 ---
 
@@ -2574,7 +2595,7 @@ The sidebar is a column of cards on `--surface-0`: the search card (desktop) or 
 
 **Sublists** (#2581, #2593). A head's rows are one `.sublist`: sub-row height, `--fs-dense`, `--space-0` apart. A view head's (All items, Favorites, Kept, Labels, Saved searches, Followed stories) is `row.sublist`: it hangs `--space-5` in on the `rail` hairline under the head's lead in both styles. The rail reads `--rail-color`: `--border` boxed, `--airy-rule` where the airy sidebar sets it. A network's is `row.sublist($boxed: flush)`: flush in the boxed card, hung on the rail only under the airy style.
 
-**Digest rows** (#3200). A saved search and a followed story share one row menu (`<app-sidebar-row-menu>`, its ⋯ in the column of every other ⋯, the chevron column empty; on a coarse pointer the ⋯ takes that column, and `row.menu-takes-chevron-column` hands the open menu the `--pop-right` that keeps it inside the row): an `<app-menu-checkbox>` "Include in digest", which flips at once and leaves the menu open, a rule, then the danger item, "Remove saved search" (asks first) or "Unfollow story" (does not). An included row wears `<app-digest-marker>`, an `--accent` envelope just before its count; `row.row-parts` keeps the count's width when it is empty or hidden (#3108), so the envelopes stand in one column beside counts of up to three digits; a longer count pushes its row's envelope to the left. A row that is not included shows nothing there. With mail or the account's digest off, the checkbox, its rule and the marker are gone and the removal stays. Settings › Rules shows the switch a followed story's header has, after the label pill, on every label rule; a mute rule keeps the slot empty; all of it is gone with mail or the account's digest off. The rule dialog then hides its "Include in digest" line (a label and an `<app-toggle>` on one line under the action's note, for "Add label" only). Organise mode lists both (#3257), a list without rows showing no head: every row without "Show more", counts, links, new-article bubbles, drag handle or current highlight, indented by the handle column so it lines up with the label rows. The row's ⋯ (`Manage {name}`, "Followed story" for a story without a headline) sits in the chevron column and opens a bottom sheet: "Include in digest" as a check that follows the live row, a rule, then the same danger item. The envelope stays, and offline the card is inert. A followed story's header has the switch too, as a third button after Hide and the bell (#3275): the outlined `mail` glyph in both states, `--accent` when included and muted when not, gone with mail or the account's digest off.
+**Digest rows** (#3200). A saved search and a followed story share one row menu (`<app-sidebar-row-menu>`, its ⋯ in the column of every other ⋯, the chevron column empty; on a coarse pointer the ⋯ takes that column, and `row.menu-takes-chevron-column` hands the open menu the `--pop-right` that keeps it inside the row): an `<app-menu-checkbox>` "Include in digest", which flips at once and leaves the menu open, a rule, then the danger item, "Remove saved search" (asks first) or "Unfollow story" (does not). An included row wears `<app-digest-marker>`, an `--accent` envelope just before its count; `row.row-parts` keeps the count's width when it is empty or hidden (#3108), so the envelopes stand in one column beside counts of up to three digits; a longer count pushes its row's envelope to the left. A row that is not included shows nothing there. With mail or the account's digest off, the checkbox, its rule and the marker are gone and the removal stays. A row on Settings › Rules shows the switch a followed story's header has, just before "Edit", on every label rule; a mute rule has none and keeps no slot for it; all of it is gone with mail or the account's digest off. The rule dialog then hides its "Include in digest" line (a label and an `<app-toggle>` on one line under the action's note, for "Add label" only). Organise mode lists both (#3257), a list without rows showing no head: every row without "Show more", counts, links, new-article bubbles, drag handle or current highlight, indented by the handle column so it lines up with the label rows. The row's ⋯ (`Manage {name}`, "Followed story" for a story without a headline) sits in the chevron column and opens a bottom sheet: "Include in digest" as a check that follows the live row, a rule, then the same danger item. The envelope stays, and offline the card is inert. A followed story's header has the switch too, as a third button after Hide and the bell (#3275): the outlined `mail` glyph in both states, `--accent` when included and muted when not, gone with mail or the account's digest off.
 
 **The notifications bell** (#2240, `<app-sidebar-notifications-bell>`) sits in a network's head after the '+', before the count, only while the network has a connected account and not while organising. It is a `row.chevron` button with a `size="dense"` bell, a link to the network's notifications, and turns `--accent` while they are showing. Unseen notifications ride the bell's shoulder as a `count-badge.disc`, capped at `99+`; at 0 there is no disc. The disc is `aria-hidden`: the link's label carries the count ("Bluesky notifications, 3 unseen"; at 0 just "Bluesky notifications"). The count is never added to the head's.
 

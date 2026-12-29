@@ -59,17 +59,21 @@ export function shortFeedName(title: string): string {
   return clippedAtWord(title, SHORT_NAME_MAX).replace(danglingSeparator, '…');
 }
 
-/** The first chosen feeds by name, and how many the names leave out. */
+export function collectChosenFeeds(
+  feeds: RuleFeeds,
+  sortedByTitle: readonly SubscriptionDto[],
+): SubscriptionDto[] {
+  const chosen = new Set(feeds.subscriptionIds);
+  return sortedByTitle.filter((subscription) => chosen.has(subscription.id));
+}
+
+/** The first chosen feeds by title, and how many they leave out. */
 export function namedFeeds(
   feeds: RuleFeeds,
   sortedByTitle: readonly SubscriptionDto[],
-): { names: string[]; more: number } {
-  const chosen = new Set(feeds.subscriptionIds);
-  const names = sortedByTitle
-    .filter((subscription) => chosen.has(subscription.id))
-    .map((subscription) => subscription.title)
-    .slice(0, NAMED_FEEDS);
-  return { names, more: feeds.subscriptionIds.length - names.length };
+): { feeds: SubscriptionDto[]; more: number } {
+  const named = collectChosenFeeds(feeds, sortedByTitle).slice(0, NAMED_FEEDS);
+  return { feeds: named, more: feeds.subscriptionIds.length - named.length };
 }
 
 /** Only an empty list says so: a chosen id may merely not be among the held rows yet. */

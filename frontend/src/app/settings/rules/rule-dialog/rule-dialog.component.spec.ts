@@ -22,6 +22,7 @@ import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
+import { RulePreset } from '../rule';
 import { RuleChange, RuleDraft, RuleDto } from '../rules-api';
 import { RuleDialogComponent } from './rule-dialog.component';
 
@@ -97,9 +98,9 @@ describe('RuleDialogComponent', () => {
     TestBed.inject(OverlayContainer).ngOnDestroy();
   });
 
-  function open(rule: RuleDto | null): void {
+  function open(rule: RuleDto | null, preset?: RulePreset): void {
     TestBed.inject(Dialog)
-      .open<RuleChange>(RuleDialogComponent, { data: { rule } })
+      .open<RuleChange>(RuleDialogComponent, { data: { rule, preset } })
       .closed.subscribe((result) => results.push(result));
     TestBed.tick();
   }
@@ -197,6 +198,13 @@ describe('RuleDialogComponent', () => {
       expect(find('rule-label')).toBeNull();
       expect(removeButton()).toBeNull();
       expect(document.activeElement).toBe(termField());
+    });
+
+    it('starts from the kind and action of its preset', () => {
+      open(null, { kind: 'category', actionType: 'label' });
+
+      expect(chosenIn('rule-kind')).toBe('Category');
+      expect(chosenIn('rule-action')).toBe('Add label');
     });
 
     it('sends the whole rule once and closes with it', () => {

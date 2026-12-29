@@ -345,10 +345,47 @@
       "edit": "Editar",
       "editRule": "Editar la regla «{{term}}»",
       "editTitle": "Editar regla",
-      "empty": {
-        "all": "Aún no hay reglas.",
-        "mute": "Aún no hay reglas para silenciar.",
-        "label": "Aún no hay reglas con rótulo."
+      "search": "Buscar reglas",
+      "noMatch": "Ninguna regla coincide.",
+      "add": "Añadir",
+      "start": "Una regla oculta las publicaciones que no quieres ver, o pone un rótulo a las que quieres volver a encontrar. Empieza por una de estas:",
+      "moreOne": "y 1 más",
+      "moreOther": "y {{count}} más",
+      "none": {
+        "mute": "Nada oculto todavía",
+        "label": "Nada rotulado todavía"
+      },
+      "ruleCountOne": "1 regla",
+      "ruleCountOther": "{{count}} reglas",
+      "noFeedLeftOne": "1 regla se quedó sin feeds",
+      "noFeedLeftOther": "{{count}} reglas se quedaron sin feeds",
+      "card": {
+        "words": {
+          "title": "Palabras silenciadas",
+          "caption": "Se ocultan las publicaciones que tienen alguna en el título o en el texto.",
+          "add": "Silenciar palabras"
+        },
+        "account": {
+          "title": "Cuentas silenciadas",
+          "caption": "Se ocultan las publicaciones que escribieron estas cuentas.",
+          "add": "Silenciar una cuenta"
+        },
+        "title": {
+          "title": "Títulos silenciados",
+          "caption": "Se ocultan las publicaciones con alguno de estos títulos.",
+          "add": "Silenciar un título"
+        },
+        "category": {
+          "title": "Categorías silenciadas",
+          "caption": "Se ocultan las publicaciones que el feed puso en alguna de ellas.",
+          "add": "Silenciar una categoría"
+        },
+        "label": {
+          "title": "Rótulos automáticos",
+          "caption": "Las publicaciones que coinciden reciben el rótulo en cuanto llegan.",
+          "add": "Rotular publicaciones",
+          "example": "p. ej. todo sobre Harry Potter"
+        }
       },
       "kind": {
         "words": "Palabras",
@@ -360,14 +397,9 @@
         "mute": "Silenciar",
         "label": "Añadir rótulo"
       },
-      "filterRules": "Filtrar reglas",
-      "filter": {
-        "all": "Todas",
-        "mute": "Silenciar",
-        "label": "Rótulo"
-      },
       "sort": {
         "label": "Ordenar",
+        "newest": "Más recientes primero",
         "nameAscending": "Nombre A–Z",
         "nameDescending": "Nombre Z–A",
         "matchesDescending": "Más coincidencias",
@@ -397,11 +429,11 @@
         "choice": "Dónde se aplica la regla",
         "all": "Todos los feeds",
         "only": "Solo estos feeds",
+        "onlyIn": "Solo en",
         "filter": "Filtrar feeds",
         "remove": "Quitar {{name}}",
         "noMatch": "Ningún feed coincide.",
         "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
-        "more": "{{names}} +{{count}}",
         "gone": "Ya no queda ninguno de sus feeds"
       },
       "dialog": {

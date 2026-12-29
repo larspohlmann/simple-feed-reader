@@ -1,83 +1,115 @@
-@use '../../theme/explanation';
 @use '../../theme/breakpoints' as bp;
-@use '../../theme/tap-target';
+@use '../../theme/explanation';
+@use '../../theme/filter-field';
+@use '../../theme/quiet-link';
+@use '../../theme/settings-panel';
 
-.bar {
+.panels {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--panel-inset-x);
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.sort {
+.bar {
   --field-rim-base: var(--border-strong);
+
+  @include settings-panel.surface;
+
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--panel-inset-x);
+}
+
+.search {
+  @include filter-field.box;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  @include filter-field.icon(var(--space-3));
+}
+
+.query {
+  @include filter-field.input;
+
+  flex: 1;
+  min-width: 0;
 }
 
 @media (width <= bp.$bp-sm) {
-  .filter,
+  .bar {
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: stretch;
+  }
+
   .sort {
     display: flex;
-    flex: 1 1 100%;
   }
 }
 
-.empty {
+.start {
+  @include settings-panel.surface;
+}
+
+.start-intro {
+  max-width: 60ch;
   margin: 0;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
+  padding: var(--panel-inset-y) var(--panel-inset-x) var(--space-2);
+  color: var(--text-secondary);
+}
+
+.start-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-row {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--panel-inset-x);
+}
+
+.start-row + .start-row {
+  border-top: 1px solid var(--border);
+}
+
+.start-icon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.start-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.start-title {
+  font-weight: 550;
+}
+
+.start-example {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.no-match {
+  margin: 0;
+  padding: var(--space-2) var(--panel-inset-x);
   color: var(--text-muted);
 }
 
 .show-all {
-  display: inline-block;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
+  @include quiet-link.look;
+
+  align-self: flex-start;
+  margin-inline: var(--panel-inset-x);
   font-size: var(--fs-sm);
-}
-
-/* Quiet, never the accent: a faint underline says link on touch, where no hover reveals it. */
-.quiet-link {
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: var(--space-0);
-}
-
-.quiet-link:focus-visible {
-  text-decoration-color: currentcolor;
-}
-
-@media (hover: hover) {
-  .quiet-link:hover {
-    text-decoration-color: currentcolor;
-  }
-}
-
-.gone {
-  color: var(--warning);
-}
-
-.matching-ring {
-  vertical-align: middle;
-}
-
-/* The icon button's box, empty on a mute rule so the pills line up; a long label never squeezes it. */
-.digest-slot {
-  display: flex;
-  flex: none;
-  width: var(--ib-size, var(--icon-lg));
-}
-
-/* Wider only by the row-pill's gap, so it stops short of the label link. */
-.digest-switch {
-  @include tap-target.coarse-hit-area;
-
-  position: relative;
-
-  &::after {
-    inset-inline: calc(-1 * var(--space-2));
-  }
 }
 
 .explanation {
