@@ -192,7 +192,9 @@ for (const layout of LAYOUTS) {
       await expect(newRule).toHaveCount(0);
       await expect(ruleCard(page, 'Labelled automatically').getByTestId('rule-row')).toBeVisible();
       await expect(ruleRow(page)).toContainText('(g+)');
-      await expect(ruleRow(page).getByTestId('rule-result')).toHaveText(/Google/);
+      await expect(
+        page.getByRole('group', { name: 'Google', exact: true }).getByTestId('rule-row'),
+      ).toBeVisible();
       await expect(
         ruleRow(page).getByRole('link', { name: '1 labelled', exact: true }),
       ).toHaveAttribute('href', `/?view=labeled&label=${CREATED_LABEL_ID}`);
@@ -204,7 +206,7 @@ for (const layout of LAYOUTS) {
       await expect(editRule).toHaveCount(0);
       await expect(ruleCard(page, 'Muted words').getByTestId('rule-row')).toBeVisible();
       await expect(ruleCard(page, 'Labelled automatically')).toHaveCount(0);
-      await expect(ruleRow(page).getByTestId('rule-result')).toHaveCount(0);
+      await expect(page.getByTestId('rule-group-label')).toHaveCount(0);
 
       await ruleRow(page).getByRole('link', { name: '1 hidden', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/rules\/muted\/7$/);
