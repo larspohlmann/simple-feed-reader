@@ -1,4 +1,9 @@
-<app-disclosure appearance="card" [startOpen]="open()" (toggled)="toggled.emit($event)">
+@let open = isOpen(key());
+<app-disclosure
+  appearance="card"
+  [startOpen]="open"
+  (toggled)="toggled.emit({ part: key(), open: $event })"
+>
   <div summary class="head">
     <span class="icon"><app-icon [name]="symbol()" size="sm" /></span>
     <div class="text">
@@ -9,14 +14,7 @@
       </h3>
       <p class="caption">{{ 'settings.rules.card.' + key() + '.caption' | transloco }}</p>
 
-      @if (key() !== 'label') {
-        <app-rule-info
-          owner="rule-card"
-          [rules]="rules()"
-          [open]="open()"
-          [postCount]="matchTotal()"
-        />
-      } @else if (!open()) {
+      @if (key() === 'label' && !open) {
         <div class="labels" data-testid="rule-card-labels">
           @for (label of namedLabels(); track label.id) {
             <span appPill="chip">
@@ -31,22 +29,22 @@
             }}</span>
           }
         </div>
-        <app-rule-info owner="rule-card" [rules]="rules()" [open]="false" />
       }
+      <app-rule-info owner="rule-card" [rules]="rules()" [open]="open" [postCount]="matchTotal()" />
     </div>
   </div>
 
   @for (group of labelGroups(); track group.label?.id) {
     @if (group.label; as label) {
-      @let groupOpen = searching() || openParts().has(label.id);
+      @let groupOpen = isOpen(label.id);
       <app-disclosure
         class="group"
         appearance="card"
         data-testid="rule-group"
         [startOpen]="groupOpen"
-        (toggled)="groupToggled.emit({ labelId: label.id, open: $event })"
+        (toggled)="toggled.emit({ part: label.id, open: $event })"
       >
-        <div summary class="group-head">
+        <div summary class="text">
           <h4 class="group-title">
             <span appPill="chip" data-testid="rule-group-label">
               <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />

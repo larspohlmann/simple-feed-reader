@@ -66,11 +66,10 @@ describe('rule cards', () => {
       aLabelTally({ id: 9, name: 'Birnen' }),
     ];
     const group = (rules: readonly RuleDto[]) =>
-      groupByLabel(
-        rules,
-        (id) => labels.find((held) => held.id === id) ?? null,
-        buildNameCollator('de'),
-      ).map((found) => [found.label?.name ?? null, found.rules.map((rule) => rule.id)]);
+      groupByLabel(rules, labels, buildNameCollator('de')).map((found) => [
+        found.label?.name ?? null,
+        found.rules.map((rule) => rule.id),
+      ]);
 
     it('orders the labels by name and keeps the given order of their rules', () => {
       expect(group([label(1, 7), label(6, 9), label(2, 8), label(5, 7), label(3, 9)])).toEqual([

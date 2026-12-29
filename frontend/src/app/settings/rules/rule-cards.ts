@@ -65,17 +65,14 @@ export function openPartsOf(rule: RuleDto): OpenPart[] {
 /** The labels stand in name order; the rules without a known label come last, under null. */
 export function groupByLabel(
   rules: readonly RuleDto[],
-  findLabel: (id: number) => LabelTally | null,
+  labels: readonly LabelTally[],
   collator: Intl.Collator,
 ): LabelGroup[] {
-  const findLabelOf = ({ action }: RuleDto): LabelTally | null =>
-    action.type === 'label' ? findLabel(action.labelId) : null;
-  const labels = labelIdsOf(rules)
-    .map(findLabel)
-    .filter((label) => label !== null)
-    .sort((left, right) => collator.compare(left.name, right.name));
+  const findLabel = ({ action }: RuleDto): LabelTally | undefined =>
+    action.type === 'label' ? labels.find((label) => label.id === action.labelId) : undefined;
+  const sorted = [...labels].sort((left, right) => collator.compare(left.name, right.name));
 
-  return [...labels, null]
-    .map((label) => ({ label, rules: rules.filter((rule) => findLabelOf(rule)?.id === label?.id) }))
+  return [...sorted, null]
+    .map((label) => ({ label, rules: rules.filter((rule) => findLabel(rule)?.id === label?.id) }))
     .filter((group) => group.rules.length > 0);
 }

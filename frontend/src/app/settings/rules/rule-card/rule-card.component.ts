@@ -44,14 +44,11 @@ import { RuleDto } from '../rules-api';
 export class RuleCardComponent {
   readonly key = input.required<RuleCardKey>();
   readonly rules = input.required<readonly RuleDto[]>();
-  readonly open = input(false);
-  /** Read for the label groups, by the id of their label. */
   readonly openParts = input<ReadonlySet<OpenPart>>(new Set());
   /** The searched text, marked in the rows' terms. */
   readonly marked = input('');
 
-  readonly toggled = output<boolean>();
-  readonly groupToggled = output<{ labelId: number; open: boolean }>();
+  readonly toggled = output<{ part: OpenPart; open: boolean }>();
   readonly edit = output<RuleDto>();
   readonly add = output<void>();
   readonly digestToggled = output<RuleDto>();
@@ -63,7 +60,10 @@ export class RuleCardComponent {
   protected readonly symbol = computed(() => CARD_SYMBOLS[this.key()]);
   protected readonly searching = computed(() => this.marked() !== '');
 
-  protected readonly matchTotal = computed(() => countMatches(this.rules()));
+  /** None on the label card: a post that two label rules match would count twice. */
+  protected readonly matchTotal = computed(() =>
+    this.key() === 'label' ? null : countMatches(this.rules()),
+  );
 
   private readonly knownLabels = computed(() =>
     labelIdsOf(this.rules())
@@ -74,6 +74,10 @@ export class RuleCardComponent {
   protected readonly unnamedLabelCount = computed(() => this.knownLabels().length - NAMED_IN_CARD);
 
   protected readonly labelGroups = computed(() =>
-    groupByLabel(this.rules(), (id) => this.labels.byId(id), this.collator()),
+    groupByLabel(this.rules(), this.knownLabels(), this.collator()),
   );
+
+  protected isOpen(part: OpenPart): boolean {
+    return this.searching() || this.openParts().has(part);
+  }
 }

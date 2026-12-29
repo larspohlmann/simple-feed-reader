@@ -123,7 +123,6 @@ export class RulesSectionComponent implements OnInit {
     const sorted = sortRules(this.listedRules(), this.order(), this.feedLines.collator());
     return groupIntoCards(sorted).map((card) => ({
       ...card,
-      open: searching || this.openParts().has(card.key),
       /** Its own while searching: a card closed by hand during a search must not stay closed after it. */
       identity: `${card.key}${searching ? '-found' : ''}`,
     }));

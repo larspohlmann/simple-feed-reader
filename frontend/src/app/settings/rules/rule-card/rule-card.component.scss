@@ -79,26 +79,19 @@
   }
 }
 
-.group-head {
-  flex: 1;
-  min-width: 0;
-}
-
-/* As tall as a card's tile and, like it, centred on the line the chevron stands on. */
 .group-title {
-  $overhang: icon-lead.line-offset(icon-tile.$size);
-
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  height: icon-tile.$size;
-  margin: calc(-1 * #{$overhang}) 0;
+  block-size: 1lh;
+  margin: 0;
   padding-inline-end: var(--space-5);
   font-size: inherit;
   font-weight: 400;
 
+  /* Alone in the head, it keeps the room a card's tile takes. */
   &:last-child {
-    margin-bottom: 0;
+    margin-bottom: icon-lead.line-offset(icon-tile.$size);
   }
 
   > .count {

@@ -25,7 +25,6 @@ describe('RuleCardComponent', () => {
   const edited = jest.fn();
   const added = jest.fn();
   const digestToggled = jest.fn();
-  const groupToggled = jest.fn();
   const labels = heldLabels(signal<LabelTally[]>([]));
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>(FEEDS),
@@ -53,11 +52,9 @@ describe('RuleCardComponent', () => {
     fixture = TestBed.createComponent(RuleCardComponent);
     fixture.componentRef.setInput('key', key);
     fixture.componentRef.setInput('rules', rules);
-    fixture.componentRef.setInput('open', open);
-    fixture.componentRef.setInput('openParts', new Set(openLabels));
+    fixture.componentRef.setInput('openParts', new Set([...(open ? [key] : []), ...openLabels]));
     fixture.componentRef.setInput('marked', marked);
     fixture.componentInstance.toggled.subscribe(toggled);
-    fixture.componentInstance.groupToggled.subscribe(groupToggled);
     fixture.componentInstance.edit.subscribe(edited);
     fixture.componentInstance.add.subscribe(added);
     fixture.componentInstance.digestToggled.subscribe(digestToggled);
@@ -77,6 +74,9 @@ describe('RuleCardComponent', () => {
   function text(testId: string): string {
     return (find(testId)?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
+
+  const forLabel = (labelId: number, over: Partial<RuleDto> = {}): RuleDto =>
+    aLabelRule({ action: { type: 'label', labelId }, ...over });
 
   const spokenInfo = (): string => spokenText(root().querySelector('summary .info'));
 
@@ -223,7 +223,7 @@ describe('RuleCardComponent', () => {
       expect(find('rule-card-warning')).toBeNull();
 
       fixture.componentRef.setInput('rules', [aRule(onlyFeeds())]);
-      fixture.componentRef.setInput('open', true);
+      fixture.componentRef.setInput('openParts', new Set(['words']));
       fixture.detectChanges();
       expect(find('rule-card-warning')).toBeNull();
     });
@@ -231,8 +231,7 @@ describe('RuleCardComponent', () => {
 
   describe('closed, the label card', () => {
     const fiveLabels = [1, 2, 3, 4, 5].map((id) => aLabelTally({ id, name: `Label ${id}` }));
-    const ruleFor = ({ id }: LabelTally) =>
-      aLabelRule({ id, action: { type: 'label', labelId: id } });
+    const fiveRules = fiveLabels.map(({ id }) => forLabel(id, { id }));
 
     it('shows its labels as plain pills, each once, and no total or terms', () => {
       mount('label', [aLabelRule(), aLabelRule({ id: 3 })]);
@@ -254,7 +253,7 @@ describe('RuleCardComponent', () => {
 
     it('counts the labels past the third', () => {
       labels.labels.set(fiveLabels);
-      mount('label', fiveLabels.map(ruleFor));
+      mount('label', fiveRules);
 
       expect(pills()).toEqual(['Label 1', 'Label 2', 'Label 3']);
       expect(text('rule-card-labels')).toContain('and 2 more');
@@ -262,7 +261,7 @@ describe('RuleCardComponent', () => {
 
     it('counts none past the third when there are three', () => {
       labels.labels.set(fiveLabels);
-      mount('label', fiveLabels.slice(0, 3).map(ruleFor));
+      mount('label', fiveRules.slice(0, 3));
 
       expect(pills()).toHaveLength(3);
       expect(text('rule-card-labels')).not.toContain('more');
@@ -302,8 +301,6 @@ describe('RuleCardComponent', () => {
 
   describe('open, the label card', () => {
     const BIKES = aLabelTally({ id: 7, name: 'bikes', articleCount: 1408 });
-    const forLabel = (labelId: number, over: Partial<RuleDto> = {}): RuleDto =>
-      aLabelRule({ action: { type: 'label', labelId }, ...over });
     const forBikes = (over: Partial<RuleDto> = {}): RuleDto => forLabel(BIKES.id, over);
 
     const groups = (): HTMLElement[] =>
@@ -324,8 +321,7 @@ describe('RuleCardComponent', () => {
         partIn(group, 'rule-group-count'),
         termsIn(group),
       ]);
-    const ungroupedTerms = (): string[] =>
-      termsIn(root()).filter((term) => !groups().some((group) => termsIn(group).includes(term)));
+    const ungroupedTerms = (): string[] => termsIn(root().querySelector('.ungrouped')!);
 
     beforeEach(() => labels.labels.set([ENERGY, BIKES]));
 
@@ -352,12 +348,12 @@ describe('RuleCardComponent', () => {
       expect(groups().map((group) => detailsOf(group).open)).toEqual([false, true]);
 
       await toggleByHand(detailsOf(groups()[0]));
-      expect(groupToggled.mock.lastCall).toEqual([{ labelId: BIKES.id, open: true }]);
+      expect(toggled.mock.lastCall).toEqual([{ part: BIKES.id, open: true }]);
       expect(detailsOf(groups()[1]).open).toBe(true);
 
       await toggleByHand(detailsOf(groups()[0]));
-      expect(groupToggled.mock.lastCall).toEqual([{ labelId: BIKES.id, open: false }]);
-      expect(toggled).not.toHaveBeenCalledWith(false);
+      expect(toggled.mock.lastCall).toEqual([{ part: BIKES.id, open: false }]);
+      expect(toggled).not.toHaveBeenCalledWith({ part: 'label', open: false });
     });
 
     it('sums a closed group up: the posts of its label, three terms and the rest counted', () => {
@@ -463,10 +459,10 @@ describe('RuleCardComponent', () => {
     mount('words', [aRule()]);
 
     await toggleByHand(root().querySelector('details')!);
-    expect(toggled.mock.calls).toEqual([[true]]);
+    expect(toggled.mock.lastCall).toEqual([{ part: 'words', open: true }]);
 
     await toggleByHand(root().querySelector('details')!);
-    expect(toggled.mock.calls).toEqual([[true], [false]]);
+    expect(toggled.mock.lastCall).toEqual([{ part: 'words', open: false }]);
   });
 
   it('passes Edit and the digest switch on with their rule', () => {

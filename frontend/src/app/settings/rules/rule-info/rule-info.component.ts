@@ -23,7 +23,7 @@ export class RuleInfoComponent {
   readonly rules = input.required<readonly RuleDto[]>();
   readonly open = input.required<boolean>();
   /** How many posts the rules hide or label; null where the head tells neither that nor the terms. */
-  readonly postCount = input<number | null>(null);
+  readonly postCount = input.required<number | null>();
 
   private readonly language = inject(LanguageService);
 

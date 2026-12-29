@@ -36,6 +36,8 @@ import { WATCH_POLL_MS } from '../watched-list';
 const URL = '/api/me/rules';
 const SIX = [1, 2, 3, 4, 5, 6].map((id) => aRule({ id, term: `term ${id}` }));
 const BIKES = aLabelTally({ id: 7, name: 'Bikes' });
+const forBikes = (over: Partial<RuleDto> = {}): RuleDto =>
+  aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id }, ...over });
 const TAGESSCHAU = aRule({ id: 7, kind: 'title', term: 'Tagesschau', matchCount: 71 });
 
 describe('RulesSectionComponent', () => {
@@ -416,9 +418,6 @@ describe('RulesSectionComponent', () => {
   });
 
   describe('open label groups', () => {
-    const forBikes = (over: Partial<RuleDto> = {}): RuleDto =>
-      aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id }, ...over });
-
     beforeEach(() => labels.labels.set([ENERGY, BIKES]));
 
     it('are closed when their card opens, and open one by one', async () => {
@@ -534,7 +533,7 @@ describe('RulesSectionComponent', () => {
         aLabelRule({ id: 8, term: 'solar panel' }),
         aLabelRule({ id: 9, term: 'wind' }),
         aLabelRule({ id: 10, term: 'solar park' }),
-        aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id } }),
+        forBikes(),
       ]);
       const shownHeads = (): string[] =>
         groups().map((group) => textWithout(group.querySelector('h4'), 'app-label-glyph'));
