@@ -132,9 +132,8 @@ final class FeedSchedulerTest extends TestCase
         yield 'a delay too short to help' => [2, 60, '2026-07-21 12:01:00'];
         yield 'a delay longer than a day' => [7 * 24 * 3600, 60, '2026-07-22 12:00:00'];
         yield 'no delay named' => [null, 60, '2026-07-21 13:00:00'];
-        // Never sooner than the feed's own cadence: a daily feed that hits one
-        // 429 must not be polled every quarter hour until it answers.
-        yield 'no delay named, on a daily feed' => [null, 1440, '2026-07-22 12:00:00'];
+        // A slow feed that hits one 429 must not be polled every quarter hour until it answers.
+        yield 'no delay named, on a daily feed' => [null, 1440, '2026-07-21 14:00:00'];
     }
 
     #[DataProvider('throttleWaits')]
@@ -198,6 +197,7 @@ final class FeedSchedulerTest extends TestCase
     {
         yield 'the interval is longer' => [90, 60, 30, '2026-07-21 13:01:00'];
         yield 'the host waits longer' => [660, 5, 600, '2026-07-21 12:11:00'];
+        yield 'a dormant feed' => [90, 720, 30, '2026-07-21 14:01:00'];
     }
 
     public function testAThrottleWithNoNamedDelayRationsTheHostForTheFloorOnly(): void
@@ -212,6 +212,17 @@ final class FeedSchedulerTest extends TestCase
             $this->hostThrottle->remainingSeconds('https://www.reddit.com/r/x/comments/1/.rss'),
         );
         self::assertSame('2026-07-21 14:00:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
+    public function testAThrottleWithNoNamedDelayDoesNotSilenceADormantFeed(): void
+    {
+        $feed = new Feed('https://example.com/feed');
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 720);
+
+        $this->scheduler->recordThrottled($feed, null);
+
+        self::assertSame('2026-07-21 14:00:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(720, $feed->getFetchIntervalMinutes());
     }
 
     public function testQuietSuccessGrowsIntervalUpToCeiling(): void

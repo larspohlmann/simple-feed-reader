@@ -92,7 +92,13 @@ final readonly class FeedScheduler
 
     private function cadenceSeconds(Feed $feed): int
     {
-        return min(HostThrottle::MAXIMUM_WAIT_SECONDS, $feed->getFetchIntervalMinutes() * self::SECONDS_PER_MINUTE);
+        return $this->cutToOrdinaryCeiling($feed) * self::SECONDS_PER_MINUTE;
+    }
+
+    /** Uncut, one timeout or one 429 without a Retry-After silences a quiet feed for half a day or longer. */
+    private function cutToOrdinaryCeiling(Feed $feed): int
+    {
+        return min(self::CEILING_MINUTES, $feed->getFetchIntervalMinutes());
     }
 
     /**
@@ -119,12 +125,11 @@ final readonly class FeedScheduler
 
     private function backoffMinutes(Feed $feed, int $failures): int
     {
-        // Cut to the ordinary ceiling, or one timeout silences a quiet feed for a day.
-        $interval = min(self::CEILING_MINUTES, $feed->getFetchIntervalMinutes());
+        $interval = max($this->cutToOrdinaryCeiling($feed), $this->pickPace($feed)->floorMinutes);
 
         return (int) min(
             self::FAILURE_CAP_MINUTES,
-            max($interval, $this->pickPace($feed)->floorMinutes) * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
+            $interval * (2 ** min($failures, self::MAX_BACKOFF_EXPONENT)),
         );
     }
 
