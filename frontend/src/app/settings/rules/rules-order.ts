@@ -9,7 +9,7 @@ export const RULES_ORDERS = [
   'matchesAscending',
 ] as const;
 export type RulesOrder = (typeof RULES_ORDERS)[number];
-export const DEFAULT_ORDER: RulesOrder = 'nameAscending';
+export const DEFAULT_ORDER: RulesOrder = 'newest';
 
 /** Ties go by name from A to Z, then by age, in every order. */
 export function sortRules<Rule extends RuleDto>(

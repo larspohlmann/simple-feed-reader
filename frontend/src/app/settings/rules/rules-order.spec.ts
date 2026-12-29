@@ -12,7 +12,7 @@ describe('sortRules', () => {
   it('orders names as a reader would, ignoring case and accents', () => {
     const sorted = sortRules(
       [rule('Équipe'), rule('banana'), rule('Apple')],
-      DEFAULT_ORDER,
+      'nameAscending',
       collator,
     );
 
@@ -39,7 +39,8 @@ describe('sortRules', () => {
     expect(names(sortRules(rules, 'newest', collator))).toEqual(['c', 'a', 'b']);
   });
 
-  it('offers the newest first, ahead of the four other orders', () => {
+  it('starts with the newest first, ahead of the four other orders', () => {
+    expect(DEFAULT_ORDER).toBe('newest');
     expect(RULES_ORDERS[0]).toBe('newest');
     expect(RULES_ORDERS).toHaveLength(5);
   });
@@ -65,7 +66,7 @@ describe('sortRules', () => {
   it('leaves its input untouched', () => {
     const input = [rule('b'), rule('a')];
 
-    sortRules(input, DEFAULT_ORDER, collator);
+    sortRules(input, 'nameAscending', collator);
 
     expect(names(input)).toEqual(['b', 'a']);
   });

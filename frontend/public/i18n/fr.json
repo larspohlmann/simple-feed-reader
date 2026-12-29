@@ -345,11 +345,6 @@
       "edit": "Modifier",
       "editRule": "Modifier la règle « {{term}} »",
       "editTitle": "Modifier la règle",
-      "empty": {
-        "all": "Aucune règle pour l'instant.",
-        "mute": "Aucune règle de masquage pour l'instant.",
-        "label": "Aucune règle avec libellé pour l'instant."
-      },
       "search": "Rechercher dans les règles",
       "noMatch": "Aucune règle ne correspond.",
       "add": "Ajouter",
@@ -399,12 +394,6 @@
       "action": {
         "mute": "Masquer",
         "label": "Ajouter un libellé"
-      },
-      "filterRules": "Filtrer les règles",
-      "filter": {
-        "all": "Toutes",
-        "mute": "Masquer",
-        "label": "Libellé"
       },
       "sort": {
         "label": "Trier",

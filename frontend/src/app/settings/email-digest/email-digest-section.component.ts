@@ -12,7 +12,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { injectNameCollator } from '../rules/name-collator';
 import { LabelRuleDto } from '../rules/rules-api';
-import { DEFAULT_ORDER, sortRules } from '../rules/rules-order';
+import { sortRules } from '../rules/rules-order';
 import { RulesStore } from '../rules/rules.store';
 import { DigestImageExplanationComponent } from './digest-image-explanation.component';
 import { DigestScheduleComponent } from './digest-schedule.component';
@@ -69,7 +69,7 @@ export class EmailDigestSectionComponent {
 
   protected readonly ruleRows = computed<DigestSourceRow[]>(() => {
     this.dictionary.loaded();
-    return sortRules(this.rules.labelRules(), DEFAULT_ORDER, this.collator()).map((rule) => ({
+    return sortRules(this.rules.labelRules(), 'nameAscending', this.collator()).map((rule) => ({
       id: rule.id,
       title: rule.term,
       description: this.describeRule(rule),

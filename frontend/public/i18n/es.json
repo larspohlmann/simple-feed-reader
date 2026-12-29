@@ -345,11 +345,6 @@
       "edit": "Editar",
       "editRule": "Editar la regla «{{term}}»",
       "editTitle": "Editar regla",
-      "empty": {
-        "all": "Aún no hay reglas.",
-        "mute": "Aún no hay reglas para silenciar.",
-        "label": "Aún no hay reglas con rótulo."
-      },
       "search": "Buscar reglas",
       "noMatch": "Ninguna regla coincide.",
       "add": "Añadir",
@@ -399,12 +394,6 @@
       "action": {
         "mute": "Silenciar",
         "label": "Añadir rótulo"
-      },
-      "filterRules": "Filtrar reglas",
-      "filter": {
-        "all": "Todas",
-        "mute": "Silenciar",
-        "label": "Rótulo"
       },
       "sort": {
         "label": "Ordenar",

@@ -345,11 +345,6 @@
       "edit": "Bearbeiten",
       "editRule": "Regel „{{term}}“ bearbeiten",
       "editTitle": "Regel bearbeiten",
-      "empty": {
-        "all": "Noch keine Regeln.",
-        "mute": "Noch keine Regeln zum Stummschalten.",
-        "label": "Noch keine Regeln mit Label."
-      },
       "search": "Regeln durchsuchen",
       "noMatch": "Keine Regel passt.",
       "add": "Hinzufügen",
@@ -399,12 +394,6 @@
       "action": {
         "mute": "Stummschalten",
         "label": "Label hinzufügen"
-      },
-      "filterRules": "Regeln filtern",
-      "filter": {
-        "all": "Alle",
-        "mute": "Stummschalten",
-        "label": "Label"
       },
       "sort": {
         "label": "Sortieren",

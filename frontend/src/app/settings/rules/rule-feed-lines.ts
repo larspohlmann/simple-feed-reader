@@ -79,10 +79,6 @@ export class RuleFeedLines {
   }
 
   private formatNamed(feeds: RuleFeeds, nameFor: (title: string) => string): string {
-    if (feeds.allFeeds) return this.i18n.translate('settings.rules.feeds.all');
-    if (!hasKnownFeed(feeds, this.knownIds())) {
-      return this.i18n.translate('settings.rules.feeds.gone');
-    }
     const { feeds: named, more } = this.pickNamed(feeds);
     const joined = named.map((subscription) => nameFor(subscription.title)).join(', ');
     if (more === 0) return joined;

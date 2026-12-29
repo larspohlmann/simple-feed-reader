@@ -345,11 +345,6 @@
       "edit": "Edit",
       "editRule": "Edit rule “{{term}}”",
       "editTitle": "Edit rule",
-      "empty": {
-        "all": "No rules yet.",
-        "mute": "No mute rules yet.",
-        "label": "No label rules yet."
-      },
       "search": "Search rules",
       "noMatch": "No rule matches.",
       "add": "Add",
@@ -399,12 +394,6 @@
       "action": {
         "mute": "Mute",
         "label": "Add label"
-      },
-      "filterRules": "Filter rules",
-      "filter": {
-        "all": "All",
-        "mute": "Mute",
-        "label": "Label"
       },
       "sort": {
         "label": "Sort",

@@ -225,9 +225,9 @@ describe('EmailDigestSectionComponent', () => {
 
     it('sorts the rules by term', () => {
       stores.rules.rules.set([
-        aLabelRule({ id: 1, term: 'wind' }),
-        aLabelRule({ id: 2, term: 'Écologie' }),
-        aLabelRule({ id: 3, term: 'climate' }),
+        aLabelRule({ id: 1, term: 'climate' }),
+        aLabelRule({ id: 2, term: 'wind' }),
+        aLabelRule({ id: 3, term: 'Écologie' }),
       ]);
       mount();
 
