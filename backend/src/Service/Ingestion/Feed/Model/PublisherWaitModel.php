@@ -18,9 +18,4 @@ final readonly class PublisherWaitModel
         $this->freshForSeconds = min(self::MAXIMUM_SECONDS, $freshForSeconds);
         $this->ttlMinutes = min(self::MAXIMUM_MINUTES, $ttlMinutes);
     }
-
-    public static function none(): self
-    {
-        return new self();
-    }
 }

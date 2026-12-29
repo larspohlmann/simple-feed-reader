@@ -80,12 +80,6 @@ final readonly class FeedOutcomePersister
         );
     }
 
-    /** @throws \DateMalformedStringException */
-    public function storeHostWait(Feed $feed): FeedRefreshResultModel
-    {
-        return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->recordHostWait($feed));
-    }
-
     /**
      * @param \Closure(): FeedRefreshResultModel $store
      *
@@ -109,6 +103,10 @@ final readonly class FeedOutcomePersister
 
     private function record(Feed $feed, FetchOutcomeModel $outcome, FeedIngestContext $context): FeedRefreshResultModel
     {
+        if ($outcome->isWithheld()) {
+            return $this->recordHostWait($feed);
+        }
+
         try {
             $response = $outcome->responseOrThrow();
             if ($response->notModified) {

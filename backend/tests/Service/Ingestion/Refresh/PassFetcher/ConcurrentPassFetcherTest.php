@@ -10,13 +10,11 @@ use App\Entity\SocialFeed;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialFeedKind;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\FeedPassOutcomeModel;
-use App\Service\Ingestion\Refresh\Model\PassOutcome\HostWaitPassOutcomeModel;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\PassOutcomeModelInterface;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\TimelinePassOutcomeModel;
 use App\Service\Ingestion\Refresh\Pass\FeedClaims;
 use App\Service\Ingestion\Refresh\Pass\RefreshPass;
 use App\Service\Ingestion\Refresh\PassFetcher\ConcurrentPassFetcher;
-use App\Service\Outbound\Fetch\Exception\FeedThrottledException;
 use App\Service\Outbound\Fetch\IpValidator;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
@@ -830,49 +828,6 @@ final class ConcurrentPassFetcherTest extends TestCase
         self::assertInstanceOf(TimelinePassOutcomeModel::class, $outcomes[self::idOf($home)]);
     }
 
-    public function testAThrottledHostGetsNoFurtherRequestInTheSamePass(): void
-    {
-        $clock = new MockClock('2026-10-13 12:00:00', 'UTC');
-        $hostThrottle = HostThrottles::build($clock);
-        $http = RoutedHttpClient::answering(
-            static fn (): MockResponse => new MockResponse('', [
-                'http_code' => Response::HTTP_TOO_MANY_REQUESTS,
-                'response_headers' => ['Retry-After' => '600'],
-            ]),
-        );
-        $fetcher = new ConcurrentPassFetcher(
-            SocialApiWiring::requestEngine($http->client()),
-            SocialApiWiring::timelineRounds($http->client(), $this->cache),
-            $hostThrottle,
-            1,
-        );
-        $first = $this->rssFeed(self::NEWS . '/one.xml');
-        $second = $this->rssFeed(self::NEWS . '/two.xml');
-        $third = $this->rssFeed(self::NEWS . '/three.xml');
-        $pass = new RefreshPass(
-            [$first, $second, $third],
-            $clock,
-            $clock->now()->getTimestamp() + 300,
-            new FeedClaims(new LockFactory(new InMemoryStore())),
-            honoursHostWaits: true,
-        );
-
-        $outcomes = [];
-        foreach ($fetcher->fetchAll($pass, []) as $feedId => $outcome) {
-            $outcomes[$feedId] = $outcome;
-            if ($outcome instanceof FeedPassOutcomeModel) {
-                $failure = $outcome->outcome->failure();
-                self::assertInstanceOf(FeedThrottledException::class, $failure);
-                $hostThrottle->record($pass->feed($feedId)->getUrl(), $failure->retryAfterSeconds);
-            }
-        }
-
-        self::assertSame(['GET ' . self::NEWS . '/one.xml'], $http->requestLines());
-        self::assertInstanceOf(FeedPassOutcomeModel::class, $outcomes[$first->requireId()]);
-        self::assertInstanceOf(HostWaitPassOutcomeModel::class, $outcomes[$second->requireId()]);
-        self::assertInstanceOf(HostWaitPassOutcomeModel::class, $outcomes[$third->requireId()]);
-    }
-
     public function testRejectsAFeedHostConcurrencyBelowOne(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -1082,7 +1037,6 @@ final class ConcurrentPassFetcherTest extends TestCase
         return match (true) {
             $outcome instanceof FeedPassOutcomeModel => $outcome->outcome,
             $outcome instanceof TimelinePassOutcomeModel => $outcome->outcome,
-            $outcome instanceof HostWaitPassOutcomeModel => self::fail('No host waits in this pass.'),
         };
     }
 

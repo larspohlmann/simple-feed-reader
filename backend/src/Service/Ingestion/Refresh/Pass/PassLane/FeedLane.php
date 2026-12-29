@@ -6,7 +6,6 @@ namespace App\Service\Ingestion\Refresh\Pass\PassLane;
 
 use App\Entity\Feed;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\FeedPassOutcomeModel;
-use App\Service\Ingestion\Refresh\Model\PassOutcome\HostWaitPassOutcomeModel;
 use App\Service\Ingestion\Refresh\Pass\RefreshPass;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
@@ -38,12 +37,10 @@ final readonly class FeedLane implements PassLaneInterface
             || 0 === $this->hostThrottle->remainingSeconds($this->pass->feed($feedId)->getUrl());
     }
 
-    /** @return SettlementModel<FeedPassOutcomeModel|HostWaitPassOutcomeModel> */
+    /** @return SettlementModel<FeedPassOutcomeModel> */
     public function settle(int|string $feedId, FetchOutcomeModel $outcome): SettlementModel
     {
-        return SettlementModel::outcome(
-            $outcome->isWithheld() ? new HostWaitPassOutcomeModel() : new FeedPassOutcomeModel($outcome),
-        );
+        return SettlementModel::outcome(new FeedPassOutcomeModel($outcome));
     }
 
     public function drainUnasked(): \Generator

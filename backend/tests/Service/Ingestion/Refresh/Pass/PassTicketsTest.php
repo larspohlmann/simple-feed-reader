@@ -14,7 +14,6 @@ use App\Service\Ingestion\Refresh\Pass\PassLane\FeedLane;
 use App\Service\Ingestion\Refresh\Pass\PassLane\TimelineLane;
 use App\Service\Ingestion\Refresh\Pass\PassTickets;
 use App\Service\Ingestion\Refresh\Pass\RefreshPass;
-use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Social\Social\Exception\PrivateFeedOrphanedException;
 use App\Service\Social\Social\Model\TimelineOutcome\AccountPausedTimelineModel;
@@ -120,7 +119,7 @@ final class PassTicketsTest extends TestCase
         $passTickets = $this->passTickets([$timeline->getFeed(), $rss], [$timeline]);
         iterator_to_array($passTickets->tickets());
         $account->markNeedsReconnect();
-        $rssOutcome = FetchOutcomeModel::failed(new FeedUnreachableException('timed out'));
+        $rssOutcome = FetchOutcomeModel::withheld();
 
         $fetched = $passTickets->settle(2, $rssOutcome)->settledOutcome();
         $held = $passTickets->settle(1, FetchOutcomeModel::withheld())->settledOutcome();

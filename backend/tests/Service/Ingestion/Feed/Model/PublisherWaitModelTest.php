@@ -31,10 +31,4 @@ final class PublisherWaitModelTest extends TestCase
         yield 'just over a day' => [86401, 1441, 86400, 1440];
         yield 'the largest integer' => [PHP_INT_MAX, PHP_INT_MAX, 86400, 1440];
     }
-
-    public function testNoneAsksForNoWait(): void
-    {
-        self::assertSame(0, PublisherWaitModel::none()->freshForSeconds);
-        self::assertSame(0, PublisherWaitModel::none()->ttlMinutes);
-    }
 }

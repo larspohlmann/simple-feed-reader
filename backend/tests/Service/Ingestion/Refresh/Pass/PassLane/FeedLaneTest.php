@@ -6,7 +6,6 @@ namespace App\Tests\Service\Ingestion\Refresh\Pass\PassLane;
 
 use App\Entity\Feed;
 use App\Service\Ingestion\Refresh\Model\PassOutcome\FeedPassOutcomeModel;
-use App\Service\Ingestion\Refresh\Model\PassOutcome\HostWaitPassOutcomeModel;
 use App\Service\Ingestion\Refresh\Pass\FeedClaims;
 use App\Service\Ingestion\Refresh\Pass\PassLane\FeedLane;
 use App\Service\Ingestion\Refresh\Pass\RefreshPass;
@@ -82,15 +81,6 @@ final class FeedLaneTest extends TestCase
         $this->hostThrottle->record($feed->getUrl(), 600);
 
         self::assertTrue($this->lane($this->pass($feed))->admits(1));
-    }
-
-    public function testAWithheldFeedSettlesAsAHostWait(): void
-    {
-        $lane = $this->lane($this->passHonouringHostWaits());
-
-        $passOutcome = $lane->settle(1, FetchOutcomeModel::withheld())->settledOutcome();
-
-        self::assertInstanceOf(HostWaitPassOutcomeModel::class, $passOutcome);
     }
 
     public function testARawOutcomeIsStoredAsFetched(): void

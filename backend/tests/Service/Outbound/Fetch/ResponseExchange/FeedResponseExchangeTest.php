@@ -215,15 +215,16 @@ final class FeedResponseExchangeTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, int}> */
     public static function namedEnds(): iterable
     {
-        yield 'a delay in seconds' => ['120'];
-        yield 'the date it reopens' => ['Wed, 05 Aug 2026 12:02:00 GMT'];
+        yield 'a delay in seconds' => ['120', 120];
+        yield 'the date it reopens' => ['Wed, 05 Aug 2026 12:02:00 GMT', 120];
+        yield 'exactly a minute' => ['60', 60];
     }
 
     #[DataProvider('namedEnds')]
-    public function testAnOutageThatNamesItsEndIsAThrottle(string $retryAfter): void
+    public function testAnOutageThatNamesItsEndIsAThrottle(string $retryAfter, int $expectedSeconds): void
     {
         try {
             $this->exchange()->onHeaders(
@@ -235,24 +236,8 @@ final class FeedResponseExchangeTest extends TestCase
             );
             self::fail('Expected a FeedThrottledException.');
         } catch (FeedThrottledException $exception) {
-            self::assertSame(120, $exception->retryAfterSeconds);
+            self::assertSame($expectedSeconds, $exception->retryAfterSeconds);
             self::assertStringEndsWith('HTTP 503', $exception->getMessage());
-        }
-    }
-
-    public function testAnOutageThatEndsInExactlyAMinuteIsAThrottle(): void
-    {
-        try {
-            $this->exchange()->onHeaders(
-                $this->respond(new MockResponse('', [
-                    'http_code' => Response::HTTP_SERVICE_UNAVAILABLE,
-                    'response_headers' => ['retry-after' => '60'],
-                ])),
-                $this->attempt(),
-            );
-            self::fail('Expected a FeedThrottledException.');
-        } catch (FeedThrottledException $exception) {
-            self::assertSame(60, $exception->retryAfterSeconds);
         }
     }
 

@@ -148,7 +148,7 @@ final class SocialApiWiring
 
         return new BlueskyPublishedReplies(
             new BlueskyPostLookup(self::blueskySessions($http)),
-            new AppViewClient($appView, $appViewThrottle ?? new HostThrottle(new ArrayAdapter(clock: $clock), $clock)),
+            new AppViewClient($appView, $appViewThrottle ?? HostThrottles::build($clock)),
             new BlueskyThreadReplies(new PostEmbedRenderer(), self::commentBodyRenderer()),
         );
     }

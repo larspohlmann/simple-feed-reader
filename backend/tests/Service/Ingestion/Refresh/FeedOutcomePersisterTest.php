@@ -123,6 +123,23 @@ final class FeedOutcomePersisterTest extends DbTestCase
         $this->assertLoggedOnce('info', 'Feed rate limited: {url}', ['url' => $feed->getUrl()]);
     }
 
+    public function testAWithheldFeedWaitsWithoutAFailure(): void
+    {
+        $feed = $this->feed('https://one.example.com/feed');
+        $feed->recordSuccessfulFetch($this->clock->now()->modify('-1 hour'), 60);
+
+        $result = $this->persister($this->entityManager)->persist(
+            $feed,
+            FetchOutcomeModel::withheld(),
+            $this->clock->now(),
+        );
+
+        self::assertSame(FeedOutcome::Throttled, $result->outcome);
+        $stored = $this->reload($feed);
+        self::assertEquals($this->clock->now()->modify('+1 hour'), $stored->getNextFetchAt());
+        self::assertSame(0, $stored->getConsecutiveFailures());
+    }
+
     public function testAGoneFeedIsLoggedAsAWarning(): void
     {
         $feed = $this->feed('https://one.example.com/feed');

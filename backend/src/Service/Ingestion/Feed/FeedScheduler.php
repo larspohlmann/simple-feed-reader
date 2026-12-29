@@ -70,7 +70,7 @@ final readonly class FeedScheduler
         // A ration can reset in seconds, so without a Retry-After only this feed, not the host, waits out its cadence.
         $wait = $retryAfterSeconds === null ? max($hostWait, $this->cadenceSeconds($feed)) : $hostWait;
 
-        $feed->scheduleNextFetchAt($this->clock->now()->modify(sprintf('+%d seconds', $wait)));
+        $feed->scheduleNextFetchAt($this->buildInstantAfter($wait));
     }
 
     /** @throws \DateMalformedStringException */
@@ -78,16 +78,22 @@ final readonly class FeedScheduler
     {
         $wait = max($this->hostThrottle->remainingSeconds($feed->getUrl()), $this->cadenceSeconds($feed));
 
-        $feed->scheduleNextFetchAt($this->clock->now()->modify(sprintf('+%d seconds', $wait)));
+        $feed->scheduleNextFetchAt($this->buildInstantAfter($wait));
     }
 
     /** @throws \DateMalformedStringException */
     private function waitUntilStale(Feed $feed, PublisherWaitModel $wait): void
     {
-        $staleAt = $this->clock->now()->modify(sprintf('+%d seconds', $wait->freshForSeconds));
+        $staleAt = $this->buildInstantAfter($wait->freshForSeconds);
         if ($staleAt > $feed->getNextFetchAt()) {
             $feed->scheduleNextFetchAt($staleAt);
         }
+    }
+
+    /** @throws \DateMalformedStringException */
+    private function buildInstantAfter(int $seconds): \DateTimeImmutable
+    {
+        return $this->clock->now()->modify(sprintf('+%d seconds', $seconds));
     }
 
     private function cadenceSeconds(Feed $feed): int
