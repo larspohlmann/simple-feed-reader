@@ -443,13 +443,17 @@ describe('RulesSectionComponent', () => {
       expect(openGroups()).toEqual(['Energy']);
     });
 
-    it('open for a rule that moved to another label', () => {
+    it('open for a rule that moved to another label, with the focus on New rule', async () => {
       mount([aLabelRule(), aLabelRule({ id: 3, term: 'e-bike' }), forBikes()]);
+      await toggle('label');
+      await toggleDetails(groupOf('Energy'));
+      editButtonOf('e-bike').focus();
       editButtonOf('e-bike').click();
       closeDialog({ type: 'saved', rule: forBikes({ id: 3, term: 'e-bike' }) });
 
-      expect(openGroups()).toEqual(['Bikes']);
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
       expect(terms(groupOf('Bikes'))).toEqual(['gravel', 'e-bike']);
+      expect(document.activeElement).toBe(newRuleButton());
     });
 
     it('open again for a saved rule after they were closed by hand', async () => {
