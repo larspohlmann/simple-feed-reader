@@ -30,6 +30,7 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
 
   The interval still grows by half per empty fetch, and a new entry still resets it to the floor. This saves about 25%
   of all requests. A post that ends a quiet spell can appear up to 6 or 12 hours late.
+  The back-off after a failure counts from at most 2 hours, as today: one timeout must not silence a quiet feed for a day.
 
 ## Rulings
 
