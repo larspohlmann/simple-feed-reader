@@ -373,6 +373,63 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame('2026-07-21 12:30:00', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
     }
 
+    #[DataProvider('quietCeilings')]
+    public function testAQuietFeedsCeilingFollowsItsLastNewEntry(
+        ?string $lastNewEntryAt,
+        string $url,
+        string $sourceFormat,
+        int $expectedMinutes,
+    ): void {
+        $feed = self::buildFeed($url, $sourceFormat, 719);
+        if ($lastNewEntryAt !== null) {
+            $feed->recordNewEntries(new \DateTimeImmutable($lastNewEntryAt));
+        }
+
+        $this->scheduler->recordNotModified($feed);
+
+        self::assertSame($expectedMinutes, $feed->getFetchIntervalMinutes());
+    }
+
+    /** @return iterable<string, array{string|null, string, string, int}> */
+    public static function quietCeilings(): iterable
+    {
+        $rss = 'https://example.com/feed.xml';
+        $xml = SourceFormat::XML;
+        $mastodon = SourceFormat::MASTODON_API;
+
+        yield 'never had a new entry' => [null, $rss, $xml, 120];
+        yield 'exactly three days' => ['2026-07-18 12:00:00', $rss, $xml, 120];
+        yield 'more than three days' => ['2026-07-18 11:59:59', $rss, $xml, 360];
+        yield 'exactly seven days' => ['2026-07-14 12:00:00', $rss, $xml, 360];
+        yield 'more than seven days' => ['2026-07-14 11:59:59', $rss, $xml, 720];
+        yield 'a dormant social list' => ['2026-07-01 00:00:00', 'social:mastodon:1:list:7', $mastodon, 720];
+        yield 'a dormant timeline' => ['2026-07-01 00:00:00', 'social:mastodon:1:home', $mastodon, 15];
+    }
+
+    public function testAQuietFeedSlowsDownStepByStep(): void
+    {
+        $feed = self::buildFeed('https://example.com/feed', SourceFormat::XML, 120);
+        $feed->recordNewEntries(new \DateTimeImmutable('2026-07-13 12:00:00'));
+        $intervals = [];
+
+        for ($fetch = 0; $fetch < 5; ++$fetch) {
+            $this->scheduler->recordNotModified($feed);
+            $intervals[] = $feed->getFetchIntervalMinutes();
+        }
+
+        self::assertSame([180, 270, 405, 608, 720], $intervals);
+    }
+
+    public function testANewEntryEndsTheQuietPace(): void
+    {
+        $feed = self::buildFeed('https://example.com/feed', SourceFormat::XML, 720);
+        $feed->recordNewEntries(new \DateTimeImmutable('2026-07-01 00:00:00'));
+
+        $this->scheduler->recordSuccess($feed, 1);
+
+        self::assertSame(5, $feed->getFetchIntervalMinutes());
+    }
+
     private static function buildFeed(string $url, string $sourceFormat, int $intervalMinutes): Feed
     {
         $feed = new Feed($url);
