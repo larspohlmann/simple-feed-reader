@@ -4,7 +4,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { WarningBoxComponent } from '../../../shared/warning-box/warning-box.component';
 import { OverdueTasksStore } from '../../state/overdue-tasks.store';
 
-/** The sidebar's line about background tasks without a good run, linking to their settings (#3342). */
 @Component({
   selector: 'app-sidebar-task-warning',
   imports: [RouterLink, TranslocoPipe, WarningBoxComponent],

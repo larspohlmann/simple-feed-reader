@@ -4,7 +4,6 @@ import { AuthService } from '../../core/auth/auth.service';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { StaleGatedLoad } from './stale-gated-load';
 
-/** The background tasks without a good run for over an hour; only an admin may ask (#3342). */
 @Injectable({ providedIn: 'root' })
 export class OverdueTasksStore {
   private readonly api = inject(OverdueTasksApi);
