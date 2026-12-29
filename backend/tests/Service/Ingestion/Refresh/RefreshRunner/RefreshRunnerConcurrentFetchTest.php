@@ -9,22 +9,28 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\FeedStatus;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
+use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
 use App\Service\Ingestion\Refresh\PassFetcher\ConcurrentPassFetcher;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use App\Service\Outbound\Fetch\DnsResolver\DnsResolverInterface;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\IpValidator;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Service\Outbound\Fetch\UrlGuard;
 use App\Tests\DbTestCase;
 use App\Tests\Support\FetchWiring;
+use App\Tests\Support\HostThrottles;
 use App\Tests\Support\NoEgressProxy;
 use App\Tests\Support\RefreshRunners;
+use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\StubFeedFetcher;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Drives the REAL ConcurrentPassFetcher through RefreshRunner: no other budget
@@ -38,11 +44,13 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
     private MockClock $clock;
     private StubFeedFetcher $faviconFetcher;
     private User $subscriber;
+    private HostThrottle $hostThrottle;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->clock = new MockClock('2026-07-21 12:00:00', 'UTC');
+        $this->hostThrottle = HostThrottles::build($this->clock);
         // Favicons keep the stub: the subject is the feed-fetch budget gate, and the real engine would need its own
         // SSRF-guarded MockHttpClient for the homepage fetches.
         $this->faviconFetcher = new StubFeedFetcher();
@@ -70,6 +78,7 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
     private function runner(ConcurrentPassFetcher $fetcher): RefreshRunner
     {
         return RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $this->clock)
+            ->throttlingHostsWith($this->hostThrottle)
             ->build($fetcher, $this->faviconFetcher);
     }
 
@@ -78,7 +87,7 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
      * are UrlGuard's own responsibility and already have their own tests.
      */
     private function concurrentFetcher(
-        MockHttpClient $httpClient,
+        HttpClientInterface $httpClient,
         int $concurrency = 8,
         int $hostConcurrency = 100,
     ): ConcurrentPassFetcher {
@@ -94,6 +103,7 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         return new ConcurrentPassFetcher(
             FetchWiring::requestEngine($httpClient, $urlGuard, $this->noEgressProxy(), $concurrency, $this->clock),
             SocialApiWiring::timelineRounds($httpClient, new ArrayAdapter()),
+            $this->hostThrottle,
             $hostConcurrency,
         );
     }
@@ -184,5 +194,65 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         self::assertNotNull($first->getLastFetchedAt());
         self::assertNull($second->getLastFetchedAt());
         self::assertNull($third->getLastFetchedAt());
+    }
+
+    public function testAScheduledRunLeavesAWaitingHostAloneUntilTheWaitIsOver(): void
+    {
+        $waiting = $this->dueFeed('https://www.waiting.example.com/feed');
+        $this->dueFeed('https://other.example.com/feed');
+        $this->entityManager->flush();
+        $this->hostThrottle->record('https://waiting.example.com/another-feed', 600);
+        $http = RoutedHttpClient::answering(fn (): MockResponse => new MockResponse($this->rss('Other', 'o-1')));
+        $runner = $this->runner($this->concurrentFetcher($http->client()));
+
+        $report = $runner->run(RefreshRequestModel::allDue(300));
+
+        self::assertSame(['GET https://other.example.com/feed'], $http->requestLines());
+        self::assertSame(1, $report->throttled);
+        self::assertSame(1, $report->fetched);
+        self::assertSame(0, $report->failed);
+        self::assertSame(0, $report->remaining);
+        self::assertSame('completed', $report->status);
+        self::assertSame(0, $runner->run(RefreshRequestModel::allDue(300))->total, 'no feed is due while it waits');
+        $this->entityManager->refresh($waiting);
+        self::assertSame('2026-07-21 12:10:00', $waiting->getNextFetchAt()?->format('Y-m-d H:i:s'));
+
+        $this->clock->sleep(600);
+        $runner->run(RefreshRequestModel::allDue(300));
+        self::assertContains('GET https://www.waiting.example.com/feed', $http->requestLines());
+    }
+
+    public function testAForcedRunAsksAWaitingHostAnyway(): void
+    {
+        $this->dueFeed('https://waiting.example.com/feed');
+        $this->entityManager->flush();
+        $this->hostThrottle->record('https://waiting.example.com/feed', 600);
+        $http = RoutedHttpClient::answering(fn (): MockResponse => new MockResponse($this->rss('Waiting', 'w-1')));
+        $request = RefreshRequestModel::forUser($this->subscriber->requireId(), new EveryFeedTargetModel(), 300);
+
+        $report = $this->runner($this->concurrentFetcher($http->client()))->run($request);
+
+        self::assertSame(['GET https://waiting.example.com/feed'], $http->requestLines());
+        self::assertSame(1, $report->fetched);
+        self::assertSame(0, $report->throttled);
+    }
+
+    public function testARateLimitedFeedHoldsBackItsHostsOtherFeedsInTheSameRun(): void
+    {
+        $this->dueFeed('https://rationing.example.com/one');
+        $second = $this->dueFeed('https://rationing.example.com/two');
+        $this->entityManager->flush();
+        $http = RoutedHttpClient::answering(static fn (): MockResponse => new MockResponse('', [
+            'http_code' => Response::HTTP_TOO_MANY_REQUESTS,
+            'response_headers' => ['Retry-After' => '600'],
+        ]));
+
+        $report = $this->runner($this->concurrentFetcher($http->client(), hostConcurrency: 1))
+            ->run(RefreshRequestModel::allDue(300));
+
+        self::assertSame(['GET https://rationing.example.com/one'], $http->requestLines());
+        self::assertSame(2, $report->throttled);
+        self::assertSame(0, $report->remaining);
+        self::assertSame('2026-07-21 12:10:00', $second->getNextFetchAt()?->format('Y-m-d H:i:s'));
     }
 }

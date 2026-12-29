@@ -170,6 +170,22 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame(90, $this->hostThrottle->remainingSeconds('https://www.reddit.com/r/x/comments/1/.rss'));
     }
 
+    public function testAFeedWaitsForItsHostWithoutLengtheningTheWait(): void
+    {
+        $this->hostThrottle->record('https://www.reddit.com/r/PHP/.rss', 90);
+        $this->clock->sleep(60);
+        $feed = new Feed('https://www.reddit.com/r/Bitwig/.rss');
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 60);
+
+        $this->scheduler->waitForHost($feed);
+
+        self::assertSame('2026-07-21 12:01:30', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame(30, $this->hostThrottle->remainingSeconds($feed->getUrl()));
+        self::assertSame(0, $feed->getConsecutiveFailures());
+        self::assertSame(FeedStatus::Active, $feed->getStatus());
+        self::assertSame(self::EARLIER, $feed->getLastFetchedAt()?->format('Y-m-d H:i:s'));
+    }
+
     public function testAThrottleWithNoNamedDelayRationsTheHostForTheFloorOnly(): void
     {
         $feed = new Feed('https://www.reddit.com/r/PHP/.rss');

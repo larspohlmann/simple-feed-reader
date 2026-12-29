@@ -30,6 +30,12 @@ final readonly class PassOutcomeStore
     }
 
     /** @throws \DateMalformedStringException */
+    public function storeHostWait(Feed $feed): FeedRefreshResultModel
+    {
+        return $this->outcomePersister->storeHostWait($feed);
+    }
+
+    /** @throws \DateMalformedStringException */
     public function storeTimeline(Feed $feed, TimelineOutcomeModelInterface $outcome): FeedRefreshResultModel
     {
         return match (true) {

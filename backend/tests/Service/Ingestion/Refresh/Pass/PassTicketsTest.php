@@ -14,11 +14,13 @@ use App\Service\Ingestion\Refresh\Pass\PassLane\FeedLane;
 use App\Service\Ingestion\Refresh\Pass\PassLane\TimelineLane;
 use App\Service\Ingestion\Refresh\Pass\PassTickets;
 use App\Service\Ingestion\Refresh\Pass\RefreshPass;
+use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Social\Social\Exception\PrivateFeedOrphanedException;
 use App\Service\Social\Social\Model\TimelineOutcome\AccountPausedTimelineModel;
 use App\Service\Social\Social\Model\TimelineOutcome\FailedTimelineModel;
 use App\Tests\Support\AssignsEntityIds;
+use App\Tests\Support\HostThrottles;
 use App\Tests\Support\PrivateFeeds;
 use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\TestCase;
@@ -118,7 +120,7 @@ final class PassTicketsTest extends TestCase
         $passTickets = $this->passTickets([$timeline->getFeed(), $rss], [$timeline]);
         iterator_to_array($passTickets->tickets());
         $account->markNeedsReconnect();
-        $rssOutcome = FetchOutcomeModel::withheld();
+        $rssOutcome = FetchOutcomeModel::failed(new FeedUnreachableException('timed out'));
 
         $fetched = $passTickets->settle(2, $rssOutcome)->settledOutcome();
         $held = $passTickets->settle(1, FetchOutcomeModel::withheld())->settledOutcome();
@@ -163,6 +165,10 @@ final class PassTicketsTest extends TestCase
         }
         $round = SocialApiWiring::timelineRounds(new MockHttpClient(), new ArrayAdapter())->start($socialFeedsByFeedId);
 
-        return new PassTickets($this->pass, new FeedLane(2), new TimelineLane($round));
+        return new PassTickets(
+            $this->pass,
+            new FeedLane($this->pass, HostThrottles::build($clock), 2),
+            new TimelineLane($round),
+        );
     }
 }

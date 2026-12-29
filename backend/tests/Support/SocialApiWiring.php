@@ -292,6 +292,7 @@ final class SocialApiWiring
         return new ConcurrentPassFetcher(
             FetchWiring::requestEngine($http, $guard, FetchWiring::egressProxy(null), 8),
             self::timelineRounds($http, $cache, $accountConcurrency),
+            HostThrottles::build(new MockClock()),
             2,
         );
     }

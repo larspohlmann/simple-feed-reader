@@ -79,6 +79,12 @@ final readonly class FeedOutcomePersister
         );
     }
 
+    /** @throws \DateMalformedStringException */
+    public function storeHostWait(Feed $feed): FeedRefreshResultModel
+    {
+        return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->recordHostWait($feed));
+    }
+
     /**
      * @param \Closure(): FeedRefreshResultModel $store
      *
@@ -141,6 +147,15 @@ final readonly class FeedOutcomePersister
         $this->scheduler->recordThrottled($feed, $retryAfterSeconds);
         $this->entityManager->flush();
         $this->logger->info('Feed rate limited: {url}', ['url' => $feed->getUrl()]);
+
+        return FeedRefreshResultModel::fromOutcome(FeedOutcome::Throttled);
+    }
+
+    /** @throws \DateMalformedStringException */
+    private function recordHostWait(Feed $feed): FeedRefreshResultModel
+    {
+        $this->scheduler->waitForHost($feed);
+        $this->entityManager->flush();
 
         return FeedRefreshResultModel::fromOutcome(FeedOutcome::Throttled);
     }

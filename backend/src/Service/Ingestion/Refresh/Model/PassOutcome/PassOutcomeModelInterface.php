@@ -11,7 +11,7 @@ use App\Service\Ingestion\Refresh\Pass\PassOutcomeStore;
 /**
  * One started feed's outcome as its lane settled it; it knows which of the store's paths it takes.
  *
- * @phpstan-sealed FeedPassOutcomeModel|TimelinePassOutcomeModel
+ * @phpstan-sealed FeedPassOutcomeModel|HostWaitPassOutcomeModel|TimelinePassOutcomeModel
  */
 interface PassOutcomeModelInterface
 {

@@ -26,6 +26,7 @@ final readonly class RefreshPass
         ClockInterface $clock,
         int $deadline,
         private FeedClaims $claims,
+        public bool $honoursHostWaits = false,
     ) {
         $this->queue = new BudgetedFeedQueue($feeds, $clock, $deadline, $claims);
         $feedsById = [];
