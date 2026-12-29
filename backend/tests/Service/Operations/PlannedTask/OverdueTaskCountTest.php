@@ -158,6 +158,15 @@ final class OverdueTaskCountTest extends TestCase
         self::assertSame(2, $this->countOverdue());
     }
 
+    private function buildFailingRun(PlannedTask $task, string $lastGoodRunAgo): PlannedTaskRun
+    {
+        $run = $this->buildKeptUpRun($task, $lastGoodRunAgo);
+        $this->stamp($run, 'startedAt', '-10 seconds');
+        $this->stamp($run, 'failedAt', '-10 seconds');
+
+        return $run;
+    }
+
     private function countOverdue(): int
     {
         $overdueTaskCount = new OverdueTaskCount(

@@ -24,16 +24,7 @@ final readonly class OverdueTaskCount
 
     public function countOverdue(): int
     {
-        $overdueTasks = $this->findOverdueTasks();
-        if ($overdueTasks === []) {
-            return 0;
-        }
-        $inactiveTasks = $this->activity->findInactiveTasks();
-
-        return count(array_filter(
-            $overdueTasks,
-            static fn (PlannedTask $task): bool => !in_array($task, $inactiveTasks, true),
-        ));
+        return count(array_filter($this->findOverdueTasks(), $this->activity->isActive(...)));
     }
 
     /** @return list<PlannedTask> */

@@ -24,20 +24,14 @@ trait BuildsPlannedTaskRuns
         return $run;
     }
 
-    private function buildFailingRun(PlannedTask $task, string $lastGoodRunAgo): PlannedTaskRun
-    {
-        $run = $this->buildKeptUpRun($task, $lastGoodRunAgo);
-        $this->stamp($run, 'startedAt', '-10 seconds');
-        $this->stamp($run, 'failedAt', '-10 seconds');
-
-        return $run;
-    }
-
     private function stamp(PlannedTaskRun $run, string $field, ?string $ago): void
     {
-        $now = new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC'));
-
         (new \ReflectionProperty(PlannedTaskRun::class, $field))
-            ->setValue($run, $ago === null ? null : $now->modify($ago));
+            ->setValue($run, $ago === null ? null : $this->at($ago));
+    }
+
+    private function at(string $ago): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC'))->modify($ago);
     }
 }

@@ -583,11 +583,6 @@ final class PlannedTaskOverviewTest extends TestCase
         self::fail($task->value . ' is not listed');
     }
 
-    private function at(string $ago): \DateTimeImmutable
-    {
-        return (new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC')))->modify($ago);
-    }
-
     private function overview(): PlannedTaskOverview
     {
         $depths = $this->depths;

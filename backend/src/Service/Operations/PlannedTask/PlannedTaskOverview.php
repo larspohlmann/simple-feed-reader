@@ -144,14 +144,8 @@ final readonly class PlannedTaskOverview
      */
     private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now, array $backlogs): bool
     {
-        return !$this->hasWaitingWork($backlogs) && $this->isSoleDriverSilent($task, $runs, $now);
-    }
-
-    /** @param array<string, PlannedTaskRun> $runs */
-    private function isSoleDriverSilent(PlannedTask $task, array $runs, \DateTimeImmutable $now): bool
-    {
         $soleDriver = $task->soleDriver();
-        if ($soleDriver === null) {
+        if ($soleDriver === null || $this->hasWaitingWork($backlogs)) {
             return false;
         }
         $since = $now->modify(self::DRIVER_SILENCE);
