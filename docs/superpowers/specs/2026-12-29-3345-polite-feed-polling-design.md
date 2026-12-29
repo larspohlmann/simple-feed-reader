@@ -12,7 +12,8 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
   forms: `If-None-Match: "abc-gzip", "abc"`. Of 36 such feeds, 12 answer 304 today and 29 with both forms; one gets
   worse. The stored ETag stays as received.
 - **503 with `Retry-After`.** Handled like a 429: no failure counted, no retry over another route, next fetch when the
-  site said. A 503 without a readable, future `Retry-After` stays a failure.
+  site said. A 503 whose `Retry-After` is missing, unreadable, past or under a minute stays a failure: error pages carry
+  a few seconds by default, and a dead site must keep running into our growing back-off.
 - **Host waits.** While a host's wait runs, a scheduled refresh sends nothing to any RSS/Atom feed on that host. The
   feed's next fetch moves to the end of the wait; no failure is counted. A manual refresh still asks (#304).
 - **Publisher's minimum wait.** The next fetch is never earlier than the freshness the answer states: `Cache-Control:

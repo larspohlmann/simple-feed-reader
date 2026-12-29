@@ -58,11 +58,11 @@
 - Test: `backend/tests/Service/Outbound/Fetch/ResponseExchange/FeedResponseExchangeTest.php`, `backend/tests/Service/Outbound/Fetch/BatchFeedFetcher/ConcurrentFeedFetcherTest.php`
 
 **Interfaces:**
-- Produces: a 503 with a readable, future `Retry-After` throws `FeedThrottledException` with `retryAfterSeconds` set; the message names the real status.
+- Produces: a 503 whose `Retry-After` names at least `HostThrottle::MINIMUM_WAIT_SECONDS` throws `FeedThrottledException` with `retryAfterSeconds` set; the message names the real status.
 
 - [ ] **Step 1: Failing tests** in `FeedResponseExchangeTest`:
   - `testAnOutageThatNamesItsEndIsAThrottle`: 503 with `Retry-After: 120` throws `FeedThrottledException`, `retryAfterSeconds` 120, message ending `HTTP 503`; the same with an HTTP date 120 seconds ahead of the clock.
-  - `testAnOutageWithNoUsableEndIsAFailure` (provider: no header, `soon`, a date in the past): throws `FeedUnreachableException` with `statusCode` 503.
+  - `testAnOutageWithNoUsableEndIsAFailure` (provider: no header, `soon`, a date in the past, `0`, `59`): throws `FeedUnreachableException` with `statusCode` 503.
 - [ ] **Step 2: Failing test** in `ConcurrentFeedFetcherTest`, `testAnOutageThatNamesItsEndIsAskedOnce`: a host with an IPv4 and an IPv6 address answers 503 with `Retry-After: 120`; exactly one request goes out. Follow the file's existing 429 and cross-family tests.
 - [ ] **Step 3:** Run both files; the new tests fail.
 - [ ] **Step 4:** Implement in `onHeaders()`. `FetchRetryPolicy` already ends on a `FeedThrottledException`; do not change it.
