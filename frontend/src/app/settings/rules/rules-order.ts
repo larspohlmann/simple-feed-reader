@@ -1,3 +1,4 @@
+import { countFinalMatches } from './rule-cards';
 import { RuleDto } from './rules-api';
 
 export const RULES_ORDERS = [
@@ -17,8 +18,8 @@ export function sortRules<Rule extends RuleDto>(
   collator: Intl.Collator,
 ): Rule[] {
   const byName = (left: RuleDto, right: RuleDto): number => collator.compare(left.term, right.term);
-  const matches = (rule: RuleDto): number => (rule.matching ? 0 : rule.matchCount);
-  const byMatches = (left: RuleDto, right: RuleDto): number => matches(left) - matches(right);
+  const byMatches = (left: RuleDto, right: RuleDto): number =>
+    countFinalMatches(left) - countFinalMatches(right);
   const comparators: Record<RulesOrder, (left: RuleDto, right: RuleDto) => number> = {
     newest: (left, right) => right.id - left.id,
     nameAscending: byName,

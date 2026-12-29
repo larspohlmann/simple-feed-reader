@@ -56,7 +56,7 @@ class UntranslatedTitleHostComponent {}
 @Component({
   imports: [SettingsGroupComponent],
   template: `
-    <app-settings-group icon="rule" title="Rules" [bare]="true">
+    <app-settings-group icon="rule" title="Rules" bare>
       <div data-projected>row</div>
     </app-settings-group>
   `,

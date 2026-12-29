@@ -5,6 +5,7 @@ const none = { feedTitles: [], labelName: null };
 describe('matchesSearch', () => {
   it('finds the text in the term, case ignored', () => {
     expect(matchesSearch({ term: 'Tagesschau' }, 'tages', none)).toBe(true);
+    expect(matchesSearch({ term: 'Tagesschau' }, 'TAGES', none)).toBe(true);
   });
 
   it('finds it in a feed name or the label name', () => {

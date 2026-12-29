@@ -1,6 +1,5 @@
 @use 'glass-rim';
 
-// The surface a settings panel stands on.
 @mixin surface {
   @include glass-rim.filled(var(--surface-1));
 

@@ -37,5 +37,5 @@ export class SettingsGroupComponent {
   readonly title = input<string>('');
   readonly caption = input<string>('');
   readonly headless = input(false, { transform: booleanAttribute });
-  readonly bare = input(false);
+  readonly bare = input(false, { transform: booleanAttribute });
 }

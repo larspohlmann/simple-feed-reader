@@ -42,7 +42,6 @@ const RULE_GONE_PROBLEM = 'not_found';
 export interface RuleDialogData {
   /** Null for a new rule. */
   readonly rule: RuleDto | null;
-  /** What a new rule's form starts from. */
   readonly preset?: RulePreset;
 }
 

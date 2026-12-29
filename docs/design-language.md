@@ -1321,7 +1321,7 @@ ARIA reimplementation — `<details>` already gives all three for free.
 | Input / output | Type | Default |
 |---|---|---|
 | `label` | `string` | `''` — an already-translated summary line |
-| `appearance` | `'pill' \| 'row' \| 'drill-in' \| 'card'` | `'pill'` |
+| `appearance` | `'pill' \| 'row' \| 'row-lead' \| 'drill-in' \| 'card'` | `'pill'` |
 | `startOpen` | `boolean` | `false` — one-way; the caller's state decides the initial open state |
 | `opened` | `output<void>` | — fires when the body is revealed, and only then |
 | `toggled` | `output<boolean>` | — fires on every toggle with the new open state, also one `startOpen` wrote |

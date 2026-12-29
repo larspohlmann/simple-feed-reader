@@ -34,8 +34,12 @@ export function presetOf(key: RuleCardKey): RulePreset {
     : { kind: key, actionType: 'mute' };
 }
 
+export function countFinalMatches(rule: Pick<RuleDto, 'matching' | 'matchCount'>): number {
+  return rule.matching ? 0 : rule.matchCount;
+}
+
 export function countMatches(rules: readonly RuleDto[]): number {
-  return rules.reduce((total, rule) => total + (rule.matching ? 0 : rule.matchCount), 0);
+  return rules.reduce((total, rule) => total + countFinalMatches(rule), 0);
 }
 
 export function labelIdsOf(rules: readonly RuleDto[]): number[] {
