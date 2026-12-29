@@ -354,18 +354,14 @@
       "noMatch": "No rule matches.",
       "add": "Add",
       "start": "A rule hides posts you do not want to see, or puts a label on posts you want to find again. Start with one of these:",
-      "more": {
-        "one": "and 1 more",
-        "other": "and {{count}} more"
-      },
+      "moreOne": "and 1 more",
+      "moreOther": "and {{count}} more",
       "none": {
         "mute": "Nothing hidden yet",
         "label": "Nothing labelled yet"
       },
-      "noFeedLeft": {
-        "one": "1 rule has no feed left",
-        "other": "{{count}} rules have no feed left"
-      },
+      "noFeedLeftOne": "1 rule has no feed left",
+      "noFeedLeftOther": "{{count}} rules have no feed left",
       "card": {
         "words": {
           "title": "Muted words",

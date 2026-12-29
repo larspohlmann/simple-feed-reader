@@ -354,18 +354,14 @@
       "noMatch": "Ninguna regla coincide.",
       "add": "Añadir",
       "start": "Una regla oculta las publicaciones que no quieres ver, o pone un rótulo a las que quieres volver a encontrar. Empieza por una de estas:",
-      "more": {
-        "one": "y 1 más",
-        "other": "y {{count}} más"
-      },
+      "moreOne": "y 1 más",
+      "moreOther": "y {{count}} más",
       "none": {
         "mute": "Nada oculto todavía",
         "label": "Nada rotulado todavía"
       },
-      "noFeedLeft": {
-        "one": "1 regla se quedó sin feeds",
-        "other": "{{count}} reglas se quedaron sin feeds"
-      },
+      "noFeedLeftOne": "1 regla se quedó sin feeds",
+      "noFeedLeftOther": "{{count}} reglas se quedaron sin feeds",
       "card": {
         "words": {
           "title": "Palabras silenciadas",

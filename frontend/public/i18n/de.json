@@ -354,18 +354,14 @@
       "noMatch": "Keine Regel passt.",
       "add": "Hinzufügen",
       "start": "Eine Regel blendet Beiträge aus, die du nicht sehen willst, oder gibt Beiträgen, die du wiederfinden willst, ein Label. Fang mit einer davon an:",
-      "more": {
-        "one": "und 1 mehr",
-        "other": "und {{count}} mehr"
-      },
+      "moreOne": "und 1 mehr",
+      "moreOther": "und {{count}} mehr",
       "none": {
         "mute": "Noch nichts ausgeblendet",
         "label": "Noch nichts mit Label"
       },
-      "noFeedLeft": {
-        "one": "1 Regel hat keinen Feed mehr",
-        "other": "{{count}} Regeln haben keinen Feed mehr"
-      },
+      "noFeedLeftOne": "1 Regel hat keinen Feed mehr",
+      "noFeedLeftOther": "{{count}} Regeln haben keinen Feed mehr",
       "card": {
         "words": {
           "title": "Stummgeschaltete Wörter",

@@ -354,18 +354,14 @@
       "noMatch": "Aucune règle ne correspond.",
       "add": "Ajouter",
       "start": "Une règle masque les publications que vous ne voulez pas voir, ou ajoute un libellé à celles que vous voulez retrouver. Commencez par l'une de celles-ci :",
-      "more": {
-        "one": "et 1 de plus",
-        "other": "et {{count}} de plus"
-      },
+      "moreOne": "et 1 de plus",
+      "moreOther": "et {{count}} de plus",
       "none": {
         "mute": "Rien de masqué pour l'instant",
         "label": "Aucun libellé ajouté pour l'instant"
       },
-      "noFeedLeft": {
-        "one": "1 règle n'a plus de flux",
-        "other": "{{count}} règles n'ont plus de flux"
-      },
+      "noFeedLeftOne": "1 règle n'a plus de flux",
+      "noFeedLeftOther": "{{count}} règles n'ont plus de flux",
       "card": {
         "words": {
           "title": "Mots masqués",
