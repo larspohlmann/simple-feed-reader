@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.18.7] - 2026-12-29
+
+## What's Changed
+* Poll feeds more politely: slower for quiet feeds, and heed max-age, ttl and Retry-After by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3346
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.18.6...v1.18.7
+
 ## [v1.18.6] - 2026-12-29
 
 ## What's Changed
