@@ -1,5 +1,6 @@
 @use '../../theme/explanation';
 @use '../../theme/breakpoints' as bp;
+@use '../../theme/quiet-link';
 @use '../../theme/tap-target';
 
 .bar {
@@ -36,22 +37,8 @@
   font-size: var(--fs-sm);
 }
 
-/* Quiet, never the accent: a faint underline says link on touch, where no hover reveals it. */
 .quiet-link {
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: var(--space-0);
-}
-
-.quiet-link:focus-visible {
-  text-decoration-color: currentcolor;
-}
-
-@media (hover: hover) {
-  .quiet-link:hover {
-    text-decoration-color: currentcolor;
-  }
+  @include quiet-link.look;
 }
 
 .gone {
