@@ -76,7 +76,7 @@ final readonly class FeedScheduler
     /** @throws \DateMalformedStringException */
     public function waitForHost(Feed $feed): void
     {
-        $wait = $this->hostThrottle->remainingSeconds($feed->getUrl());
+        $wait = max($this->hostThrottle->remainingSeconds($feed->getUrl()), $this->cadenceSeconds($feed));
 
         $feed->scheduleNextFetchAt($this->clock->now()->modify(sprintf('+%d seconds', $wait)));
     }

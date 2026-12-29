@@ -215,9 +215,9 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         self::assertSame('completed', $report->status);
         self::assertSame(0, $runner->run(RefreshRequestModel::allDue(300))->total, 'no feed is due while it waits');
         $this->entityManager->refresh($waiting);
-        self::assertSame('2026-07-21 12:10:00', $waiting->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame('2026-07-21 13:00:00', $waiting->getNextFetchAt()?->format('Y-m-d H:i:s'));
 
-        $this->clock->sleep(600);
+        $this->clock->sleep(3600);
         $runner->run(RefreshRequestModel::allDue(300));
         self::assertContains('GET https://www.waiting.example.com/feed', $http->requestLines());
     }
@@ -253,6 +253,48 @@ final class RefreshRunnerConcurrentFetchTest extends DbTestCase
         self::assertSame(['GET https://rationing.example.com/one'], $http->requestLines());
         self::assertSame(2, $report->throttled);
         self::assertSame(0, $report->remaining);
-        self::assertSame('2026-07-21 12:10:00', $second->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame('2026-07-21 13:00:00', $second->getNextFetchAt()?->format('Y-m-d H:i:s'));
+    }
+
+    public function testFeedsOfAWaitingHostDoNotCrowdOutOtherHosts(): void
+    {
+        $held = [];
+        foreach (['one', 'two', 'three', 'four'] as $name) {
+            $held[] = $this->dueFeed('https://rationing.example.com/' . $name);
+        }
+        $this->dueFeed('https://healthy.example.com/feed')
+            ->scheduleNextFetchAt($this->clock->now()->modify('+2 minutes'));
+        $this->entityManager->flush();
+        $this->hostThrottle->record('https://rationing.example.com/one', 60);
+        $http = RoutedHttpClient::answering(
+            fn (string $method, string $url): MockResponse => str_contains($url, 'rationing')
+                ? new MockResponse('', ['http_code' => Response::HTTP_TOO_MANY_REQUESTS])
+                : new MockResponse($this->rss('Healthy', 'h-1')),
+        );
+        $runner = $this->runner($this->concurrentFetcher($http->client(), hostConcurrency: 1));
+        $request = RefreshRequestModel::allDue(300)->limitedTo(2);
+
+        $feedsPerPass = [];
+        for ($pass = 0; $pass < 5; ++$pass) {
+            $feedsPerPass[] = $runner->run($request)->total;
+            $this->clock->sleep(60);
+        }
+
+        self::assertSame(
+            ['GET https://rationing.example.com/three', 'GET https://healthy.example.com/feed'],
+            $http->requestLines(),
+        );
+        self::assertSame([2, 2, 1, 0, 0], $feedsPerPass);
+        self::assertSame(
+            ['13:00:00', '13:00:00', '13:01:00', '13:01:00'],
+            array_map(fn (Feed $feed): ?string => $this->readNextFetchTime($feed), $held),
+        );
+    }
+
+    private function readNextFetchTime(Feed $feed): ?string
+    {
+        $this->entityManager->refresh($feed);
+
+        return $feed->getNextFetchAt()?->format('H:i:s');
     }
 }

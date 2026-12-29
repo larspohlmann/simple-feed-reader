@@ -171,20 +171,33 @@ final class FeedSchedulerTest extends TestCase
         self::assertSame(90, $this->hostThrottle->remainingSeconds('https://www.reddit.com/r/x/comments/1/.rss'));
     }
 
-    public function testAFeedWaitsForItsHostWithoutLengtheningTheWait(): void
-    {
-        $this->hostThrottle->record('https://www.reddit.com/r/PHP/.rss', 90);
+    #[DataProvider('hostWaits')]
+    public function testAFeedWaitsForItsHostWithoutLengtheningTheWait(
+        int $recordedSeconds,
+        int $intervalMinutes,
+        int $remainingSeconds,
+        string $expectedNextFetch,
+    ): void {
+        $this->hostThrottle->record('https://www.reddit.com/r/PHP/.rss', $recordedSeconds);
         $this->clock->sleep(60);
         $feed = new Feed('https://www.reddit.com/r/Bitwig/.rss');
-        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), 60);
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::EARLIER), $intervalMinutes);
 
         $this->scheduler->waitForHost($feed);
 
-        self::assertSame('2026-07-21 12:01:30', $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
-        self::assertSame(30, $this->hostThrottle->remainingSeconds($feed->getUrl()));
+        self::assertSame($expectedNextFetch, $feed->getNextFetchAt()?->format('Y-m-d H:i:s'));
+        self::assertSame($remainingSeconds, $this->hostThrottle->remainingSeconds($feed->getUrl()));
+        self::assertSame($intervalMinutes, $feed->getFetchIntervalMinutes());
         self::assertSame(0, $feed->getConsecutiveFailures());
         self::assertSame(FeedStatus::Active, $feed->getStatus());
         self::assertSame(self::EARLIER, $feed->getLastFetchedAt()?->format('Y-m-d H:i:s'));
+    }
+
+    /** @return iterable<string, array{int, int, int, string}> */
+    public static function hostWaits(): iterable
+    {
+        yield 'the interval is longer' => [90, 60, 30, '2026-07-21 13:01:00'];
+        yield 'the host waits longer' => [660, 5, 600, '2026-07-21 12:11:00'];
     }
 
     public function testAThrottleWithNoNamedDelayRationsTheHostForTheFloorOnly(): void
