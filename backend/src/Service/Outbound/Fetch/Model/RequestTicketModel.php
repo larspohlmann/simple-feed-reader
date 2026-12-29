@@ -65,12 +65,22 @@ final readonly class RequestTicketModel
     {
         $headers = [];
         if (null !== $ticket->etag) {
-            $headers['If-None-Match'] = $ticket->etag;
+            $headers['If-None-Match'] = self::buildIfNoneMatch($ticket->etag);
         }
         if (null !== $ticket->lastModified) {
             $headers['If-Modified-Since'] = $ticket->lastModified;
         }
 
         return $headers;
+    }
+
+    // Apache appends -gzip to the ETag it sends and then does not recognise that form.
+    private static function buildIfNoneMatch(string $etag): string
+    {
+        if (!str_ends_with($etag, '-gzip"') || str_ends_with($etag, '"-gzip"')) {
+            return $etag;
+        }
+
+        return $etag . ', ' . substr($etag, 0, -strlen('-gzip"')) . '"';
     }
 }

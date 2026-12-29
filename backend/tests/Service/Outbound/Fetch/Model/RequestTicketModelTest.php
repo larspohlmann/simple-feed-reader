@@ -10,6 +10,7 @@ use App\Service\Outbound\Fetch\Model\RequestSlot\HostSlotModel;
 use App\Service\Outbound\Fetch\Model\RequestTicketModel;
 use App\Service\Outbound\Fetch\Model\ResponseExchangeKind;
 use App\Tests\Support\FixedKeySlot;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class RequestTicketModelTest extends TestCase
@@ -43,6 +44,24 @@ final class RequestTicketModelTest extends TestCase
         $ticket = RequestTicketModel::feed(new FetchTicketModel(self::FEED_URL), 2);
 
         self::assertSame([], $ticket->request->headers);
+    }
+
+    #[DataProvider('etags')]
+    public function testAGzipSuffixedEtagIsAlsoSentWithoutTheSuffix(string $etag, string $ifNoneMatch): void
+    {
+        $ticket = RequestTicketModel::feed(new FetchTicketModel(self::FEED_URL, $etag), 2);
+
+        self::assertSame(['If-None-Match' => $ifNoneMatch], $ticket->request->headers);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function etags(): iterable
+    {
+        yield 'suffixed' => ['"abc-gzip"', '"abc-gzip", "abc"'];
+        yield 'weak and suffixed' => ['W/"abc-gzip"', 'W/"abc-gzip", W/"abc"'];
+        yield 'plain' => ['"abc"', '"abc"'];
+        yield 'gzip in front' => ['"gzip-abc"', '"gzip-abc"'];
+        yield 'nothing but the suffix' => ['"-gzip"', '"-gzip"'];
     }
 
     public function testAFeedTicketKeepsItsFeedTicketForTheNotModifiedAnswer(): void
