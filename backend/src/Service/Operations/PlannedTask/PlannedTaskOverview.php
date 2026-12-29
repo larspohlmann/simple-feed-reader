@@ -16,17 +16,13 @@ use App\Service\Operations\Queue\QueueDepthList\QueueDepthListInterface;
 
 final readonly class PlannedTaskOverview
 {
-    private const string DRIVER_SILENCE = '-24 hours';
-    private const int LATE_FACTOR = 2;
-    private const int LATE_SLACK_SECONDS = 300;
-
     public function __construct(
         private PlannedTaskRunsInterface $runs,
         private QueueDepthListInterface $queueDepths,
         private PlannedTaskBacklogs $taskBacklogs,
         private PlannedTaskActivity $activity,
         private NaiveUtcClock $clock,
-        private int $tickIntervalSeconds,
+        private PlannedTaskExpectations $expectations,
     ) {
     }
 
@@ -49,7 +45,7 @@ final readonly class PlannedTaskOverview
                 continue;
             }
             $run = $runs[$task->value] ?? null;
-            $expected = $this->resolveExpectedSeconds($task, $run?->getDriver() ?? $newestDriver);
+            $expected = $this->expectations->resolveExpectedSeconds($task, $run?->getDriver() ?? $newestDriver);
             $models[] = new PlannedTaskStatusModel(
                 $task,
                 $run,
@@ -60,15 +56,6 @@ final readonly class PlannedTaskOverview
         }
 
         return $models;
-    }
-
-    private function resolveExpectedSeconds(PlannedTask $task, ?PlannedTaskDriver $driver): int
-    {
-        if ($driver === PlannedTaskDriver::Scheduler) {
-            return $task->frequencySeconds();
-        }
-
-        return max($task->frequencySeconds(), $this->tickIntervalSeconds);
     }
 
     /**
@@ -88,9 +75,7 @@ final readonly class PlannedTaskOverview
 
     private function buildLateSince(int $expected, \DateTimeImmutable $now): \DateTimeImmutable
     {
-        $limit = max(self::LATE_FACTOR * $expected, $expected + self::LATE_SLACK_SECONDS);
-
-        return $now->modify(\sprintf('-%d seconds', $limit));
+        return $now->modify(\sprintf('-%d seconds', $this->expectations->resolveLateSeconds($expected)));
     }
 
     /** @param list<QueueDepthModel> $backlogs */
@@ -157,18 +142,7 @@ final readonly class PlannedTaskOverview
      */
     private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now, array $backlogs): bool
     {
-        $soleDriver = $task->soleDriver();
-        if ($soleDriver === null || $this->hasWaitingWork($backlogs)) {
-            return false;
-        }
-        $since = $now->modify(self::DRIVER_SILENCE);
-        foreach ($runs as $run) {
-            if ($run->getDriver() === $soleDriver && ($this->findLastAttemptAt($run) ?? $since) > $since) {
-                return false;
-            }
-        }
-
-        return true;
+        return !$this->hasWaitingWork($backlogs) && $this->expectations->isSoleDriverSilent($task, $runs, $now);
     }
 
     /** @param list<QueueDepthModel> $backlogs */
@@ -189,7 +163,7 @@ final readonly class PlannedTaskOverview
         $newest = null;
         $newestAt = null;
         foreach ($runs as $run) {
-            $attemptAt = $this->findLastAttemptAt($run);
+            $attemptAt = $run->getLastAttemptAt();
             if ($attemptAt !== null && ($newestAt === null || $attemptAt > $newestAt)) {
                 $newest = $run->getDriver();
                 $newestAt = $attemptAt;
@@ -208,12 +182,5 @@ final readonly class PlannedTaskOverview
         ));
 
         return $starts === [] ? null : min($starts);
-    }
-
-    private function findLastAttemptAt(PlannedTaskRun $run): ?\DateTimeImmutable
-    {
-        $attempts = array_filter([$run->getStartedAt(), $run->getMissedAt(), $run->getFailedAt()]);
-
-        return $attempts === [] ? null : max($attempts);
     }
 }

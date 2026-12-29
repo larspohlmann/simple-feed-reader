@@ -110,6 +110,13 @@ final class PlannedTaskRun
         return $this->failureMessage;
     }
 
+    public function getLastAttemptAt(): ?\DateTimeImmutable
+    {
+        $attempts = array_filter([$this->startedAt, $this->missedAt, $this->failedAt]);
+
+        return $attempts === [] ? null : max($attempts);
+    }
+
     public function isUnfinished(): bool
     {
         return $this->startedAt !== null && ($this->finishedAt === null || $this->startedAt > $this->finishedAt);

@@ -12,6 +12,7 @@ use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatusModel;
 use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskBacklogs;
+use App\Service\Operations\PlannedTask\PlannedTaskExpectations;
 use App\Service\Operations\PlannedTask\PlannedTaskOverview;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
@@ -638,7 +639,7 @@ final class PlannedTaskOverviewTest extends TestCase
             new PlannedTaskBacklogs(),
             $this->activity(),
             new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
-            300,
+            new PlannedTaskExpectations(300),
         );
     }
 
