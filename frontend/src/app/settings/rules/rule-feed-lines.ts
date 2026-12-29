@@ -60,11 +60,11 @@ export class RuleFeedLines {
     );
   }
 
-  named(feeds: RuleFeeds): { feeds: SubscriptionDto[]; more: number } {
+  pickNamed(feeds: RuleFeeds): { feeds: SubscriptionDto[]; more: number } {
     return namedFeeds(feeds, this.sortedByTitle());
   }
 
-  titles(feeds: RuleFeeds): string[] {
+  collectTitles(feeds: RuleFeeds): string[] {
     return collectChosenFeeds(feeds, this.sortedByTitle()).map(
       (subscription) => subscription.title,
     );
@@ -83,7 +83,7 @@ export class RuleFeedLines {
     if (!hasKnownFeed(feeds, this.knownIds())) {
       return this.i18n.translate('settings.rules.feeds.gone');
     }
-    const { feeds: named, more } = this.named(feeds);
+    const { feeds: named, more } = this.pickNamed(feeds);
     const joined = named.map((subscription) => nameFor(subscription.title)).join(', ');
     if (more === 0) return joined;
     const rest = this.i18n.translate(pluralKey('settings.rules.more', more), { count: more });

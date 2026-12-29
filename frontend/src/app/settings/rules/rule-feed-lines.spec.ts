@@ -30,14 +30,17 @@ describe('RuleFeedLines', () => {
   });
 
   it('names the first two chosen feeds by title and counts the rest', () => {
-    expect(feedLines.named(onlyFeeds(1, 2, 3))).toEqual({ feeds: [FEEDS[2], FEEDS[1]], more: 1 });
+    expect(feedLines.pickNamed(onlyFeeds(1, 2, 3))).toEqual({
+      feeds: [FEEDS[2], FEEDS[1]],
+      more: 1,
+    });
   });
 
   it('gives the title of every known chosen feed', () => {
-    expect(feedLines.titles(onlyFeeds(1, 2, 3, 99))).toEqual(['Golem', 'Heise', 'Zeit']);
+    expect(feedLines.collectTitles(onlyFeeds(1, 2, 3, 99))).toEqual(['Golem', 'Heise', 'Zeit']);
   });
 
   it('gives no titles for a rule on all feeds', () => {
-    expect(feedLines.titles(ALL_FEEDS)).toEqual([]);
+    expect(feedLines.collectTitles(ALL_FEEDS)).toEqual([]);
   });
 });
