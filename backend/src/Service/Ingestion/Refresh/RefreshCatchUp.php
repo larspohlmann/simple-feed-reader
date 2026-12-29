@@ -29,7 +29,7 @@ final readonly class RefreshCatchUp
         while ($this->hasMoreToDo($pass) && $this->hasTimeForAPass($deadline, $passBudgetSeconds)) {
             $this->entityManager->clear();
             $pass = $this->refreshRunner->run($request->withoutPruning());
-            if (RefreshReportModel::STATUS_BUSY === $pass->status) {
+            if ($pass->isBusy()) {
                 return $report;
             }
             $report = $report->plus($pass);

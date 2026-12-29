@@ -107,6 +107,11 @@ final readonly class RefreshReportModel implements VerdictReportInterface
         return self::STATUS_ABORTED === $this->status;
     }
 
+    public function isBusy(): bool
+    {
+        return self::STATUS_BUSY === $this->status;
+    }
+
     /**
      * @return array{status: string, total: int, fetched: int, notModified: int,
      *     failed: int, throttled: int, skippedForBudget: int, remaining: int, pruned: int}
@@ -131,7 +136,7 @@ final readonly class RefreshReportModel implements VerdictReportInterface
         if ($this->isAborted()) {
             return RunVerdict::Failed;
         }
-        if (self::STATUS_BUSY === $this->status) {
+        if ($this->isBusy()) {
             return RunVerdict::Worked;
         }
 

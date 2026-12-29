@@ -33,7 +33,7 @@ final readonly class TrackedRefreshRunner
         // The lock was held, so no slice ran. Its counters are all zero including
         // `remaining`, and folding those in would drop the denominator to whatever
         // was already done and report the run as finished.
-        if (RefreshReportModel::STATUS_BUSY === $report->status) {
+        if ($report->isBusy()) {
             return new TrackedRefreshReportModel($report, $progress);
         }
 
