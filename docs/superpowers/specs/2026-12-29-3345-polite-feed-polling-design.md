@@ -19,6 +19,9 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
   minute alone, hundreds of held feeds would come due every minute and crowd other hosts out of the batch. No failure is
   counted. The host that answered is the one that waits, so a feed redirected elsewhere does not hold back its own
   host. A manual refresh still asks (#304).
+- **Taking turns.** Feeds due at the same moment are asked longest unfetched first, then by id. When a host's wait ends,
+  its feeds come due together; by id alone, a host that answers only a few of them answered the same few every time. In
+  a run of six busy feeds with two answers per ten minutes, two feeds got all 48 answers in four hours; now each gets 8.
 - **Publisher's minimum wait.** The next fetch is never earlier than the freshness the answer states: `Cache-Control:
   max-age`, else `Expires` minus `Date`, less `Age`; `no-cache` and `no-store` mean none, `s-maxage` is for shared
   caches and ignored. An RSS `<ttl>` (minutes) is a lower bound for the interval. Both are capped at 24 hours: some
@@ -43,6 +46,8 @@ numbers below come from the dev database (883 active RSS/Atom feeds, about 22,70
 - A busy feed with a `<ttl>` or `max-age` of an hour is asked hourly, not every 5 minutes. That is what the publisher asks.
 - A 304 carries no `<ttl>`, and we store none: a `<ttl>` above the feed's ceiling holds only until the next 304. 3 of
   379 feeds state one above 2 hours; a column and a migration are not worth that.
+- Longest unfetched first, not a random order: it guarantees each feed its turn, stays testable, and random sorting has no
+  DQL function and differs between MySQL and SQLite.
 - A site that answers 503 with `Retry-After` forever never turns "erroring", as with a 429 today.
 - The document read while subscribing brings its `<ttl>` but not its freshness: one early request.
 
@@ -67,5 +72,5 @@ HttpFoundation out of services. The host wait uses the existing `HostThrottle` o
 
 ## Tests
 
-Unit tests per rule, the edge values named in the plan, and one refresh through the real engine per new path. No query
-and no schema changes.
+Unit tests per rule, the edge values named in the plan, and one refresh through the real engine per new path. No schema
+change; the only query change is the order of `FeedRepository::findDue()`.
