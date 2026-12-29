@@ -1,7 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/explanation';
 @use '../../theme/filter-field';
-@use '../../theme/icon-tile';
 @use '../../theme/quiet-link';
 @use '../../theme/settings-panel';
 
@@ -71,7 +70,7 @@
 
 .start-row {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-4);
   align-items: center;
   padding: var(--space-2) var(--panel-inset-x);
 }
@@ -81,10 +80,8 @@
 }
 
 .start-icon {
-  @include icon-tile.look;
-
-  display: flex;
   flex: none;
+  color: var(--text-secondary);
 }
 
 .start-text {

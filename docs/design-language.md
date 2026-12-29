@@ -1352,7 +1352,8 @@ for an advanced or Expert section that expands in place inside a settings
 group. `card` (#3339) is the `drill-in` row for a summary of several lines: its
 first line is set like a group head (`--fs-lg`, `--lh-tight`), the chevron stands
 on that line and takes no width, so the first line keeps clear of it with an end
-padding of its own. The further lines run on under it and set their own type.
+padding of its own. The further lines run on under it and set their own type. The
+top inset is measured to the icon tile that leads the head, not to the shorter title line.
 
 **A counter in the summary.** Settings › Email digest lists its sources as `drill-in`
 disclosures in one group: a `sm` icon, the title at weight 600, then "3 of 13" in

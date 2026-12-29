@@ -1,6 +1,7 @@
 @use '../../theme/bare-summary';
 @use '../../theme/glass-rim';
 @use '../../theme/icon-lead';
+@use '../../theme/icon-tile';
 
 $chevron-half-height: 0.3em;
 
@@ -106,10 +107,12 @@ summary.is-drill-in:hover {
 
 // Card appearance: the drill-in row under a summary of several lines. Its first line is set like a group
 // head, so `1lh` is that line's height and the chevron centres in it. The chevron takes no width, so the
-// further lines run on under it; the first line keeps clear of it itself.
+// further lines run on under it; the first line keeps clear of it itself. The top inset clears the icon
+// tile that leads the head, which is taller than its line.
 summary.is-card {
   position: relative;
   align-items: flex-start;
+  padding-top: icon-lead.clearance(var(--panel-inset-y), icon-tile.$size);
 
   // The panel's corners, for the focus ring to follow.
   border-radius: var(--radius-lg);

@@ -54,9 +54,7 @@
             @for (start of starts; track start.key) {
               @let title = 'settings.rules.card.' + start.key + '.add' | transloco;
               <li class="start-row">
-                <span class="start-icon"
-                  ><app-icon [name]="cardSymbols[start.key]" size="sm"
-                /></span>
+                <app-icon class="start-icon" [name]="cardSymbols[start.key]" size="lg" />
                 <div class="start-text">
                   <div class="start-title">{{ title }}</div>
                   <div class="start-example" [id]="'rules-start-example-' + start.key">
