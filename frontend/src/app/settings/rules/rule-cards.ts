@@ -70,6 +70,6 @@ export function groupByLabel(
     .sort((left, right) => collator.compare(left.name, right.name));
 
   return [...labels, null]
-    .map((label) => ({ label, rules: rules.filter((rule) => findLabelOf(rule) === label) }))
+    .map((label) => ({ label, rules: rules.filter((rule) => findLabelOf(rule)?.id === label?.id) }))
     .filter((group) => group.rules.length > 0);
 }
