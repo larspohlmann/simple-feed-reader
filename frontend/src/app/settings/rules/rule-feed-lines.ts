@@ -54,10 +54,7 @@ export class RuleFeedLines {
   }
 
   canName(feeds: RuleFeeds): boolean {
-    return (
-      this.loaded() &&
-      (feeds.allFeeds || hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()))
-    );
+    return this.loaded() && (hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()));
   }
 
   pickNamed(feeds: RuleFeeds): { feeds: SubscriptionDto[]; more: number } {
