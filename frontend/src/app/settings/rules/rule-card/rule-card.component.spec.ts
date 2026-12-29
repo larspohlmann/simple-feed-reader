@@ -89,7 +89,7 @@ describe('RuleCardComponent', () => {
 
     expect(root().dataset['testid']).toBe('rule-card');
     expect(root().dataset['card']).toBe('title');
-    expect(find('rule-card-title')!.tagName).toBe('H3');
+    expect(root().querySelector('h3')!.textContent).toMatch(/Muted titles\u00a02/);
     expect(text('rule-card-title')).toBe('Muted titles');
     expect(text('rule-card-count')).toBe('2');
     expect(root().querySelector('summary app-icon')!.textContent!.trim()).toBe('title');

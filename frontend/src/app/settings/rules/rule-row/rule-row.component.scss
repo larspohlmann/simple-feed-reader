@@ -38,6 +38,7 @@
 /* Each feed stays on one line, unless its name alone is wider than the note. */
 .feed {
   display: inline-block;
+  margin-inline-start: var(--space-1);
   max-width: 100%;
 }
 

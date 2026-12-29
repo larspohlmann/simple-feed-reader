@@ -2,12 +2,11 @@
   <div summary class="head">
     <span class="icon"><app-icon [name]="symbol()" size="sm" /></span>
     <div class="text">
-      <div class="title-line">
-        <h3 class="title" data-testid="rule-card-title">
-          {{ 'settings.rules.card.' + key() + '.title' | transloco }}
-        </h3>
-        &ngsp;<span class="count" data-testid="rule-card-count">{{ rules().length }}</span>
-      </div>
+      <h3 class="title">
+        <span data-testid="rule-card-title">{{
+          'settings.rules.card.' + key() + '.title' | transloco
+        }}</span>&nbsp;<span class="count" data-testid="rule-card-count">{{ rules().length }}</span>
+      </h3>
       <p class="caption">{{ 'settings.rules.card.' + key() + '.caption' | transloco }}</p>
 
       @if (key() !== 'label') {

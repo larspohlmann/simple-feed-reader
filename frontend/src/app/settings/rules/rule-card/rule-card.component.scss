@@ -27,13 +27,10 @@
   min-width: 0;
 }
 
-/* Clear of the chevron, which stands over this line and takes no width of its own. */
-.title-line {
-  padding-inline-end: var(--space-5);
-}
-
+/* Clear of the chevron, which stands over the first line and takes no width of its own. */
 .title {
-  display: inline;
+  margin: 0;
+  padding-inline-end: var(--space-5);
   font-size: inherit;
   font-weight: 620;
   letter-spacing: -0.015em;
@@ -43,6 +40,8 @@
   margin-inline-start: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: normal;
 }
 
 .caption,
