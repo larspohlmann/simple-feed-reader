@@ -24,7 +24,14 @@ import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
 import { ToggleComponent } from '../../../shared/toggle/toggle.component';
 import { injectNameCollator } from '../name-collator';
-import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
+import {
+  ACTION_SYMBOLS,
+  RULE_ACTION_TYPES,
+  RULE_KINDS,
+  RuleActionType,
+  RuleKind,
+  RulePreset,
+} from '../rule';
 import { UNKNOWN_FEED_PROBLEM } from '../rule-feeds';
 import { RuleChange, RuleDto, RulesApi } from '../rules-api';
 import { FeedsScope, RuleForm } from './rule-form';
@@ -35,6 +42,8 @@ const RULE_GONE_PROBLEM = 'not_found';
 export interface RuleDialogData {
   /** Null for a new rule. */
   readonly rule: RuleDto | null;
+  /** What a new rule's form starts from. */
+  readonly preset?: RulePreset;
 }
 
 @Component({
@@ -63,14 +72,19 @@ export class RuleDialogComponent {
   protected readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   protected readonly subscriptions = inject(SubscriptionsStore);
-  protected readonly rule = inject<RuleDialogData>(DIALOG_DATA).rule;
+  private readonly data = inject<RuleDialogData>(DIALOG_DATA);
+  protected readonly rule = this.data.rule;
   protected readonly digestOn = inject(DigestAvailabilityService).digestOn;
 
-  protected readonly form = new RuleForm(this.rule, {
-    subscriptions: this.subscriptions.subscriptions,
-    labels: this.labels,
-    collator: injectNameCollator(),
-  });
+  protected readonly form = new RuleForm(
+    this.rule,
+    {
+      subscriptions: this.subscriptions.subscriptions,
+      labels: this.labels,
+      collator: injectNameCollator(),
+    },
+    this.data.preset,
+  );
 
   protected readonly inputValue = inputValue;
   protected readonly labelNameMax = LABEL_NAME_MAX;

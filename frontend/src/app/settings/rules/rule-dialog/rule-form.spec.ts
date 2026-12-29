@@ -5,6 +5,7 @@ import { LabelTally } from '../../../reader/labels/labels.models';
 import { SubscriptionDto } from '../../../reader/models';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
 import { buildNameCollator } from '../name-collator';
+import { RulePreset } from '../rule';
 import { RuleDto } from '../rules-api';
 import { RuleForm } from './rule-form';
 
@@ -21,12 +22,12 @@ describe('RuleForm', () => {
   const subscriptions = signal<readonly SubscriptionDto[]>([]);
   const labels = signal<readonly LabelTally[]>([]);
 
-  const formFor = (rule: RuleDto | null): RuleForm =>
-    new RuleForm(rule, {
-      subscriptions,
-      labels: heldLabels(labels),
-      collator: signal(buildNameCollator('en')),
-    });
+  const formFor = (rule: RuleDto | null, preset?: RulePreset): RuleForm =>
+    new RuleForm(
+      rule,
+      { subscriptions, labels: heldLabels(labels), collator: signal(buildNameCollator('en')) },
+      preset,
+    );
 
   beforeEach(() => {
     subscriptions.set([HEISE, GOLEM, HOME]);
@@ -46,6 +47,21 @@ describe('RuleForm', () => {
       subscriptionIds: [],
       action: { type: 'mute' },
     });
+  });
+
+  it('starts a new rule from its preset', () => {
+    const form = formFor(null, { kind: 'account', actionType: 'mute' });
+
+    expect(form.kind()).toBe('account');
+    expect(form.actionType()).toBe('mute');
+    expect(form.term()).toBe('');
+  });
+
+  it('ignores a preset when it edits a rule', () => {
+    const form = formFor(aRule({ kind: 'title' }), { kind: 'account', actionType: 'label' });
+
+    expect(form.kind()).toBe('title');
+    expect(form.actionType()).toBe('mute');
   });
 
   it('has no draft for a blank term', () => {
