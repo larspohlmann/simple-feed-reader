@@ -355,6 +355,8 @@
         "mute": "Noch nichts ausgeblendet",
         "label": "Noch nichts mit Label"
       },
+      "ruleCountOne": "1 Regel",
+      "ruleCountOther": "{{count}} Regeln",
       "noFeedLeftOne": "1 Regel hat keinen Feed mehr",
       "noFeedLeftOther": "{{count}} Regeln haben keinen Feed mehr",
       "card": {

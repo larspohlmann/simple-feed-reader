@@ -35,6 +35,7 @@ import { WATCH_POLL_MS } from '../watched-list';
 
 const URL = '/api/me/rules';
 const SIX = [1, 2, 3, 4, 5, 6].map((id) => aRule({ id, term: `term ${id}` }));
+const BIKES = aLabelTally({ id: 7, name: 'Bikes' });
 const TAGESSCHAU = aRule({ id: 7, kind: 'title', term: 'Tagesschau', matchCount: 71 });
 
 describe('RulesSectionComponent', () => {
@@ -107,10 +108,24 @@ describe('RulesSectionComponent', () => {
 
   const textOf = (element: Element | null): string => textWithout(element, '.sr-only');
 
-  async function toggle(key: RuleCardKey): Promise<void> {
-    await toggleByHand(detailsOf(key));
+  async function toggleDetails(details: HTMLDetailsElement): Promise<void> {
+    await toggleByHand(details);
     fixture.detectChanges();
   }
+  const toggle = (key: RuleCardKey): Promise<void> => toggleDetails(detailsOf(key));
+
+  const groups = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="rule-group"]'));
+  const labelOf = (group: HTMLElement): string =>
+    textWithout(find('rule-group-label', group), 'app-label-glyph');
+  const groupOf = (label: string): HTMLDetailsElement =>
+    groups()
+      .find((group) => labelOf(group) === label)!
+      .querySelector('details')!;
+  const openGroups = (): string[] =>
+    groups()
+      .filter((group) => group.querySelector('details')!.open)
+      .map(labelOf);
 
   /** Lets the toggles the page itself has written be reported too. */
   async function settleToggles(): Promise<void> {
@@ -400,6 +415,72 @@ describe('RulesSectionComponent', () => {
     });
   });
 
+  describe('open label groups', () => {
+    const forBikes = (over: Partial<RuleDto> = {}): RuleDto =>
+      aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id }, ...over });
+
+    beforeEach(() => labels.labels.set([ENERGY, BIKES]));
+
+    it('are closed when their card opens, and open one by one', async () => {
+      mount([aLabelRule(), forBikes()]);
+      await toggle('label');
+      expect(openGroups()).toEqual([]);
+
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Energy']);
+      await toggleDetails(groupOf('Bikes'));
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Bikes']);
+    });
+
+    it('open with their card for a new rule, and no other does', () => {
+      mount([aLabelRule(), forBikes()]);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 12, term: 'wind' }) });
+
+      expect(openKeys()).toEqual(['label']);
+      expect(openGroups()).toEqual(['Energy']);
+    });
+
+    it('open for a rule that moved to another label', () => {
+      mount([aLabelRule(), aLabelRule({ id: 3, term: 'e-bike' }), forBikes()]);
+      editButtonOf('e-bike').click();
+      closeDialog({ type: 'saved', rule: forBikes({ id: 3, term: 'e-bike' }) });
+
+      expect(openGroups()).toEqual(['Bikes']);
+      expect(terms(groupOf('Bikes'))).toEqual(['gravel', 'e-bike']);
+    });
+
+    it('open again for a saved rule after they were closed by hand', async () => {
+      mount([aLabelRule()]);
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 12, term: 'wind' }) });
+      await settleToggles();
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual([]);
+
+      openNewRule();
+      closeDialog({ type: 'saved', rule: aLabelRule({ id: 13, term: 'solar' }) });
+
+      expect(openGroups()).toEqual(['Energy']);
+    });
+
+    it('get their state back after a search, one closed by hand during it too', async () => {
+      mount([...SIX, aLabelRule({ id: 8, term: 'solar panel' }), forBikes({ term: 'solar bike' })]);
+      await toggle('label');
+      await toggleDetails(groupOf('Energy'));
+      await search('solar');
+      expect(openGroups()).toEqual(['Bikes', 'Energy']);
+
+      await toggleDetails(groupOf('Energy'));
+      expect(openGroups()).toEqual(['Bikes']);
+
+      await search('');
+      expect(openGroups()).toEqual(['Energy']);
+    });
+  });
+
   describe('searching', () => {
     it('names the field, by label and by placeholder', () => {
       mount(SIX);
@@ -442,25 +523,24 @@ describe('RulesSectionComponent', () => {
       expect(terms()).toEqual(['climate*']);
     });
 
-    it('keeps only the labels with a match, and counts the matches of each', async () => {
-      labels.labels.set([ENERGY, aLabelTally({ id: 7, name: 'Bikes' })]);
-      const forBikes = { action: { type: 'label', labelId: 7 } } as const;
+    it('keeps only the labels with a match, open, and counts the matches of each', async () => {
+      labels.labels.set([ENERGY, BIKES]);
       mount([
         ...SIX,
         aLabelRule({ id: 8, term: 'solar panel' }),
         aLabelRule({ id: 9, term: 'wind' }),
         aLabelRule({ id: 10, term: 'solar park' }),
-        aLabelRule({ id: 11, term: 'gravel', ...forBikes }),
+        aLabelRule({ id: 11, term: 'gravel', action: { type: 'label', labelId: BIKES.id } }),
       ]);
-      await toggle('label');
-      const shownLabels = (): string[] =>
-        Array.from(root().querySelectorAll('[data-testid="rule-group"] h4')).map((head) =>
-          textWithout(head, 'app-label-glyph'),
-        );
-      expect(shownLabels()).toEqual(['Bikes 1', 'Energy 3']);
+      const shownHeads = (): string[] =>
+        groups().map((group) => textWithout(group.querySelector('h4'), 'app-label-glyph'));
+      expect(shownHeads()).toEqual(['Bikes 1 rule', 'Energy 3 rules']);
+      expect(find('rule-group-total')).not.toBeNull();
 
       await search('solar');
-      expect(shownLabels()).toEqual(['Energy 2']);
+      expect(shownHeads()).toEqual(['Energy 2 rules']);
+      expect(openGroups()).toEqual(['Energy']);
+      expect(find('rule-group-total')).toBeNull();
       expect(terms(cardOf('label'))).toEqual(['solar park', 'solar panel']);
     });
 

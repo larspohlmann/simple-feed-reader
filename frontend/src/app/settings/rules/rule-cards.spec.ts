@@ -8,6 +8,7 @@ import {
   groupByLabel,
   groupIntoCards,
   labelIdsOf,
+  openPartsOf,
   presetOf,
 } from './rule-cards';
 import { RuleDto } from './rules-api';
@@ -32,6 +33,11 @@ describe('rule cards', () => {
 
     expect(cards.map((card) => card.key)).toEqual(['words', 'category', 'label']);
     expect(cards[1].rules.map((rule) => rule.id)).toEqual([4, 2]);
+  });
+
+  it('needs the card of a rule open to show it, and the group of its label', () => {
+    expect(openPartsOf(mute(1, 'title'))).toEqual(['title']);
+    expect(openPartsOf(label(2, 9, 'title'))).toEqual(['label', 9]);
   });
 
   it('presets a new rule from its card', () => {

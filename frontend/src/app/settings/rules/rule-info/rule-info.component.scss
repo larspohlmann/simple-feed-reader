@@ -1,0 +1,55 @@
+@use '../../../theme/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.info,
+.warning {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.info {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.total {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dot ends in a no-break space, so it moves to the next line with the part it leads. */
+.separator {
+  margin-inline: var(--space-1);
+  color: var(--text-muted);
+}
+
+.matching {
+  white-space: nowrap;
+}
+
+.matching-ring {
+  vertical-align: middle;
+}
+
+.warning {
+  margin-top: var(--space-1);
+  color: var(--warning);
+}
+
+@media (width <= bp.$bp-sm) {
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-items: flex-start;
+  }
+
+  .separator {
+    display: none;
+  }
+}

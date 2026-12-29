@@ -25,6 +25,7 @@ describe('RuleCardComponent', () => {
   const edited = jest.fn();
   const added = jest.fn();
   const digestToggled = jest.fn();
+  const groupToggled = jest.fn();
   const labels = heldLabels(signal<LabelTally[]>([]));
   const subscriptions = {
     subscriptions: signal<SubscriptionDto[]>(FEEDS),
@@ -34,7 +35,7 @@ describe('RuleCardComponent', () => {
   function mount(
     key: RuleCardKey,
     rules: readonly RuleDto[],
-    { open = false, marked = '' } = {},
+    { open = false, openLabels = [] as number[], marked = '' } = {},
   ): void {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -53,8 +54,10 @@ describe('RuleCardComponent', () => {
     fixture.componentRef.setInput('key', key);
     fixture.componentRef.setInput('rules', rules);
     fixture.componentRef.setInput('open', open);
+    fixture.componentRef.setInput('openParts', new Set(openLabels));
     fixture.componentRef.setInput('marked', marked);
     fixture.componentInstance.toggled.subscribe(toggled);
+    fixture.componentInstance.groupToggled.subscribe(groupToggled);
     fixture.componentInstance.edit.subscribe(edited);
     fixture.componentInstance.add.subscribe(added);
     fixture.componentInstance.digestToggled.subscribe(digestToggled);
@@ -284,6 +287,7 @@ describe('RuleCardComponent', () => {
       mount('label', [aLabelRule({ matching: true })], { open: true });
 
       expect(root().querySelector('summary')!.querySelector('.info')).toBeNull();
+      expect(find('rule-card-labels')).toBeNull();
       expect(rows()).toHaveLength(1);
       expect(find('rule-card-add')!.textContent!.trim()).toBe('Label posts');
     });
@@ -297,29 +301,31 @@ describe('RuleCardComponent', () => {
   });
 
   describe('open, the label card', () => {
-    const BIKES = aLabelTally({ id: 7, name: 'bikes' });
-    const forBikes = (over: Partial<RuleDto> = {}): RuleDto =>
-      aLabelRule({ action: { type: 'label', labelId: BIKES.id }, ...over });
-    const forUnknown = (over: Partial<RuleDto> = {}): RuleDto =>
-      aLabelRule({ action: { type: 'label', labelId: 99 }, ...over });
+    const BIKES = aLabelTally({ id: 7, name: 'bikes', articleCount: 1408 });
+    const forLabel = (labelId: number, over: Partial<RuleDto> = {}): RuleDto =>
+      aLabelRule({ action: { type: 'label', labelId }, ...over });
+    const forBikes = (over: Partial<RuleDto> = {}): RuleDto => forLabel(BIKES.id, over);
 
     const groups = (): HTMLElement[] =>
       Array.from(root().querySelectorAll<HTMLElement>('[data-testid="rule-group"]'));
-    const partOf = (group: HTMLElement, testId: string): HTMLElement | null =>
-      group.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-    const textIn = (group: HTMLElement, testId: string): string | null => {
-      const part = partOf(group, testId);
-      return part === null ? null : textWithout(part, 'app-label-glyph');
+    const detailsOf = (group: HTMLElement): HTMLDetailsElement => group.querySelector('details')!;
+    const partIn = (group: HTMLElement, testId: string): string | null => {
+      const part = group.querySelector(`[data-testid="${testId}"]`);
+      return part === null ? null : textWithout(part, 'app-label-glyph, app-progress-ring');
     };
-    /** Each group as its label, the count beside it, and the terms of its rows. */
+    const termsIn = (element: Element): string[] =>
+      Array.from(element.querySelectorAll('[data-testid="rule-term"]')).map((term) =>
+        textWithout(term, '.sr-only'),
+      );
+    /** Each group as its label, the number of its rules, and the terms of its rows. */
     const shownGroups = () =>
       groups().map((group) => [
-        textIn(group, 'rule-group-label'),
-        textIn(group, 'rule-group-count'),
-        Array.from(group.querySelectorAll('[data-testid="rule-term"]')).map((term) =>
-          textWithout(term, '.sr-only'),
-        ),
+        partIn(group, 'rule-group-label'),
+        partIn(group, 'rule-group-count'),
+        termsIn(group),
       ]);
+    const ungroupedTerms = (): string[] =>
+      termsIn(root()).filter((term) => !groups().some((group) => termsIn(group).includes(term)));
 
     beforeEach(() => labels.labels.set([ENERGY, BIKES]));
 
@@ -335,54 +341,106 @@ describe('RuleCardComponent', () => {
       );
 
       expect(shownGroups()).toEqual([
-        ['bikes', '1', ['gravel']],
-        ['Energy', '2', ['solar', 'climate']],
+        ['bikes', '1 rule', ['gravel']],
+        ['Energy', '2 rules', ['solar', 'climate']],
       ]);
-    });
-
-    it('leads from the label to its posts, and shows it in no row', () => {
-      mount('label', [aLabelRule()], { open: true });
-      const pill = partOf(groups()[0], 'rule-group-label')!;
-
-      expect(shownGroups()).toEqual([['Energy', '1', ['climate*']]]);
-      expect(pill.getAttribute('href')).toBe('/?view=labeled&label=2');
-      expect(pill.querySelector('app-tag-glyph')).not.toBeNull();
       expect(rows()[0].querySelector('.app-pill')).toBeNull();
     });
 
-    it('names each group by its label for a screen reader', () => {
-      mount('label', [aLabelRule(), forBikes({ id: 3 })], { open: true });
+    it('opens only the groups it is told to, and reports a toggle of one by hand', async () => {
+      mount('label', [aLabelRule(), forBikes({ id: 3 })], { open: true, openLabels: [ENERGY.id] });
+      expect(groups().map((group) => detailsOf(group).open)).toEqual([false, true]);
 
-      const names = groups().map((group) => {
-        expect(group.getAttribute('role')).toBe('group');
-        const heading = root().querySelector(`[id="${group.getAttribute('aria-labelledby')}"]`);
-        expect(heading!.closest('h4')).not.toBeNull();
-        return textWithout(heading, 'app-label-glyph');
-      });
-      expect(names).toEqual(['bikes', 'Energy']);
+      await toggleByHand(detailsOf(groups()[0]));
+      expect(groupToggled.mock.lastCall).toEqual([{ labelId: BIKES.id, open: true }]);
+      expect(detailsOf(groups()[1]).open).toBe(true);
+
+      await toggleByHand(detailsOf(groups()[0]));
+      expect(groupToggled.mock.lastCall).toEqual([{ labelId: BIKES.id, open: false }]);
+      expect(toggled).not.toHaveBeenCalledWith(false);
     });
 
-    it('lists the rules of a label it does not know last, under no head', () => {
-      mount('label', [forUnknown({ id: 9, term: 'lost' }), aLabelRule()], { open: true });
+    it('sums a closed group up: the posts of its label, three terms and the rest counted', () => {
+      const rules = ['a', 'b', 'c', 'd', 'e'].map((term, index) =>
+        forBikes({ id: index + 1, term, matchCount: 1000 }),
+      );
+      mount('label', rules, { open: true });
 
-      expect(shownGroups()).toEqual([
-        ['Energy', '1', ['climate*']],
-        [null, null, ['lost']],
-      ]);
-      expect(groups()[1].hasAttribute('role')).toBe(false);
-      expect(groups()[1].hasAttribute('aria-labelledby')).toBe(false);
+      const [group] = groups();
+      expect(partIn(group, 'rule-group-count')).toBe('5 rules');
+      expect(partIn(group, 'rule-group-total')).toBe('1,408 labelled');
+      expect(partIn(group, 'rule-group-terms')).toBe('a, b, c and 2 more');
+      expect(partIn(group, 'rule-group-matching')).toBeNull();
+      expect(partIn(group, 'rule-group-warning')).toBeNull();
+      expect(spokenText(group.querySelector('h4'))).toBe('bikes 5 rules');
+    });
+
+    it('says so when no post carries the label', () => {
+      labels.labels.set([{ ...BIKES, articleCount: 0 }]);
+      mount('label', [forBikes()], { open: true });
+
+      expect(partIn(groups()[0], 'rule-group-total')).toBe('Nothing labelled yet');
+    });
+
+    it('says on a closed group that a rule is matching or has no feed left', () => {
+      mount('label', [forBikes({ matching: true }), forBikes({ id: 3, ...onlyFeeds() })], {
+        open: true,
+      });
+
+      expect(partIn(groups()[0], 'rule-group-matching')).toBe('Matching');
+      expect(partIn(groups()[0], 'rule-group-warning')).toBe('1 rule has no feed left');
+    });
+
+    it('leaves to the rows of an open group what they say', () => {
+      mount('label', [forBikes({ matching: true }), forBikes({ id: 3, ...onlyFeeds() })], {
+        open: true,
+        openLabels: [BIKES.id],
+      });
+
+      const [group] = groups();
+      expect(partIn(group, 'rule-group-label')).toBe('bikes');
+      expect(partIn(group, 'rule-group-count')).toBe('2 rules');
+      expect(partIn(group, 'rule-group-total')).toBe('1,408 labelled');
+      expect(partIn(group, 'rule-group-terms')).toBeNull();
+      expect(partIn(group, 'rule-group-matching')).toBeNull();
+      expect(partIn(group, 'rule-group-warning')).toBeNull();
+    });
+
+    it('opens every group while a search marks its rows, and leaves the total out', () => {
+      mount('label', [aLabelRule(), forBikes({ id: 3 })], { open: true, marked: 'cli' });
+
+      expect(groups().map((group) => detailsOf(group).open)).toEqual([true, true]);
+      expect(partIn(groups()[0], 'rule-group-count')).toBe('1 rule');
+      expect(partIn(groups()[0], 'rule-group-total')).toBeNull();
+    });
+
+    it('holds nothing clickable in the head of a group', () => {
+      mount('label', [forBikes({ matching: true })], { open: true });
+      const head = groups()[0].querySelector('summary')!;
+
+      expect(head.querySelector('.app-pill app-label-glyph')).not.toBeNull();
+      expect(head.querySelector('a, button')).toBeNull();
+    });
+
+    it('lists the rules of a label it does not know last, outside any group', () => {
+      mount('label', [forLabel(99, { id: 9, term: 'lost' }), aLabelRule()], { open: true });
+
+      expect(shownGroups()).toEqual([['Energy', '1 rule', ['climate*']]]);
+      expect(ungroupedTerms()).toEqual(['lost']);
+      expect(termsIn(root())).toEqual(['climate*', 'lost']);
     });
 
     it('is a plain list until the labels arrive', () => {
       labels.labels.set([]);
       mount('label', [aLabelRule(), forBikes({ id: 3, term: 'gravel' })], { open: true });
-      expect(shownGroups()).toEqual([[null, null, ['climate*', 'gravel']]]);
+      expect(groups()).toEqual([]);
+      expect(ungroupedTerms()).toEqual(['climate*', 'gravel']);
 
       labels.labels.set([ENERGY, BIKES]);
       fixture.detectChanges();
       expect(shownGroups()).toEqual([
-        ['bikes', '1', ['gravel']],
-        ['Energy', '1', ['climate*']],
+        ['bikes', '1 rule', ['gravel']],
+        ['Energy', '1 rule', ['climate*']],
       ]);
     });
 
@@ -392,11 +450,12 @@ describe('RuleCardComponent', () => {
       expect(pills()).toEqual(['Energy', 'bikes']);
     });
 
-    it('has no such heads on a mute card', () => {
+    it('has no groups on a mute card', () => {
       mount('words', [aRule(), aRule({ id: 2, term: 'ai' })], { open: true });
 
-      expect(shownGroups()).toEqual([[null, null, ['crypto', 'ai']]]);
-      expect(root().querySelector('h4, [role="group"]')).toBeNull();
+      expect(groups()).toEqual([]);
+      expect(ungroupedTerms()).toEqual(['crypto', 'ai']);
+      expect(root().querySelector('h4')).toBeNull();
     });
   });
 

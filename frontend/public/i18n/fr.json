@@ -355,6 +355,8 @@
         "mute": "Rien de masqué pour l'instant",
         "label": "Aucun libellé ajouté pour l'instant"
       },
+      "ruleCountOne": "1 règle",
+      "ruleCountOther": "{{count}} règles",
       "noFeedLeftOne": "1 règle n'a plus de flux",
       "noFeedLeftOther": "{{count}} règles n'ont plus de flux",
       "card": {

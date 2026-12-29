@@ -355,6 +355,8 @@
         "mute": "Nothing hidden yet",
         "label": "Nothing labelled yet"
       },
+      "ruleCountOne": "1 rule",
+      "ruleCountOther": "{{count}} rules",
       "noFeedLeftOne": "1 rule has no feed left",
       "noFeedLeftOther": "{{count}} rules have no feed left",
       "card": {

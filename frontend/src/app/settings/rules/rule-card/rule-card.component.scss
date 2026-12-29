@@ -1,4 +1,3 @@
-@use '../../../theme/breakpoints' as bp;
 @use '../../../theme/icon-lead';
 @use '../../../theme/icon-tile';
 @use '../../../theme/settings-panel';
@@ -44,34 +43,11 @@
   letter-spacing: normal;
 }
 
-.caption,
-.info,
-.warning {
-  margin: 0;
+.caption {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
   font-size: var(--fs-sm);
   line-height: var(--lh-normal);
-}
-
-.caption {
-  margin-top: var(--space-2);
-  color: var(--text-muted);
-}
-
-.info {
-  margin-top: var(--space-2);
-  color: var(--text-secondary);
-}
-
-.total {
-  color: var(--text-primary);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The dot ends in a no-break space, so it moves to the next line with the part it leads. */
-.separator {
-  margin-inline: var(--space-1);
-  color: var(--text-muted);
 }
 
 .labels {
@@ -79,41 +55,63 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
 
   &:empty {
     display: none;
   }
+}
 
-  > .matching {
-    flex: 1 0 100%;
+/* A band that tells a group from the rows; it reaches a card's corners only while a search leaves the add row out. */
+.group {
+  --panel-inset-y: var(--space-2);
+
+  border-top: 1px solid var(--border);
+  background: var(--surface-0);
+
+  &:last-child {
+    border-end-start-radius: var(--radius-lg);
+    border-end-end-radius: var(--radius-lg);
   }
 }
 
-.matching {
-  white-space: nowrap;
-}
-
-.matching-ring {
-  vertical-align: middle;
-}
-
-.warning {
-  margin-top: var(--space-1);
-  color: var(--warning);
-}
-
 .group-head {
+  flex: 1;
+  min-width: 0;
+}
+
+/* As tall as a card's tile and, like it, centred on the line the chevron stands on. */
+.group-title {
+  $overhang: icon-lead.line-offset(icon-tile.$size);
+
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  margin: 0;
-  padding: var(--space-2) var(--panel-inset-x);
-  border-top: 1px solid var(--border);
-  background: var(--surface-0);
+  height: icon-tile.$size;
+  margin: calc(-1 * #{$overhang}) 0;
+  padding-inline-end: var(--space-5);
+  font-size: inherit;
+  font-weight: 400;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  > .count {
+    flex: none;
+  }
+}
+
+.group-rows {
+  border-radius: inherit;
+  background: var(--surface-1);
 }
 
 /* An empty band, or its rules would read as those of the label above. */
-.group + .group:not([role='group'])::before {
+.group + .ungrouped::before {
   content: '';
   display: block;
   height: var(--space-3);
@@ -124,17 +122,4 @@
 .add-row {
   padding: var(--space-3) var(--panel-inset-x);
   border-top: 1px solid var(--border);
-}
-
-@media (width <= bp.$bp-sm) {
-  .info:not(.labels) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    align-items: flex-start;
-  }
-
-  .separator {
-    display: none;
-  }
 }

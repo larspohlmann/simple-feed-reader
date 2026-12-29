@@ -4,6 +4,8 @@ import { RuleDto } from './rules-api';
 
 export const RULE_CARD_KEYS = [...RULE_KINDS, 'label'] as const;
 export type RuleCardKey = (typeof RULE_CARD_KEYS)[number];
+/** What can stand open on the page: a card, or in the label card the group of a label, by its id. */
+export type OpenPart = RuleCardKey | number;
 export const CARD_SYMBOLS: Record<RuleCardKey, string> = {
   words: 'notes',
   account: 'person_off',
@@ -54,6 +56,10 @@ export function labelIdsOf(rules: readonly RuleDto[]): number[] {
   );
 
   return [...new Set(labelIds)];
+}
+
+export function openPartsOf(rule: RuleDto): OpenPart[] {
+  return [cardKeyOf(rule), ...labelIdsOf([rule])];
 }
 
 /** The labels stand in name order; the rules without a known label come last, under null. */

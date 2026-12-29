@@ -355,6 +355,8 @@
         "mute": "Nada oculto todavía",
         "label": "Nada rotulado todavía"
       },
+      "ruleCountOne": "1 regla",
+      "ruleCountOther": "{{count}} reglas",
       "noFeedLeftOne": "1 regla se quedó sin feeds",
       "noFeedLeftOther": "{{count}} reglas se quedaron sin feeds",
       "card": {

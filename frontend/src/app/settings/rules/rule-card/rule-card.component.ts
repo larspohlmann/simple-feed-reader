@@ -1,18 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LanguageService } from '../../../core/i18n/language.service';
 import { pluralKey } from '../../../core/i18n/plural-key';
-import { formatInteger } from '../../../reader/format';
 import { LabelsStore } from '../../../reader/labels/labels.store';
-import { selectionQueryParams } from '../../../reader/query/selection-params';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { DisclosureComponent } from '../../../shared/disclosure/disclosure.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { PillDirective } from '../../../shared/pill/pill.directive';
-import { ProgressRingComponent } from '../../../shared/progress-ring/progress-ring.component';
 import { injectNameCollator } from '../name-collator';
 import {
   CARD_SYMBOLS,
@@ -20,9 +15,10 @@ import {
   groupByLabel,
   labelIdsOf,
   NAMED_IN_CARD,
+  OpenPart,
   RuleCardKey,
 } from '../rule-cards';
-import { hasNoFeedLeft } from '../rule-feeds';
+import { RuleInfoComponent } from '../rule-info/rule-info.component';
 import { RuleRowComponent } from '../rule-row/rule-row.component';
 import { RuleDto } from '../rules-api';
 
@@ -36,8 +32,7 @@ import { RuleDto } from '../rules-api';
     LabelGlyphComponent,
     NgTemplateOutlet,
     PillDirective,
-    ProgressRingComponent,
-    RouterLink,
+    RuleInfoComponent,
     RuleRowComponent,
     TranslocoPipe,
   ],
@@ -50,34 +45,25 @@ export class RuleCardComponent {
   readonly key = input.required<RuleCardKey>();
   readonly rules = input.required<readonly RuleDto[]>();
   readonly open = input(false);
+  /** Read for the label groups, by the id of their label. */
+  readonly openParts = input<ReadonlySet<OpenPart>>(new Set());
   /** The searched text, marked in the rows' terms. */
   readonly marked = input('');
 
   readonly toggled = output<boolean>();
+  readonly groupToggled = output<{ labelId: number; open: boolean }>();
   readonly edit = output<RuleDto>();
   readonly add = output<void>();
   readonly digestToggled = output<RuleDto>();
 
   private readonly labels = inject(LabelsStore);
-  private readonly language = inject(LanguageService);
   private readonly collator = injectNameCollator();
 
   protected readonly pluralKey = pluralKey;
-  protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly symbol = computed(() => CARD_SYMBOLS[this.key()]);
   protected readonly searching = computed(() => this.marked() !== '');
 
   protected readonly matchTotal = computed(() => countMatches(this.rules()));
-  protected readonly formattedTotal = computed(() =>
-    formatInteger(this.matchTotal(), this.language.lang()),
-  );
-  protected readonly namedTerms = computed(() =>
-    this.rules()
-      .slice(0, NAMED_IN_CARD)
-      .map((rule) => rule.term)
-      .join(', '),
-  );
-  protected readonly unnamedTermCount = computed(() => this.rules().length - NAMED_IN_CARD);
 
   private readonly knownLabels = computed(() =>
     labelIdsOf(this.rules())
@@ -90,11 +76,4 @@ export class RuleCardComponent {
   protected readonly labelGroups = computed(() =>
     groupByLabel(this.rules(), (id) => this.labels.byId(id), this.collator()),
   );
-
-  /** Of the rule that is least far; null when none is matching. */
-  protected readonly matchingProgress = computed(() => {
-    const matching = this.rules().filter((rule) => rule.matching);
-    return matching.length === 0 ? null : Math.min(...matching.map((rule) => rule.progress ?? 0));
-  });
-  protected readonly feedlessRuleCount = computed(() => this.rules().filter(hasNoFeedLeft).length);
 }

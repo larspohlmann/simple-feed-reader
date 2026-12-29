@@ -10,31 +10,14 @@
       <p class="caption">{{ 'settings.rules.card.' + key() + '.caption' | transloco }}</p>
 
       @if (key() !== 'label') {
-        <p class="info">
-          <span class="total" data-testid="rule-card-total">{{
-            matchTotal() === 0
-              ? ('settings.rules.none.mute' | transloco)
-              : ('settings.rules.count.mute' | transloco: { count: formattedTotal() })
-          }}</span>
-          @if (!open()) {
-            <ng-container [ngTemplateOutlet]="separator" />
-            <span class="terms" data-testid="rule-card-terms"
-              >{{ namedTerms() }}
-              @if (unnamedTermCount() > 0) {
-                {{
-                  pluralKey('settings.rules.more', unnamedTermCount())
-                    | transloco: { count: unnamedTermCount() }
-                }}
-              }
-            </span>
-            @if (matchingProgress() !== null) {
-              <ng-container [ngTemplateOutlet]="separator" />
-              <ng-container [ngTemplateOutlet]="matching" />
-            }
-          }
-        </p>
+        <app-rule-info
+          owner="rule-card"
+          [rules]="rules()"
+          [open]="open()"
+          [postCount]="matchTotal()"
+        />
       } @else if (!open()) {
-        <div class="info labels" data-testid="rule-card-labels">
+        <div class="labels" data-testid="rule-card-labels">
           @for (label of namedLabels(); track label.id) {
             <span appPill="chip">
               <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
@@ -47,55 +30,51 @@
                 | transloco: { count: unnamedLabelCount() }
             }}</span>
           }
-          @if (matchingProgress() !== null) {
-            <ng-container [ngTemplateOutlet]="matching" />
-          }
         </div>
-      }
-
-      @if (!open() && feedlessRuleCount() > 0) {
-        <p class="warning" data-testid="rule-card-warning">
-          {{
-            pluralKey('settings.rules.noFeedLeft', feedlessRuleCount())
-              | transloco: { count: feedlessRuleCount() }
-          }}
-        </p>
+        <app-rule-info owner="rule-card" [rules]="rules()" [open]="false" />
       }
     </div>
   </div>
 
   @for (group of labelGroups(); track group.label?.id) {
-    @let headId = group.label === null ? null : 'rule-group-label-' + group.label.id;
-    <div
-      class="group"
-      data-testid="rule-group"
-      [attr.role]="headId === null ? null : 'group'"
-      [attr.aria-labelledby]="headId"
-    >
-      @if (group.label; as label) {
-        <h4 class="group-head">
-          <a
-            appPill="chip"
-            data-testid="rule-group-label"
-            routerLink="/"
-            [id]="headId"
-            [queryParams]="selectionQueryParams({ view: 'labeled', label: label.id })"
-          >
-            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
-            <span class="pill-label">{{ label.name }}</span>
-          </a>
-          &ngsp;<span class="count" data-testid="rule-group-count">{{ group.rules.length }}</span>
-        </h4>
-      }
-      @for (rule of group.rules; track rule.id) {
-        <app-rule-row
-          [rule]="rule"
-          [marked]="marked()"
-          (edit)="edit.emit(rule)"
-          (digestToggled)="digestToggled.emit(rule)"
-        />
-      }
-    </div>
+    @if (group.label; as label) {
+      @let groupOpen = searching() || openParts().has(label.id);
+      <app-disclosure
+        class="group"
+        appearance="card"
+        data-testid="rule-group"
+        [startOpen]="groupOpen"
+        (toggled)="groupToggled.emit({ labelId: label.id, open: $event })"
+      >
+        <div summary class="group-head">
+          <h4 class="group-title">
+            <span appPill="chip" data-testid="rule-group-label">
+              <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+              <span class="pill-label">{{ label.name }}</span>
+            </span>
+            &ngsp;<span class="count" data-testid="rule-group-count">{{
+              pluralKey('settings.rules.ruleCount', group.rules.length)
+                | transloco: { count: group.rules.length }
+            }}</span>
+          </h4>
+          @if (!searching()) {
+            <app-rule-info
+              owner="rule-group"
+              [rules]="group.rules"
+              [open]="groupOpen"
+              [postCount]="label.articleCount"
+            />
+          }
+        </div>
+        <div class="group-rows">
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ of: group.rules }" />
+        </div>
+      </app-disclosure>
+    } @else {
+      <div class="ungrouped">
+        <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ of: group.rules }" />
+      </div>
+    }
   }
   @if (!searching()) {
     <div class="add-row">
@@ -106,17 +85,13 @@
   }
 </app-disclosure>
 
-<ng-template #separator>
-  &ngsp;<span class="separator" aria-hidden="true">·&nbsp;</span>
-</ng-template>
-
-<ng-template #matching>
-  <span class="matching" data-testid="rule-card-matching"
-    >{{ 'settings.rules.matching' | transloco }}
-    <app-progress-ring
-      class="matching-ring"
-      [value]="matchingProgress() ?? 0"
-      [ariaLabel]="'settings.rules.matching' | transloco"
+<ng-template #rows let-rules="of">
+  @for (rule of rules; track rule.id) {
+    <app-rule-row
+      [rule]="rule"
+      [marked]="marked()"
+      (edit)="edit.emit(rule)"
+      (digestToggled)="digestToggled.emit(rule)"
     />
-  </span>
+  }
 </ng-template>

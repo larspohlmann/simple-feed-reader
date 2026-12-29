@@ -33,9 +33,9 @@ import { RuleCardComponent } from './rule-card/rule-card.component';
 import {
   CARD_SYMBOLS,
   RULE_CARD_KEYS,
-  RuleCardKey,
-  cardKeyOf,
+  OpenPart,
   groupIntoCards,
+  openPartsOf,
   presetOf,
 } from './rule-cards';
 import { RuleDialogComponent, RuleDialogData } from './rule-dialog/rule-dialog.component';
@@ -114,7 +114,7 @@ export class RulesSectionComponent implements OnInit {
   );
   protected readonly searching = computed(() => this.appliedSearch() !== '');
 
-  private readonly openCards = signal<ReadonlySet<RuleCardKey>>(new Set());
+  protected readonly openParts = signal<ReadonlySet<OpenPart>>(new Set());
   private readonly listedRules = computed(() =>
     this.searching() ? this.rules().filter((rule) => this.isFound(rule)) : this.rules(),
   );
@@ -123,7 +123,7 @@ export class RulesSectionComponent implements OnInit {
     const sorted = sortRules(this.listedRules(), this.order(), this.feedLines.collator());
     return groupIntoCards(sorted).map((card) => ({
       ...card,
-      open: searching || this.openCards().has(card.key),
+      open: searching || this.openParts().has(card.key),
       /** Its own while searching: a card closed by hand during a search must not stay closed after it. */
       identity: `${card.key}${searching ? '-found' : ''}`,
     }));
@@ -153,23 +153,23 @@ export class RulesSectionComponent implements OnInit {
         this.store.adoptChange(change);
         if (change.type !== 'saved') return;
         if (data.rule === null) this.searchText.set('');
-        this.setCardOpen(cardKeyOf(change.rule), true);
+        openPartsOf(change.rule).forEach((part) => this.setOpen(part, true));
       });
   }
 
-  /** A search opens its cards itself, which says nothing about how they stand without it. */
-  protected followToggle(key: RuleCardKey, open: boolean): void {
-    if (!this.searching()) this.setCardOpen(key, open);
+  /** A search opens its cards and groups itself, which says nothing about how they stand without it. */
+  protected followToggle(part: OpenPart, open: boolean): void {
+    if (!this.searching()) this.setOpen(part, open);
   }
 
   protected toggleDigest(rule: RuleDto): void {
     this.store.setIncludeInDigest(rule.id, !rule.includeInDigest);
   }
 
-  private setCardOpen(key: RuleCardKey, open: boolean): void {
-    this.openCards.update((keys) => {
-      const others = [...keys].filter((other) => other !== key);
-      return new Set(open ? [...others, key] : others);
+  private setOpen(part: OpenPart, open: boolean): void {
+    this.openParts.update((parts) => {
+      const others = [...parts].filter((other) => other !== part);
+      return new Set(open ? [...others, part] : others);
     });
   }
 
