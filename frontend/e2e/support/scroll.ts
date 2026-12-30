@@ -9,8 +9,12 @@ export function pageScrollHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollHeight);
 }
 
+/** Waits for the fonts: one swapped in later moves the text, and scroll anchoring the page with it (#3347). */
 export async function scrollPageTo(page: Page, top: number): Promise<void> {
-  await page.evaluate((to) => window.scrollTo({ top: to, behavior: 'instant' }), top);
+  await page.evaluate(async (to) => {
+    await document.fonts.ready;
+    window.scrollTo({ top: to, behavior: 'instant' });
+  }, top);
   await expect.poll(() => pageScrollY(page)).toBe(top);
 }
 

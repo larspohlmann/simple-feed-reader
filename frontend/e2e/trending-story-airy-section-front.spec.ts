@@ -205,16 +205,23 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
     },
   );
   await stubFollowing(page);
-  await stubMePreferences(page, () => ({
-    magazineStyle,
-    theme,
-    digest: { ...ACCOUNT_PREFERENCES.digest, enabled: digestOn },
-  }));
+  // The sign-in reads English labels; the account's locale then overrides `sfr.lang` (#3347).
+  let locale = 'en';
+  await stubMePreferences(
+    page,
+    () => ({
+      magazineStyle,
+      theme,
+      digest: { ...ACCOUNT_PREFERENCES.digest, enabled: digestOn },
+    }),
+    () => ({ locale }),
+  );
   await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.textSize': String(textSize) });
   test.skip(
     !(await signInWithLayout(page, layout)),
     'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',
   );
+  locale = lang;
   await page.evaluate((language) => localStorage.setItem('sfr.lang', language), lang);
   await page.goto('/?view=trending&window=day');
   await expect(page.locator('app-story-title .title').first()).toHaveText(TITLE);
@@ -575,6 +582,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     test('the widest counts and the actions stay inside the column', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy', counts: WIDEST_COUNTS, lang: 'es' });
       const foot = airyTitles(page).first().locator('.story-foot');
+      await expect(foot.locator('.words').last()).toHaveText('compartido 123 veces');
       const column = await boxOf(foot);
 
       for (const part of await foot.locator('.count, button').all()) {
