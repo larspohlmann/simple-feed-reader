@@ -105,9 +105,9 @@ test('the source line leaves the place a closed article returns to', async ({ pa
   const article = page.locator('app-reader-view');
   await expect(article).toContainText('Fixture body.');
   await expect.poll(() => pageScrollY(page)).toBe(0);
-  await article.hover();
+  // No hover first: Playwright may scroll the page for it, and the wheel then lands on the list (#3347).
   await page.mouse.wheel(0, 800);
-  await expect.poll(() => pageScrollY(page)).toBeGreaterThan(0);
+  await expect.poll(() => pageScrollY(page)).toBe(800);
   await page.goBack();
   await expect(article).toHaveCount(0);
 
