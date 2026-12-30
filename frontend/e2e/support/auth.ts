@@ -88,11 +88,12 @@ export async function signInWithLayout(page: Page, layout: ReadingLayout): Promi
 /**
  * `/api/me` is rewritten, not replaced: the profile carries roles, mail state and
  * AI readiness the shell reads on boot, and a malformed one 401s into a login
- * redirect. `preferences` is read per request, so a spec can change it mid-test.
+ * redirect. `preferences` and `profile` are read per request, so a spec can change them mid-test.
  */
 export async function stubMePreferences(
   page: Page,
   preferences: () => Record<string, unknown>,
+  profile: () => Partial<Omit<CurrentUser, 'preferences'>> = () => ({}),
 ): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/me',
@@ -100,10 +101,14 @@ export async function stubMePreferences(
       if (route.request().method() !== 'GET') return route.fallback();
       try {
         const response = await route.fetch();
-        const profile = await response.json();
+        const account = await response.json();
         await route.fulfill({
           response,
-          json: { ...profile, preferences: { ...profile.preferences, ...preferences() } },
+          json: {
+            ...account,
+            ...profile(),
+            preferences: { ...account.preferences, ...preferences() },
+          },
         });
       } catch (error) {
         // A fetch the test ended under fails late, and Playwright charges it to the worker's next test.
